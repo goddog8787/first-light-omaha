@@ -220,12 +220,15 @@ export function createLaunches(scene,ready){
           const a=march??base;
           if(local.off>.9||march)wakes.add(a,i+id*12,camera);
           const aisle=id===0&&i===0&&!march?1-local.off:0;
-          const stoop=local.fall*.8+Math.max(0,local.bend)+.48*aisle;
+          const rhythm=time*(1.62+.40*Math.sin(i*4.13+id))+i*5.7+id*2.32;
+          const breath=Math.sin(rhythm);
+          const stoop=march?.brace??(local.fall*.8+Math.max(0,local.bend)+.48*aisle+.05*(1+breath));
           const glance=.22*Math.sin(i*2.4+id);
           const turn=seat.turn-.37*aisle+glance*(.8+.2*Math.sin(time*.63+i))*(1-ease((time-14)/5));
-          infantry.add(camera,a.x,a.y,a.z,march?march.yaw:p.yaw+turn,-p.roll*(1-local.off)+local.fall*.13,
-            p.pitch*(1-local.off)+local.fall*.18,seat.height*(1-local.fall*.33),time*6.3+i,
-            march?march.pace:Math.abs(local.walk),stoop,.27*Math.sin(time*.79+i*2.1),i+id*17,false,march?.firing??0,march?0:1-local.off);
+          infantry.add(camera,a.x,a.y,a.z,march?march.yaw:p.yaw+turn,march?.roll??(-p.roll*(1-local.off)+local.fall*.13),
+            p.pitch*(1-local.off)+local.fall*.18,seat.height*(1-local.fall*.33),march?.phase??(time*7.1+i*1.73+id*2.1),
+            march?march.pace:Math.min(1,Math.abs(local.walk)*1.8),stoop,march?.head??(.27*Math.sin(rhythm*.48)),
+            i+id*17,false,march?.firing??0,march?0:1-local.off,march?.crouch??0,breath);
           continue;
         }
         const angle=Math.atan2(camera.position.x-root.position.x+local.x,camera.position.z-root.position.z-local.z)+p.yaw;
@@ -245,7 +248,8 @@ export function createLaunches(scene,ready){
         o.position.set(-a.x,a.y,a.z);o.rotation.set(0,angle,a.fall*1.35,'YXZ');
         o.scale.set(.84,1.67,1);o.updateMatrix();silhouettes.setMatrixAt(n,o.matrix);
       }
-      if(a.visible)infantry.add(camera,a.x,a.y,a.z,a.yaw,a.fall*1.43,.08-.12*a.firing,1.67,time*7+i,a.pace,a.brace,.12*Math.sin(time+i),170+i,true,a.firing);
+      if(a.visible)infantry.add(camera,a.x,a.y,a.z,a.yaw,a.fall*(i%2?1.38:-1.36),.08-.12*a.firing,1.67,time*(6.4+.7*Math.sin(i*1.4))+i,a.pace,a.brace*(1-a.fall),
+        (1-a.fall)*.15*Math.sin(time*1.23+i),170+i,true,a.firing,0,(1-a.fall)*(.12+.44*a.brace),(1-a.fall)*Math.sin(time*1.91+i));
     });
     if(silhouettes.visible){silhouettes.instanceMatrix.needsUpdate=true;silhouettes.geometry.attributes.portrait.needsUpdate=true;}
     infantry.end();wakes.end();

@@ -3,7 +3,7 @@ export {waveHeight};
 export const crossingSeconds=23;
 export const fleet=[
   [0,-54,-14,0], [8.1,-44,-8,-.09], [-9.4,-41,-9,.06],
-  [18,-35,-7,-.15], [-22,-47,-12,.12], [32,-49,-14,-.13], [-38,-32,-6,.11]
+  [13.8,-35,-7,-.15], [-22,-47,-12,.12], [32,-49,-14,-.13], [-38,-32,-6,.11]
 ].map(([x,start,end,yaw],id)=>({id,x,start,end,yaw}));
 export const clamp01=x=>Math.max(0,Math.min(1,x));
 export function ease(x){const t=clamp01(x);return t*t*(3-2*t);}

@@ -256,7 +256,7 @@ function finish(){
   ui.resultRegroups.textContent=String(state.regroups);
   ui.resultTitle.textContent=t(state.expired?'lateTitle':'harborTitle');
   ui.result.querySelector('.eyebrow').textContent=t(state.expired?'lateTag':'endTag');
-  ui.endingText.textContent=t(state.expired?'lateStory':'harborEnding',{n:state.delivered});
+  ui.endingText.textContent=t(state.expired?'lateStory':state.leadReplied?'lampEnding':'harborEnding',{n:state.delivered});
   const awards=[['earlyStar',state.leadReplied],['beamStar',state.convoy?.clean===3],['cleanStar',state.regroups===0]];
   ui.honours.hidden=ui.record.hidden=state.expired;
   if(!state.expired){
@@ -281,7 +281,9 @@ function speak(key,seconds=4,extra={}){
 function introBeat(){
   const next=state.time<4?0:state.time<8.6?1:state.time<15?2:3;
   if(next===openingBeat)return;
-  openingBeat=next;speak(['early','boatControls','boatLoss','boatLine'][next],[4,4.6,6.4,8][next]);
+  openingBeat=next;
+  if(next===1&&state.leadReplied)return;
+  speak(['early','boatControls','boatLoss','boatLine'][next],[4,4.6,6.4,8][next]);
   wash(next===2?.23:.13,.84,next===2?465:760);
 }
 function bindHeld(el,start,move,end){
@@ -458,7 +460,9 @@ function updateHud(){
   if(!mobile)quickKeys(s);
   ui.act.textContent=t(phase+'Act');
   ui.objective.textContent=t(phase+'Objective',{goal:shoreGoal(s)});
-  if(phase==='wall'&&s.waypoint>=2&&shoreCount(s)>=shoreGoal(s))ui.objective.textContent=t('reachWall');
+  if(phase==='wall'&&shoreCount(s)>=shoreGoal(s)){
+    ui.objective.textContent=t(s.waypoint===1&&ui.viewport.dataset.renderer!=='webgl2'?'wreckName':['reachTide','reachWreck','reachWall'][Math.min(s.waypoint,2)]);
+  }
   if(s.veteran)ui.act.textContent+=' · '+t('expert');
   ui.tracking.textContent=p?t(p.label)+' · '+t('distance',{n:Math.ceil(Math.hypot(s.x-p.x,s.z-p.z))}):
     phase==='boat'?time(Math.ceil(Math.max(0,boatSeconds-s.time))):t('victoryProgress');

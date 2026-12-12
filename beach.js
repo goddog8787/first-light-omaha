@@ -7,7 +7,7 @@ import * as T from './vendor/three.module.min.js';
 import {ground} from './mission.js';
 import {createHarbor} from './harbor-render.js';
 import {createCarriedProp} from './carried-prop.js';
-import {crates} from './beach-props.js';
+import {createCases} from './cases.js';
 
 const block=new T.BoxGeometry();
 const materials=new Map();
@@ -92,7 +92,7 @@ export function createBeach(container,onLoss){
   const carried=createCarriedProp(view);
   const cargo=assetAnchor(scene,13.7,22),crate=box(cargo,0,.26,0,.72,.52,.51,'#827256');
   const pouch=assetAnchor(scene,14.3,22.1),proxy=box(pouch,0,.22,0,.58,.41,.40,'#8c7b51');
-  const crateMeshes=crates.map(p=>box(scene,p.x,p.y,p.z,p.w,p.h,p.d,p.color));
+  const updateCases=createCases(scene);
   let shadowX=Infinity,shadowZ=Infinity,shadowTick=-1;
   loadTripo({
     boat:flotilla.boatSlot,
@@ -168,12 +168,7 @@ export function createBeach(container,onLoss){
     view.rotateZ(camera.roll??0);
     flotilla.update(view,state);visibility.update(view,lite);
     harbor.update(state);carried.update(state,camera.quiet);
-    for(let i=0;i<crateMeshes.length;i++){
-      const data=state.crates?.[i]??crates[i],mesh=crateMeshes[i];
-      mesh.position.set(-data.x,data.y,data.z);
-      const q=data.rotation;
-      mesh.quaternion.set(q?.x??0,-(q?.y??0),-(q?.z??0),q?.w??1);
-    }
+    updateCases(state);
     const nextX=Math.round(x/3)*3,nextZ=Math.round(z/3)*3+4;
     if(nextX!==shadowX||nextZ!==shadowZ){
       shadowX=nextX;shadowZ=nextZ;

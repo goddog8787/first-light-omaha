@@ -15,7 +15,7 @@ export function createMission(veteran=false) {
     veteran,leadLock:0,leadReplied:false,delivered:0,convoy:null,expired:false,ammo:8,reloadUntil:0,jumpHeight:0,jumpSpeed:0,grounded:true,aim:0,supplied:false,flareAt:-Infinity,flareCharge:false,
     phase:'boat',waypoint:0,time:0,x:.98,z:fleet[0].start-2.33,health:100,control:0,secured:0,
     nextVolley:25,volley:0,hits:[],lastHit:-10,recover:0,regroups:0,checkpoint:{x:.2,z:-8},
-    shake:0,move:0,flashAt:-10,shots:0,quietUntil:posts.map(()=>0), firedAt:posts.map(()=>-20), defeated:posts.map(()=>Infinity), projectiles:[], breachAt:Infinity,answerAt:-10,retreatAt:Infinity,wallAt:Infinity,gateAt:Infinity,celebrate:0
+    shake:0,move:0,flashAt:-10,shots:0,quietUntil:posts.map(()=>0), firedAt:posts.map(()=>-20), defeated:posts.map(()=>Infinity),restYaw:[], projectiles:[], breachAt:Infinity,answerAt:-10,retreatAt:Infinity,wallAt:Infinity,gateAt:Infinity,celebrate:0
   };
 }
 const approach={
@@ -180,7 +180,7 @@ export function step(s,dt,input) {
       if(angle>Math.atan2(.48,d)+.008){nearMiss=i;continue;}
       target=i;nearest=d;
     }
-    if(target>=0){s.defeated[target]=s.time;s.answerAt=s.time;}
+    if(target>=0){s.restYaw[target]=soldier(s,target,beachSurface).yaw;s.defeated[target]=s.time;s.answerAt=s.time;}
     else if(nearMiss>=0)s.quietUntil[nearMiss]=s.time+1.9;
   }
   battle(s,input,events);

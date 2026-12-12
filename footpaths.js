@@ -1,12 +1,25 @@
 // Shared by the WebGL and Canvas actors. Enlarge solid footprints to include
 // shoulders, swinging arms, parapet caps and the curved edge of the sandbags.
 import {structures} from './harbor-layout.js';
+import {crates} from './beach-props.js';
+import {flotsam} from './littoral.js';
 const boxes=structures.map(({x,z,w,d,kind})=>{
   const pad=kind==='wall'||kind==='sandbags'?.92:.71;
   return {left:x-w/2-pad,right:x+w/2+pad,near:z-d/2-pad,far:z+d/2+pad};
 });
+// Include the small props along the beach and the pier, which has a raised deck.
+// The central strip remains open for the player. Extra scenery is local to this field.
+for(const p of flotsam){
+  if(Math.abs(p.x)>45||p.z<.5||p.z>48)continue;
+  const r=.39+p.scale*(p.kind==='post'?.32:p.kind==='Debris'?.72:1.1);
+  boxes.push({left:p.x-r,right:p.x+r,near:p.z-r,far:p.z+r});
+}
+for(const {x,z} of crates){
+  boxes.push({left:x-.9,right:x+.9,near:z-.9,far:z+.9});
+}
+boxes.push({left:16.46,right:23.54,near:-1,far:19.32});
 const inside=(x,z,b)=>x>b.left&&x<b.right&&z>b.near&&z<b.far;
-const free=(x,z)=>!boxes.some(b=>inside(x,z,b));
+export const free=(x,z)=>!boxes.some(b=>inside(x,z,b));
 const corners=[];
 for(const b of boxes)for(const x of [b.left-.03,b.right+.03])for(const z of [b.near-.03,b.far+.03]){
   if(free(x,z))corners.push({x,z});
@@ -25,7 +38,7 @@ export function stand(x,z){
   if(!best)for(const p of corners)offer(p.x,p.z);
   return best;
 }
-function clear(a,b){
+export function clear(a,b){
   const dx=b.x-a.x,dz=b.z-a.z;
   for(const r of boxes){
     if(Math.max(a.x,b.x)<=r.left||Math.min(a.x,b.x)>=r.right||
@@ -61,9 +74,7 @@ function plan(start,end){
   return [start,...path];
 }
 const paths=new WeakMap();
-export function travel(state,key,origin,target,u){
-  if(u<=0)return stand(origin.x,origin.z);
-  if(u>=1)return stand(target.x,target.z);
+export function routeFor(state,key,origin,target){
   let cache=paths.get(state);
   if(!cache){cache=new Map();paths.set(state,cache);}
   let rec=cache.get(key);
@@ -76,6 +87,12 @@ export function travel(state,key,origin,target,u){
     });
     rec={legs,distance};cache.set(key,rec);
   }
+  return rec;
+}
+export function travel(state,key,origin,target,u){
+  if(u<=0)return stand(origin.x,origin.z);
+  if(u>=1)return stand(target.x,target.z);
+  const rec=routeFor(state,key,origin,target);
   let t=u*rec.distance;
   for(const {a,b,size,yaw} of rec.legs){
     if(t<=size){

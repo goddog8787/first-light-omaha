@@ -6,6 +6,8 @@ attribute float firingPose;
 attribute float sleeve;
 
 attribute vec4 movement;
+// Flexion, pelvis offset, shoulder rotation and chest rise in mesh space.
+attribute vec4 posture;
 mat2 bend(float a) { float c=cos(a),s=sin(a);return mat2(c,s,-s,c); }
 vec3 poseInfantry(vec3 v, bool normalOnly){
   float hand=max(sleeve,0.);
@@ -13,10 +15,13 @@ vec3 poseInfantry(vec3 v, bool normalOnly){
   float arm=smoothstep(.09,.18,abs(position.x))*smoothstep(.40,.58,position.y)*(1.-smoothstep(.74,.84,position.y));
   float side=mix(-1.,1.,smoothstep(-.035,.035,position.x));
   float stride=sin(movement.x)*movement.y*side;
-  vec2 knee=normalOnly?vec2(0.):vec2(.24,0.);
-  v.yz=knee+bend(-max(0.,-stride)*leg*(1.-smoothstep(.16,.30,position.y))*.72)*(v.yz-knee);
+  float heel=sleeve<0.?-.151:mix(-.132,.074,step(0.,side));
+  vec2 knee=normalOnly?vec2(0.):vec2(.24,heel*.5);
+  float shin=leg*(1.-smoothstep(.18,.295,position.y));
+  float push=max(0.,-cos(movement.x)*movement.y*side);
+  v.yz=knee+bend((2.*posture.x+push*.74)*shin)*(v.yz-knee);
   vec2 hip=normalOnly?vec2(0.):vec2(.48,0.);
-  v.yz=hip+bend(stride*leg*.69)*(v.yz-hip);
+  v.yz=hip+bend((stride*.60-posture.x-push*.31)*leg)*(v.yz-hip);
   // Rotate each forearm around its own elbow. The mesh and shadow
   // pass share these weights, including the full-detail hands.
   if(hand>0.){
@@ -31,12 +36,26 @@ vec3 poseInfantry(vec3 v, bool normalOnly){
   float top=smoothstep(.47,.71,position.y);
   vec2 waist=normalOnly?vec2(0.):vec2(.49,0.);
   v.yz=waist+bend(.38*movement.z*top)*(v.yz-waist);
+  v.xz=bend(posture.z*top)*v.xz;
+  if(!normalOnly)v.y+=posture.y+posture.w*top;
   float neck=smoothstep(.785,.816,position.y);
   vec2 collar=normalOnly?vec2(0.):vec2(.818,.013);
   float nod=(sleeve<0.?-.21:-.065)+.027*sin(movement.x*.38);
   v.yz=collar+bend(nod*neck)*(v.yz-collar);
   v.xz=bend(neck*movement.w)*v.xz;
   if(!normalOnly)v.y+=(.017*abs(cos(movement.x))*movement.y-.045*movement.z)*smoothstep(.09,.45,position.y);
+  // Keep the sole level on the supporting side. Both original meshes have
+  // off-centre ankles, so rotating at the model origin alone lifts the boots.
+  if(position.y<.17){
+    float ankle=1.-smoothstep(.053,.17,position.y);
+    float thigh=stride*.60-posture.x-push*.31;
+    float calf=thigh+2.*posture.x+push*.74;
+    if(normalOnly)v.yz=bend(-calf*ankle)*v.yz;
+    else{
+      float soleZ=-.24*(sin(thigh)+sin(calf))+.5*heel*(cos(thigh)+cos(calf));
+      v.yz=mix(v.yz,vec2(position.y+.082*push,position.z-heel+soleZ),ankle);
+    }
+  }
   return v;
 }`;
 export function animateShader(material,portrait=false){
@@ -92,7 +111,7 @@ export function createInfantry(scene,ready) {
   for(const m of equipment){m.count=0;m.frustumCulled=false;m.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(m);}
   const shade=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),new T.ShaderMaterial({
     vertexShader:`varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec2 v;void main(){gl_FragColor=vec4(.035,.026,.018,.48*pow(max(0.,1.-dot(v,v)),2.));}`,
+    fragmentShader:`varying vec2 v;void main(){gl_FragColor=vec4(.035,.026,.018,.62*pow(max(0.,1.-dot(v,v)),2.));}`,
     transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
   }),max);
   const foot=new T.Object3D();shade.count=0;shade.frustumCulled=false;scene.add(shade);
@@ -109,7 +128,7 @@ export function createInfantry(scene,ready) {
       weights[j]=key==='ally'?-1:side*(1-smooth(y,.56,.704))*front;
     }
     g.setAttribute('sleeve',new T.BufferAttribute(weights,1));
-    for(const [attr,n] of [['firingPose',1],['movement',4]]){
+    for(const [attr,n] of [['firingPose',1],['movement',4],['posture',4]]){
       g.setAttribute(attr,new T.InstancedBufferAttribute(new Float32Array(max*n),n).setUsage(T.DynamicDrawUsage));
     }
     const mesh=new T.InstancedMesh(g,material,max);mesh.count=0;
@@ -171,14 +190,14 @@ export function createInfantry(scene,ready) {
       shade.count=0;for(const m of batches)m.count=0;
       for(const m of equipment)m.count=0;
     },
-    add(camera,x,y,z,yaw,roll,pitch,height,phase,pace,brace,head,seed,german=false,firing=0,aboard=0){
+    add(camera,x,y,z,yaw,roll,pitch,height,phase,pace,brace,head,seed,german=false,firing=0,aboard=0,crouch=0,breath=0){
       if(!readyForFrames)return;
       const distance=(camera.position.x+x)**2+(camera.position.z-z)**2;
       bounds.center.set(-x,y+height*.55,z);
       if(!frustum.intersectsSphere(bounds))return;
       if(distance<625&&z>0){
-        foot.position.set(-x,y+.028,z);foot.rotation.y=-yaw;
-        foot.scale.set(.9+pace*.22,1,.71+pace*.73);foot.updateMatrix();
+        foot.position.set(-x+Math.sin(yaw)*.145,y+.034,z-Math.cos(yaw)*.145);foot.rotation.y=-yaw;
+        foot.scale.set(1.16+pace*.19,1,1.18+pace*.61);foot.updateMatrix();
         shade.setMatrixAt(shade.count++,foot.matrix);
       }
       const limit=(quality==='ultra'?19:quality==='high'?15.5:quality==='fast'?5.2:11)*(camera.fov<54?1.48:1);
@@ -188,17 +207,29 @@ export function createInfantry(scene,ready) {
       const width=.96+.07*Math.sin(seed*40);
       pose.scale.set(height*width,height,height);pose.updateMatrix();
       m.setMatrixAt(i,pose.matrix);
+      // Equal shin and thigh lengths give the knee a forward arc while the
+      // pelvis comes down. Compute once for each instance, including its shadow.
+      const flex=.98*crouch*(1-.82*pace);
+      const sink=.48*(Math.cos(flex)-1);
+      const twist=.13*pace*Math.sin(phase)+.27*head+.032*breath;
+      const rise=.005*breath;
+      m.geometry.attributes.posture.setXYZW(i,flex,sink,twist,rise);
       // Fit the prop between two hand landmarks on this faction's actual mesh.
       handA.set(german?-.151:.052,german?.590:.766,german?.096:.035);
       handB.set(german?.105:-.10,german?.612:.768,german?.225:.139);
       for(const hand of [handA,handB]){
         const arm=german?1:T.MathUtils.smoothstep(Math.abs(hand.x),.09,.18)*T.MathUtils.smoothstep(hand.y,.4,.58)*(1-T.MathUtils.smoothstep(hand.y,.74,.84));
         const swing=arm*(-Math.sin(phase)*pace*Math.sign(hand.x)*.09-.16*firing);
+        const top=T.MathUtils.smoothstep(hand.y,.47,.71);
         const y=hand.y-.76,z=hand.z;
         hand.y=.76+Math.cos(swing)*y-Math.sin(swing)*z;hand.z=Math.sin(swing)*y+Math.cos(swing)*z;
-        const tilt=.38*brace*T.MathUtils.smoothstep(.47,.71,hand.y),wy=hand.y-.49,wz=hand.z;
+        const tilt=.38*brace*top,wy=hand.y-.49,wz=hand.z;
         hand.y=.49+Math.cos(tilt)*wy-Math.sin(tilt)*wz-.045*brace+.017*Math.abs(Math.cos(phase))*pace;
-        hand.z=Math.sin(tilt)*wy+Math.cos(tilt)*wz;
+        const hx=hand.x,hz=Math.sin(tilt)*wy+Math.cos(tilt)*wz;
+        const turn=twist*top;
+        hand.x=Math.cos(turn)*hx-Math.sin(turn)*hz;
+        hand.z=Math.sin(turn)*hx+Math.cos(turn)*hz;
+        hand.y+=sink+rise*top;
       }
       grip.position.copy(handA).lerp(handB,german?.46:.58);grip.position.y+=german?0:.012;
       grip.quaternion.setFromUnitVectors(forward,handB.sub(handA).normalize());
@@ -215,7 +246,7 @@ export function createInfantry(scene,ready) {
     },
     end(){shade.instanceMatrix.needsUpdate=true;for(const m of equipment)m.instanceMatrix.needsUpdate=true;
       for(const m of batches){
-      m.geometry.attributes.firingPose.needsUpdate=true;m.instanceMatrix.needsUpdate=true;m.geometry.attributes.movement.needsUpdate=true;
+      m.geometry.attributes.posture.needsUpdate=true;m.geometry.attributes.firingPose.needsUpdate=true;m.instanceMatrix.needsUpdate=true;m.geometry.attributes.movement.needsUpdate=true;
       if(m.instanceColor)m.instanceColor.needsUpdate=true;
     }},
     dispose(){

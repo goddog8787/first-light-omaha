@@ -1,43 +1,203 @@
-import {travel,giveRoom} from './footpaths.js';
-import {ease} from './crossing.js';
-import {walkingSurface,beachSurface} from './mission.js';
+import {routeFor,clear,free,giveRoom} from './footpaths.js';
+import {ease,passengerPose,fleet,boatPose,deckPoint,collapseTime} from './crossing.js';
+import {beachSurface} from './terrain.js';
 import {posts,soldier} from './battlefield.js';
 
-export function squadAdvance(s,id,i,base){
-  if(s.time<29)return null;
-  // The second file and the two outside craft spread inland after the first file.
-  // Route them around the pier so they never snap up to the top of its deck.
-  if(i%2!==0||id>4){
-    const start=32+id*.92+(i%4)*.64,elapsed=s.time-start;
-    if(elapsed<0)return null;
-    const outer=id>4,rank=outer?i:Math.floor(i/2);
-    const tx=[-3,4,-15,14,-23,31,-32][id]+(rank%3-1)*1.61;
-    const tz=12+Math.floor(rank/3)*1.73+1.1*Math.sin(id);
-    const stop={x:tx,z:tz},key=(id*12+i)*2;
-    const pos=elapsed<14?travel(s,key,base,stop,ease(elapsed/13)):
-      travel(s,key+1,stop,{x:tx,z:tz+15},ease((elapsed-14)/13));
-    const {x,z}=giveRoom(s,pos.x,pos.z,i%2?1:-1);
-    return {x,z,y:beachSurface(x,z),yaw:pos.yaw??.23*Math.sin(i),pace:pos.yaw!=null?.78:0,firing:0};
+// One stable cast per run. Each group has its own landmarks, not a rectangular slot grid.
+const noise=n=>{const v=Math.sin(n*41.139+1.6)*43758.5453;return v-Math.floor(v);};
+const lead=[
+ [[-2,9],[-12,15],[-16,8],[-1,26]],
+ [[7,9],[10,16],[14,11],[8,24]],
+ [[-13,6],[-16,13],[-9,16],[-20,18]],
+ [[14,6],[13,16],[10,10],[11,21]],
+ [[-22,8],[-25,13],[-18,16],[-26,20]],
+ [[27,7],[33,15],[30,20],[38,10]],
+ [[-36,10],[-31,13],[-39,17],[-34,23]]
+];
+const middle=[[-5,21],[-1,24],[7,25],[10,28],[-8,24],[-11,27],[3,23],[14,23]];
+const upper=[[-7,31],[1,37],[10,35],[13,41],[4,42],[-5,38],[7,45],[15,37]];
+const final=[[-15,33],[6,40],[20,33],[22,28],[12,44],[2,38],[24,24],[22,20]];
+const cast=Array.from({length:84},(_,k)=>{
+  const id=Math.floor(k/12),i=k%12;
+  return {k,id,i,seed:noise(k+101),tempo:.84+.32*noise(k+93),active:!Number.isFinite(collapseTime(id,i))};
+});
+const sq=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2;
+const mix=(x,y,t)=>x+(y-x)*t;
+const turn=(x,y,t)=>x+Math.atan2(Math.sin(y-x),Math.cos(y-x))*t;
+function allowed(x,z,stage){
+  if(!free(x,z)||Math.abs(x)>43||z<4||z>46||(stage<2&&z>30.4))return false;
+  if(stage===0&&Math.abs(x+6)<2.82)return false;
+  if(Math.hypot(x-3.6,z-28)<2.4||Math.hypot(x-8.4,z-43.8)<2.6)return false;
+  return !posts.some(([a,b])=>Math.abs(a-x)<1.93&&Math.abs(b-z)<1.23);
+}
+// Reserve both ends of a short, unobstructed movement before assigning the next actor.
+function assign(stage,landmark){
+  const used=[];
+  for(const a of cast){
+    const [x,z]=landmark(a),n=a.k+stage*127;
+    let home,other;
+    for(let j=0;j<256;j++){
+      const angle=n*1.23+j*2.39996,d=(.46+noise(n+12)*.21)*Math.sqrt(j+1);
+      const u=x+Math.cos(angle)*d,v=z+Math.sin(angle)*d;
+      if(!allowed(u,v,stage)||used.some(b=>(b.x-u)**2+(b.z-v)**2<2.8))continue;
+      home={x:u,z:v};break;
+    }
+    if(!home)throw Error('No free landing spot for '+n);
+    if(a.i%3!==1)for(let j=0;j<14;j++){
+      const angle=n*3.11+j*2.4,d=1.9+noise(n+33)*2.2;
+      const b={x:home.x+Math.cos(angle)*d,z:home.z+Math.sin(angle)*d};
+      if(!allowed(b.x,b.z,stage)||!clear(home,b)||used.some(c=>sq(c,b)<2.8))continue;
+      other=b;used.push(b);break;
+    }
+    used.push(home);
+    a.stops??=[];a.stops.push({home,other});
   }
-  const n=id*6+i/2,rank=Math.floor(n/6),side=n%2?1:-1;
-  const lane=side*(2.65+Math.floor(n%6/2)*.94);
-  const rally={x:-6+lane,z:11.4+rank*1.28};
-  const signal={x:3.6+lane,z:25.6+rank*1.02};
-  const hill={x:8.4+lane*1.25,z:38.4+rank*1.14};
-  const reserve=id>=3;
-  let x=base.x,z=base.z,yaw=0,pace=0;
-  function leg(index,to,start,duration){
-    const u=(s.time-start-rank*.62)/duration;
-    if(u<=0)return;
-    const pos=travel(s,200+n*3+index,{x,z},to,ease(u));
-    x=pos.x;z=pos.z;yaw=pos.yaw??0;
-    pace=u<1?Math.min(1,Math.sin(Math.PI*u)*3):0;
+}
+assign(0,({id,i})=>lead[id][Math.floor(i/3)]);
+for(const [j,goals] of [middle,upper,final].entries()){
+  assign(j+1,({id,i,k})=>{
+    const section=Math.floor(i/3);
+    if(id>=4||section===3){
+      const [x,z]=lead[id][section];
+      return [x+(id===5?1:-1)*(j+1),Math.min(27,z+4+j*4)];
+    }
+    return goals[(id*2+section+j)%goals.length];
+  });
+}
+function starts(s,a,stage){
+  const delay=a.seed*1.8+Math.floor(a.i/3)*.55;
+  if(!stage)return 28.1+a.seed*1.08+(11-a.i)*.048;
+  if(stage===1)return s.wallAt+delay+a.id*.16;
+  if(stage===2)return s.gateAt+.32+delay+a.id*.23;
+  return s.retreatAt+delay*1.54+a.id*.25;
+}
+const routeCache=new WeakMap();
+function route(s,a,stage){
+  let paths=routeCache.get(s);
+  if(!paths){paths=[];routeCache.set(s,paths);}
+  const key=stage*84+a.k;
+  if(paths[key])return paths[key];
+  const start=starts(s,a,stage);
+  let origin;
+  if(stage)origin=sample(s,a,stage-1,start);
+  else{
+    const p=passengerPose(a.id,a.i,start);
+    origin=deckPoint(boatPose(fleet[a.id],start,s),p.x,0,p.z);
   }
-  leg(0,rally,reserve?s.gateAt:29,10+rank);
-  leg(1,signal,reserve?s.gateAt+14:s.wallAt,10);
-  leg(2,hill,reserve?s.retreatAt:s.gateAt+1,10+rank);
-  ({x,z}=giveRoom(s,x,z,side));
-  const firing=!reserve&&!Number.isFinite(s.retreatAt)&&pace<.08&&Math.sin(s.time*2.2+n)>.87?1:0;
-  return {x,z,y:walkingSurface(x,z),yaw:pace>.05?yaw:.08*Math.sin(n),pace,firing};
+  const path=routeFor(s,700+key,origin,a.stops[stage].home);
+  const duration=Math.max(1.2,path.distance/(1.74+a.seed*.65));
+  return paths[key]={start,path,duration};
+}
+// A short acceleration and braking segment keeps foot cadence tied to distance.
+function sample(s,a,stage,time){
+  const {start,path,duration}=route(s,a,stage);
+  const age=time-start;
+  const {home,other}=a.stops[stage];
+  const clock=a.tempo*time+a.seed*65;
+  const watch=.72*Math.sin(clock*.27+a.i)+.37*Math.sin(clock*.67)+.28*Math.sin(a.k);
+  let x=home.x,z=home.z,yaw=watch,pace=0,walked=path.distance;
+  if(age<duration){
+    const u=ease(age/duration);
+    walked=u*path.distance;
+    let d=walked;
+    for(const l of path.legs){
+      if(d<=l.size){
+        const f=l.size?d/l.size:0;
+        x=mix(l.a.x,l.b.x,f);z=mix(l.a.z,l.b.z,f);
+        pace=Math.min(1,path.distance/duration/2.45*6*age/duration*(1-age/duration));
+        yaw=turn(l.yaw,watch,ease((age-duration+.76)/.76));
+        break;
+      }
+      d-=l.size;
+    }
+  }else if(other){
+    const period=7+7*a.seed,elapsed=age-duration;
+    const cycle=Math.floor(elapsed/period),t=elapsed-cycle*period;
+    const from=cycle%2?other:home,to=cycle%2?home:other;
+    const distance=Math.sqrt(sq(from,to)),run=1.4+distance*.52;
+    const u=(t-period+run+1)/run;
+    x=mix(from.x,to.x,ease(u));z=mix(from.z,to.z,ease(u));
+    walked+=(cycle+ease(u))*distance;
+    pace=u<=0||u>=1?0:Math.sin(u*Math.PI)*.64;
+    yaw=turn(watch,Math.atan2(to.x-from.x,to.z-from.z),ease((u+.19)/.32)*ease((1.23-u)/.4));
+  }
+  const breath=Math.sin(clock*2.08);
+  const lower=ease((Math.cos(clock*.79)+.33)*1.28);
+  const crouch=(a.i%3===1?.68+.31*lower:a.i%3===2?.1+.84*lower:.05+.24*lower)*(1-pace);
+  const brace=.08+.31*pace+.48*crouch+.065*breath;
+  const head=.31*Math.sin(clock*1.27)+.14*Math.sin(clock*.49);
+  const phase=walked*(3.65+.53*a.seed)+a.seed*100;
+  return {x,z,yaw,pace,brace,crouch,head,phase,roll:.035*breath*(1-pace),firing:0};
+}
+
+// All renderers use the same frame. Never push a neighbour across a solid edge.
+const frames=new WeakMap();
+const cell=(x,z)=>Math.floor(x/2)*256+Math.floor(z/2);
+function fits(map,v,r){
+  const center=cell(v.x,v.z);
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+    for(let q=map.get(center+i*256+j);q;q=q.next)if(sq(v,q)<r*r)return false;
+  }
+  return true;
+}
+function steer(map,s,wanted,prev,dt,a){
+  // Start from the last visible position. Bound lateral motion even during turns.
+  let anchor=wanted;
+  if(prev&&dt&&clear(prev,wanted)){
+    const d=Math.sqrt(sq(prev,wanted)),stride=dt*(3.1+wanted.pace*1.6);
+    if(d>stride)anchor=giveRoom(s,mix(prev.x,wanted.x,stride/d),mix(prev.z,wanted.z,stride/d),a.i%2?1:-1);
+  }
+  if(fits(map,anchor,.99))return anchor;
+  let best,score=Infinity;
+  for(let ring=1;ring<=6;ring++){
+    const radius=ring*.38;
+    for(let j=0;j<12;j++){
+      const t=j*Math.PI/6+a.seed*2.1;
+      const p={x:anchor.x+radius*Math.cos(t),z:anchor.z+radius*Math.sin(t)};
+      if(sq(p,s)<1.44||!free(p.x,p.z)||!fits(map,p,.93)||!clear(anchor,p))continue;
+      const cost=sq(wanted,p)+(prev&&dt?3*sq(prev,p):0);
+      if(cost<score){score=cost;best=p;}
+    }
+    if(best)break;
+  }
+  if(!best)return anchor;
+  if(prev&&dt&&clear(prev,best)){
+    const u=Math.min(1,dt*4.7/Math.max(.001,Math.sqrt(sq(prev,best))));
+    const step={x:mix(prev.x,best.x,u),z:mix(prev.z,best.z,u)};
+    if(sq(step,s)>=1.44&&fits(map,step,.73))return step;
+  }
+  return best;
+}
+function frame(s){
+  let f=frames.get(s);
+  if(!f){f={out:[],buckets:new Map()};frames.set(s,f);}
+  if(f.time===s.time&&f.x===s.x&&f.z===s.z&&f.phase===s.phase)return f.out;
+  const dt=s.time>f.time&&s.time-f.time<.25?s.time-f.time:0;
+  Object.assign(f,{time:s.time,x:s.x,z:s.z,phase:s.phase});
+  const map=f.buckets;map.clear();
+  for(const a of cast){
+    if(s.time<starts(s,a,0)){f.out[a.k]=null;continue;}
+    let stage=0;
+    while(stage<3&&s.time>=starts(s,a,stage+1))stage++;
+    const p=sample(s,a,stage,s.time),prev=f.out[a.k];
+    const wanted=giveRoom(s,p.x,p.z,a.i%2?1:-1);
+    const pos=steer(map,s,{...wanted,pace:p.pace},prev,dt,a);
+    p.x=pos.x;p.z=pos.z;p.y=beachSurface(p.x,p.z);
+    if(prev&&dt){
+      const distance=Math.sqrt(sq(pos,prev));
+      const response=1-Math.exp(-dt*9);
+      p.yaw=turn(prev.yaw,p.yaw,response);
+      p.phase=prev.phase+Math.min(4.7*dt,distance)*(3.65+.53*a.seed);
+      p.pace=mix(prev.pace,Math.min(1,distance/(dt*2.9)),response);
+      p.crouch=mix(prev.crouch,p.crouch,response);
+      p.brace=mix(prev.brace,p.brace,response);
+    }
+    if(a.active){const code=cell(p.x,p.z);p.next=map.get(code);map.set(code,p);}
+    f.out[a.k]=p;
+  }
+  return f.out;
+}
+export function squadAdvance(s,id,i){
+  return s.time<28?null:frame(s)[id*12+i];
 }
 export function defenders(s){return posts.map((_,i)=>soldier(s,i,beachSurface));}

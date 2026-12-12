@@ -120,3 +120,10 @@ export function passengerFoot(pose,person,beach){
   const landing=deckPoint(pose,person.x,estimate,person.z);
   return h+person.lift+person.off*(beach(landing.x,landing.z)-deck.y)/vertical;
 }
+
+// A repeating story cue shared by Ellis's boat and the arriving convoy.
+export function lampPulse(time){
+  const u=(time+2.6)%2.6;
+  const pulse=(a,b)=>ease((u-a)/.066)*(1-ease((u-b)/.062));
+  return pulse(0,.19)+pulse(.4,.59)+pulse(.8,1.51);
+}

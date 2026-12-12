@@ -1,3 +1,4 @@
+import {sceneBeats} from './strand-beats.js';
 import {routeFor,clear,free,giveRoom} from './footpaths.js';
 import {ease,passengerPose,fleet,boatPose,deckPoint,collapseTime} from './crossing.js';
 import {beachSurface} from './terrain.js';
@@ -111,23 +112,36 @@ function sample(s,a,stage,time){
       d-=l.size;
     }
   }else if(other){
-    const period=7+7*a.seed,elapsed=age-duration;
+    const period=5.6+6.8*a.seed,elapsed=age-duration;
     const cycle=Math.floor(elapsed/period),t=elapsed-cycle*period;
     const from=cycle%2?other:home,to=cycle%2?home:other;
-    const distance=Math.sqrt(sq(from,to)),run=1.4+distance*.52;
+    const distance=Math.sqrt(sq(from,to)),run=.83+distance*.44;
     const u=(t-period+run+1)/run;
     x=mix(from.x,to.x,ease(u));z=mix(from.z,to.z,ease(u));
     walked+=(cycle+ease(u))*distance;
-    pace=u<=0||u>=1?0:Math.sin(u*Math.PI)*.64;
+    pace=u<=0||u>=1?0:Math.sin(u*Math.PI)*.84;
     yaw=turn(watch,Math.atan2(to.x-from.x,to.z-from.z),ease((u+.19)/.32)*ease((1.23-u)/.4));
   }
   const breath=Math.sin(clock*2.08);
+  let duck=0,tilt=0;
+  for(const b of sceneBeats(s).live){
+    const d=Math.hypot(x-b.x,z-b.z);
+    const lag=b.age-.037-.18*a.seed-.009*d;
+    if(lag<0||d>20)continue;
+    const urgency=(1-ease((d-4)/16))*ease(lag/.23)*(1-ease((lag-.61)/(1.7+a.seed*1.32)));
+    if(urgency>duck){duck=urgency;tilt=Math.sign(x-b.x)*duck;}
+  }
   const lower=ease((Math.cos(clock*.79)+.33)*1.28);
-  const crouch=(a.i%3===1?.68+.31*lower:a.i%3===2?.1+.84*lower:.05+.24*lower)*(1-pace);
-  const brace=.08+.31*pace+.48*crouch+.065*breath;
+  const rest=a.i%3===1?.73+.27*lower:a.i%3===2?.24+.70*lower:.11+.36*lower;
+  const crouch=Math.max(rest,duck)*(1-pace);
+  const drop=Math.max(a.seed>.48?ease((Math.sin(clock*.34)+.47)*1.75):0,
+      a.k%4===0?0:ease((duck-.2)*1.71));
+  const prone=drop*(1-ease(pace*2.6))*ease((age-duration+.22)/.88);
+  if(prone>.01)yaw=turn(yaw,(a.seed-.5)*1.42+.065*breath,prone);
+  const brace=.16+.42*pace+.51*crouch+.064*breath+.22*duck;
   const head=.31*Math.sin(clock*1.27)+.14*Math.sin(clock*.49);
   const phase=walked*(3.65+.53*a.seed)+a.seed*100;
-  return {x,z,yaw,pace,brace,crouch,head,phase,roll:.035*breath*(1-pace),firing:0};
+  return {x,z,yaw,pace,brace,crouch,head,phase,prone,roll:.035*breath*(1-pace)-.145*tilt,firing:0};
 }
 
 // All renderers use the same frame. Never push a neighbour across a solid edge.
@@ -188,6 +202,7 @@ function frame(s){
     let stage=0;
     while(stage<3&&s.time>=starts(s,a,stage+1))stage++;
     const p=wading??sample(s,a,stage,s.time),prev=f.out[a.k];
+    p.lastDrop=dt?prev?.prone:undefined;
     const wanted=giveRoom(s,p.x,p.z,a.i%2?1:-1);
     const pos=steer(map,s,{...wanted,pace:p.pace},prev,dt,a);
     p.x=pos.x;p.z=pos.z;p.y=beachSurface(p.x,p.z);
@@ -202,6 +217,27 @@ function frame(s){
     }
     if(a.active){const code=cell(p.x,p.z);p.next=map.get(code);map.set(code,p);}
     f.out[a.k]=p;
+  }
+  // Check the extended silhouette on both sides of the pelvis. A blocked
+  // character stays kneeling instead of lying through a wall or a neighbour.
+  for(const p of f.out){
+    if(!p)continue;
+    let target=p.prone??0;
+    const prior=p.lastDrop??0;
+    if(target>.002||prior>.002){
+      const sx=Math.sin(p.yaw),sz=Math.cos(p.yaw);
+      const a={x:p.x-.78*sx,z:p.z-.78*sz},b={x:p.x+.98*sx,z:p.z+.98*sz};
+      if(!clear(a,b)||sq(a,s)<1.12||sq(b,s)<1.12)target=0;
+      if(target)for(const q of f.out){
+        if(!q||p===q||sq(q,p)>4.4)continue;
+        const dx=q.x-p.x,dz=q.z-p.z;
+        const u=Math.max(-.78,Math.min(.98,dx*sx+dz*sz));
+        if((dx-u*sx)**2+(dz-u*sz)**2<.65){target=0;break;}
+      }
+    }
+    const change=dt?dt*(target>prior?2.22:3.5):1;
+    p.prone=prior+Math.max(-change,Math.min(change,target-prior));
+    p.low=ease(p.prone);
   }
   return f.out;
 }

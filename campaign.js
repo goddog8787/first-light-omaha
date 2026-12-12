@@ -1,3 +1,4 @@
+import {sceneBeats} from './strand-beats.js';
 import {enableLayoutEditor} from './touch-layout.js';
 import {guardsLeft,vessel,passages,activeLamp} from './convoy.js';
 import {fleet,passengerEye,boatPose,deckPoint} from './crossing.js';
@@ -483,7 +484,8 @@ function updateHud(){
   ui.assist.textContent=t(signal?'actButton':'flare');
   for(const button of [ui.aim,ui.reload,ui.jump,ui.steady])button.hidden=!armed;
   ui.steady.hidden=phase!=='boat'&&!armed;
-  ui.steady.textContent=t(phase==='boat'?'braceDeck':'steady');
+  const caption=t(phase==='boat'?'braceDeck':'steady');
+  if(ui.steady.textContent!==caption)ui.steady.textContent=caption;
   ui.ammo.hidden=!armed;
   ui.ammo.textContent=s.reloadUntil?t('reloading'):String(s.ammo)+' / 8';
   ui.aim.setAttribute('aria-pressed',String(armed&&(aimed||mouseAim)));
@@ -571,9 +573,10 @@ function marker(){
   // Leave just the progress ring when the signal is being held.
   const close=lead?clamp((Math.hypot(p.x-state.x,p.z-state.z)-7.6)/4.2,0,1):1;
   ui.marker.style.opacity=lead&&onScreen?String((.36+.64*close)*(1-state.leadLock)):'';
-  const inset=lead?29:mobile?57:Math.min(120,w*.09);
+  ui.marker.classList.toggle('smallCue',mobile&&!lead);
+  const inset=lead?29:mobile?25:Math.min(120,w*.09);
   ui.marker.style.left=(onScreen?clamp(m.x,inset,w-inset):bearing<0?inset:w-inset)+'px';
-  ui.marker.style.top=(onScreen?clamp(m.y-(lead?23:guard?30:p.y!=null?Math.min(52,h*.105):0),h*.23,h*.67):h*.44)+'px';
+  ui.marker.style.top=(onScreen?clamp(m.y-(lead?23:guard?30:p.y!=null?Math.min(52,h*.105):0),h*.23,h*.61):mobile?h*.31:h*.44)+'px';
   ui.marker.firstElementChild.textContent=onScreen?(lead?'':'◇'):bearing<0?'◀':'▶';
   ui.marker.firstElementChild.classList.toggle('diamond',lead&&!!onScreen);
   const label=lead?'':t(p.label);if(ui.marker.lastElementChild.textContent!==label)ui.marker.lastElementChild.textContent=label;
@@ -636,6 +639,8 @@ function frame(now){
   if(steps)jumpPress=reloadPress=flarePress=false;
   state.night=options.night;camera.fov=63-21*state.aim;
   if(state.phase==='boat')introBeat();
+  const undertow=state.time>=27.82&&state.time-dt<27.82;
+  if(undertow&&state.phase==='wall'&&!events.length)speak(state.leadReplied?'ellisCall':'checkLine',2.9);
   for(const event of events){
     if(event==='complete'){updateHud();finish();return;}
     if(event==='incoming')continue;
@@ -646,6 +651,7 @@ function frame(now){
     }
     if(event==='returnFire'){if(options.sound)soundscape?.reply();continue;}
     if(event==='emptyChime'){if(options.sound)soundscape?.emptyChime();continue;}
+    if(options.sound)soundscape?.signal(event);
     if(event==='gateTaken')wash(.41,.88,290);
     if(event==='landing')wash(.24,.79,490);
     if(event==='onCourse'){wash(.065,.29,960);continue;}
@@ -669,7 +675,20 @@ function frame(now){
     const vertical=Math.atan2(walkingSurface(flag.x,flag.z)+4.8-camera.y,Math.max(.5,Math.hypot(flag.x-state.x,flag.z-state.z)));
     camera.pitch+=(vertical-camera.pitch)*k;
   }
-  if(options.sound)soundscape?.update(state.time,boat);
+  const beats=sceneBeats(state);
+  if(!options.motion){
+    const t=state.time,hold=(input.steady||input.aim)?.24:1;
+    const dip=t>22.94&&t<24.55?Math.sin((t-22.94)*Math.PI/1.61)**2:0;
+    camera.y-=dip*.56;
+    camera.roll+=hold*(beats.kick*.034+dip*.041);
+    camera.deckPitch+=hold*(beats.kick*.037-dip*.071);
+    if(!boat){
+      const moving=state.move*(state.grounded?1:0);
+      camera.roll+=.009*hold*moving*Math.sin(t*9.75);
+      camera.deckPitch+=.005*hold*moving*Math.sin(t*19.5);
+    }
+  }
+  if(options.sound)soundscape?.update(state.time,boat,state,beats,camera.yaw);
   if(state.time>statsAt){statsAt=state.time+.09;updateHud();}
   ui.arrival.hidden=state.time>=3.6;
   ui.danger.style.opacity=String(state.shake*(options.motion?.17:.52));

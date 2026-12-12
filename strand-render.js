@@ -30,7 +30,7 @@ const atmosphere=`
     float haze=(1.-smoothstep(.015,.43,h))*(1.-smoothstep(.0,.56,1.-facing));
     sky=mix(sky,vec3(.93,.73,.52),.30*haze);
     vec3 solar=vec3(1.,.676,.38);
-    return sky*vec3(.83,.919,.986)+solar*(.238*pow(facing,9.)+1.65*bloom+16.*core);
+    return sky*vec3(.71,.775,.82)+solar*(.238*pow(facing,9.)+1.65*bloom+16.*core);
   }
   float shoreLine(float x){return 2.2*sin(-x*.048)+3.1*sin(-x*.017+.8);}
 `;
@@ -114,6 +114,11 @@ export function buildCoast(scene,ready){
       vec3 gravel=texture2D(map,mat2(.81,.59,-.59,.81)*bp*.155).rgb;
       float nearDetail=1.-smoothstep(5.,21.,distance(cameraPosition,beachPos));
       float fine=texture2D(field,bp*2.8).r-.5;
+      vec2 churn=mat2(.82,.57,-.57,.82)*bp;
+      float cuts=texture2D(field,churn*vec2(.58,1.42)).r;
+      float flecks=texture2D(map,churn*1.53).r;
+      float mud=smoothstep(.35,.71,basin*.51+cuts*.49);
+      diffuseColor.rgb*=mix(1.,clamp(.99+.76*(flecks-.17)+.47*(cuts-.5)-.27*mud,.54,1.53),nearDetail*(1.-pools));
       float ridges=sin(bp.y*28.+4.*texture2D(field,bp*.28).r+1.4*sin(bp.x*1.1));
       diffuseColor.rgb*=1.+nearDetail*(.20*fine+.041*ridges)*(1.-.78*pools);
       diffuseColor.rgb*=mix(grit,gravel,.28)*mix(vec3(.96,.97,1.0),vec3(.38,.47,.54),wet)*(.84+.37*basin);
@@ -121,7 +126,8 @@ export function buildCoast(scene,ready){
     shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`
       #include <normal_fragment_maps>
       vec2 grains=texture2D(field,bp*.87).gb-.5;
-      vec2 ripple=vec2(grains.x,grains.y+.32*ridges)*(.38-.24*wet)*nearDetail;
+      vec2 ripple=vec2(grains.x,grains.y+.31*ridges)*(.43-.25*wet)*nearDetail;
+      ripple+=vec2(dFdx(cuts+flecks),dFdy(cuts+flecks))*.28*nearDetail;
       normal=normalize(normal+mat3(viewMatrix)*vec3(ripple.x,0.,ripple.y)*(1.-pools));
     `);
     shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',
@@ -204,8 +210,8 @@ export function buildCoast(scene,ready){
       float crest=smoothstep(.16,.59,wp.y+detail.r*.18);
       float facing=max(0.,dot(-eye.xz,sunDir.xz));
       float transmission=crest*(.19+.81*facing*facing);
-      vec3 body=mix(vec3(.064,.19,.172),vec3(.009,.046,.068),smoothstep(0.,28.,d));
-      body+=vec3(.043,.205,.172)*transmission;
+      vec3 body=mix(vec3(.074,.106,.108),vec3(.022,.041,.053),smoothstep(0.,28.,d));
+      body+=vec3(.038,.066,.067)*transmission;
       vec3 env=cloudLight(vec3(ray.x,abs(ray.y),ray.z));
       vec3 col=mix(body*(.75+.48*macro.r),env,f);
       float halfway=clamp(dot(n,normalize(eye+sunDir)),0.,1.);
@@ -271,7 +277,7 @@ export function buildCoast(scene,ready){
       foam+=(1.-foam)*max(.35*rim*rim,laceRim*.53);
       foam=max(foam,wake*(1.-smoothstep(20.,30.,t))*(.22+strands*.75));
       foam=max(foam,min(1.,churn*(.17+strands*1.75+.34*lace)));
-      vec3 froth=mix(vec3(.44,.585,.65),vec3(1.1,1.02,.90),.48+.4*crest+.11*macro.r);
+      vec3 froth=mix(vec3(.41,.46,.49),vec3(1.1,1.02,.90),.48+.4*crest+.11*macro.r);
       froth*=.74+.42*smoothstep(-.32,.40,dot(n,sunDir));
       col=mix(col,froth,foam);
       col=mix(col,vec3(.45,.48,.52),smoothstep(92.,373.,viewDist)*.63);
@@ -412,21 +418,42 @@ function makeShoreObjects(scene){
 function makeFragments(scene,texture){
   let seed=19044;
   const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-  const stone=new T.DodecahedronGeometry(1,0);
-  const material=new T.MeshStandardMaterial({color:0x9b8f7e,roughness:.95,map:texture});
+  const stone=new T.IcosahedronGeometry(1,1);
+  const vertices=stone.attributes.position;
+  for(let i=0;i<vertices.count;i++){
+    const x=vertices.getX(i),y=vertices.getY(i),z=vertices.getZ(i);
+    const n=.96+.12*Math.sin(2.94*x-1.82*y+z)*Math.sin(3.72*z+1.94*y);
+    vertices.setXYZ(i,x*n+.12*y,y*n,z*n);
+  }
+  stone.computeVertexNormals();
+  const material=new T.MeshStandardMaterial({color:0xe9dfd2,roughness:.78,map:texture});
   const pebbles=new T.InstancedMesh(stone,material,1450);
   const o=new T.Object3D(),color=new T.Color();
   for(let i=0;i<pebbles.count;i++){
     const x=(random()-.5)*206;
     const z=(i%4===0?10:38)+9*Math.sin(x*.036)+Math.sin(x*.13)*3+(random()-.5)*(i%3===0?54:9);
-    const size=.07+random()**3*.43;
+    const size=.034+random()**3*(z<22?.192:.35);
     o.position.set(-x,beachSurface(x,z)+size*.05,z);
-    o.scale.set(size*(1+random()),size*(.28+random()*.40),size);
+    o.scale.set(size*(1+random()),size*(.23+random()*.32),size);
     o.rotation.set(random()*.18,random()*6.28,random()*.22);o.updateMatrix();pebbles.setMatrixAt(i,o.matrix);
-    color.setScalar(.42+random()*.47);pebbles.setColorAt(i,color);
+    color.setScalar(.57+random()*.77);pebbles.setColorAt(i,color);
   }
   pebbles.userData.shoreRadius=1.1;pebbles.userData.shoreRange=48;
   pebbles.receiveShadow=true;scene.add(pebbles);
+  // Small banks of shingle break up the open tidal flats. One instanced batch.
+  const chips=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),material,2550);
+  let sx=0,sz=0;
+  for(let i=0;i<chips.count;i++){
+    if(i%17===0){sx=random()*69-34;sz=2+random()*25+Math.sin(sx*.52)*2;}
+    const x=sx+(random()-.5)*5.4,z=sz+(random()-.5)*1.6;
+    const r=.013+.069*random()**3;
+    o.position.set(-x,beachSurface(x,z),z);
+    o.rotation.set(.1,random()*6.28,.12);
+    o.scale.set(r*1.42,r*.51,r);o.updateMatrix();chips.setMatrixAt(i,o.matrix);
+    const value=.42+random()*1.51;
+    chips.setColorAt(i,color.setRGB(value,value*.97,value*.91));
+  }
+  chips.userData.shoreRadius=.16;chips.userData.shoreRange=18;chips.receiveShadow=true;scene.add(chips);
   // Dune grass roots follow the toe of the bank, breaking up its outline.
   const blades=[],colors=[];
   for(let i=0;i<1850;i++){

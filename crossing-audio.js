@@ -1,7 +1,78 @@
 import {approachCues} from './crossing.js';
 
 export function crossingAudio(ctx,noise){
-  const mix=ctx.createGain();mix.gain.value=0;mix.connect(ctx.destination);
+  const mix=ctx.createGain(),ear=ctx.createBiquadFilter();
+  mix.gain.value=0;ear.type='lowpass';ear.frequency.value=17000;ear.Q.value=.24;
+  mix.connect(ear).connect(ctx.destination);
+  const ringing=ctx.createOscillator(),ringVolume=ctx.createGain();
+  ringing.frequency.value=1920;ringVolume.gain.value=0;
+  ringing.connect(ringVolume).connect(ctx.destination);ringing.start();
+  let foot=0,breath=0,lastCue=-1;
+  // Air, gravel, water and distant rumble. Reuse the noise buffer throughout.
+  function texture(when,pan,duration,f0,f1,volume,width=.64,attack=.008){
+    const source=ctx.createBufferSource(),bp=ctx.createBiquadFilter(),env=ctx.createGain();
+    const lr=ctx.createStereoPanner?.()??ctx.createGain();
+    if(lr.pan)lr.pan.value=Math.max(-1,Math.min(1,pan));
+    bp.type='bandpass';bp.Q.value=width;
+    bp.frequency.setValueAtTime(f0,when);bp.frequency.exponentialRampToValueAtTime(f1,when+duration);
+    env.gain.setValueAtTime(.00001,when);
+    env.gain.exponentialRampToValueAtTime(Math.max(.0001,volume),when+attack);
+    env.gain.exponentialRampToValueAtTime(.00001,when+duration);
+    source.buffer=noise;source.loop=true;source.connect(bp).connect(env).connect(lr).connect(mix);
+    source.start(when);source.stop(when+duration);
+    source.onended=()=>{source.disconnect();env.disconnect();bp.disconnect();lr.disconnect();};
+  }
+  function impact(when,pan,volume,water){
+    texture(when,pan,.24,water?1100:1900,290,.51*volume);
+    texture(when+.012,pan,1.56,water?260:180,54,.96*volume);
+    texture(when+.15,-pan*.72,2.75,360,76,.44*volume,.78,.17);
+    ring(when+.021,pan,[[56,1.02,.21*volume],[82,.63,.125*volume],[119,.42,.07*volume]]);
+    for(let j=0;j<6;j++)texture(when+.32+j*.079,Math.sin(j*9.2),water?.37:.12,water?1700:640+j*141,360,.086*volume);
+  }
+  function field(now,t,onBoat,scene,beats,yaw){
+    const dt=Math.min(.16,Math.max(0,t-last));
+    for(const b of beats.live){
+      if(b.at<=lastCue||b.age>.28)continue;
+      lastCue=b.at;
+      const pan=Math.sin(Math.atan2(b.x-scene.x,b.z-scene.z)-yaw);
+      impact(now,pan,.24+Math.min(.8,b.power*.83),b.water);
+    }
+    if(last>=0&&last<27.35&&t>=27.35&&t<27.7){
+      for(const d of [0,.18,.83,1.01]){
+        ring(now+d,0,[[64,.33,.092],[118,.135,.047]]);
+      }
+    }
+    const wet=t>23&&t<24.2?Math.sin((t-23)*2.61):0;
+    const stunned=Math.max(wet,Math.min(1,beats.shock));
+    ear.frequency.setTargetAtTime(16500*Math.pow(.031,stunned),now,.046);
+    ringVolume.gain.setTargetAtTime(.009*stunned*stunned,now,.086);
+    if(last>=0&&last<18.47&&t>=18.47){
+      knock(now,-.43);knock(now+.08,.43);
+      texture(now,-.2,1.7,940,162,.34);
+    }
+    if(last>=0&&last<20.39&&t>=20.39){
+      ring(now,.06,[[90,.56,.21],[161,.41,.117],[337,.37,.06]]);
+      texture(now,0,1.1,730,79,.56);
+    }
+    const speed=scene.grounded&&!onBoat?scene.move:0;
+    const wading=scene.z<0&&scene.phase==='wall';
+    const prev=foot;
+    foot+=dt*speed*(wading?2.42:scene.aim>0.4?2.08:3.15);
+    if(Math.floor(foot)!==Math.floor(prev)){
+      const side=Math.floor(foot)%2?.17:-.17;
+      const timber=scene.phase==='convoy';
+      texture(now,side,.24,timber?210:142,78,.41);
+      texture(now+.029,side,wading?.46:.22,wading?1660:1020,340,wading?.27:.14,.63,.036);
+      if(timber)knock(now,side);
+    }
+    breath+=dt*(.37+.27*speed);
+    if(breath>=1){
+      breath--;
+      const level=.041+.047*speed+.038*stunned;
+      texture(now,.07,.68,560,1050,level,.98,.17);
+      texture(now+.51,-.08,1.01,846,379,level*1.69,.94,.105);
+    }
+  }
   const engine=ctx.createOscillator(),motor=ctx.createGain(),tone=ctx.createBiquadFilter();
   tone.type='lowpass';tone.frequency.value=175;engine.type='sawtooth';engine.frequency.value=41;
   engine.connect(tone).connect(motor).connect(mix);motor.gain.value=.12;engine.start();
@@ -67,12 +138,44 @@ export function crossingAudio(ctx,noise){
     src.start(now);src.stop(now+length);
   }
   return {
+    signal(event){
+      const now=ctx.currentTime;
+      if(event==='leadReply'||event==='replyReceived'){
+        for(const d of [0,.4,.8]){
+          const length=d===.8?.66:.22;
+          texture(now+d,.17,length,900,441,.057,1.6);
+          ring(now+d,.17,[[538,length,.026],[804,length*.64,.011]]);
+        }
+      }else if(event==='harborSafe'||event==='boatSecured'){
+        const home=event==='harborSafe';
+        // A pair of distant ferry whistles. The receiver clicks on after the last one.
+        for(let i=0;i<(home?2:1);i++){
+          const at=now+.12+i*.87;
+          for(const hz of [149,151.1,223.5,298]){
+            const v=ctx.createOscillator(),gain=ctx.createGain();
+            v.frequency.setValueAtTime(hz*.94,at);
+            v.frequency.exponentialRampToValueAtTime(hz,at+.095);
+            gain.gain.setValueAtTime(.0001,at);
+            gain.gain.exponentialRampToValueAtTime(.044,at+.09);
+            gain.gain.setTargetAtTime(.0001,at+(home?.55:.31),.145);
+            v.connect(gain).connect(mix);v.start(at);v.stop(at+1.4);
+            v.onended=()=>{v.disconnect();gain.disconnect();};
+          }
+        }
+        if(home){
+          knock(now+2.2,-.16);
+          for(const d of [2.27,2.71])ring(now+d,-.16,[[1008,.58,.062],[1360,.38,.026]]);
+        }
+      }
+    },
     emptyChime(){ring(ctx.currentTime+.096,.18,[[1688,.43,.079],[2448,.52,.063],[3811,.21,.031],[942,.13,.047]]);},
     volley(pan){burst(ctx.currentTime,pan,5,.32);},reply(){burst(ctx.currentTime,.08,1,.24);},
-    reset(){last=-1;active=false;},mute(){active=false;mix.gain.setTargetAtTime(0,ctx.currentTime,.035);},
-    update(t,onBoat){
+    reset(){last=-1;active=false;lastCue=-1;foot=breath=0;},mute(){active=false;
+      ringVolume.gain.setTargetAtTime(0,ctx.currentTime,.014);mix.gain.setTargetAtTime(0,ctx.currentTime,.035);},
+    update(t,onBoat,scene,beats,yaw){
       const now=ctx.currentTime;
       if(!active){active=true;mix.gain.setTargetAtTime(.75,now,.13);}
+      if(scene&&beats)field(now,t,onBoat,scene,beats,yaw);
       if(onBoat&&last>=0){
         for(const [at,pan] of [[8.7,.76],[11.45,-.73],[15.9,.95]])if(last<at&&t>=at&&t-at<.35)burst(now,pan,3,.25);
         for(const [at,pan,kind] of approachCues)if(last<at&&t>=at&&t-at<.35){
@@ -88,7 +191,7 @@ export function crossingAudio(ctx,noise){
       }
       const muffled=t>15.6&&t<17.15;
       wind.frequency.setTargetAtTime(muffled?215:820+260*Math.sin(t*.82),now,.12);
-      motor.gain.setTargetAtTime(onBoat?.12:.018,now,.27);
+      motor.gain.setTargetAtTime(onBoat&&t<18.5?.13:.009,now,.27);
       engine.frequency.setTargetAtTime(42+Math.sin(t*1.8)*1.9,now,.11);
       washLevel.gain.setTargetAtTime(.105+.055*Math.sin(t*1.39),now,.16);
       last=t;

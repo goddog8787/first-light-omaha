@@ -1,7 +1,7 @@
 import {createWeather} from './weather.js';
 import * as T from './vendor/three.module.min.js';
 import {mergeGeometries} from './vendor/addons/utils/BufferGeometryUtils.js';
-import {deckY,hinge,rampLength,rampAngle,fleet,boatPose,crewIdentity,passengers,passengerPose,passengerFoot,deckPoint,collapseTime,ease} from './crossing.js';
+import {deckY,hinge,rampLength,rampAngle,lampPulse,fleet,boatPose,crewIdentity,passengers,passengerPose,passengerFoot,deckPoint,collapseTime,ease} from './crossing.js';
 
 import {surfaceGLSL} from './swell.js';
 import {beachSurface} from './mission.js';
@@ -181,6 +181,8 @@ export function createLaunches(scene,ready){
   });
   const leadBulb=new T.Mesh(new T.SphereGeometry(.13,12,8),new T.MeshBasicMaterial({color:0xffdd91}));
   leadBulb.position.set(-.85,1.62,-1.6);boats[1].root.add(leadBulb);
+  const beacon=new T.Sprite(new T.SpriteMaterial({map:cloud,color:0xffb35a,blending:T.AdditiveBlending,transparent:true,depthWrite:false}));
+  beacon.scale.set(1.12,1.12,1);leadBulb.add(beacon);
   let closed=false;
   loadModel('craft').then(model=>{
     if(closed){discard(model);return;}
@@ -203,7 +205,14 @@ export function createLaunches(scene,ready){
   let renderConvoy;
   function update(camera,state){
     if(state.convoy){renderConvoy??=harborLights(scene,boats[0].timber);renderConvoy(state);}else if(renderConvoy)renderConvoy(state);
-    const time=state.time;leadBulb.visible=state.phase==='boat'&&!state.leadReplied&&Math.sin(time*6)>-.2;infantry.begin(camera);wakes.begin(state);
+    const time=state.time;
+    leadBulb.visible=state.phase==='boat'&&!state.leadReplied;
+    if(leadBulb.visible){
+      const k=lampPulse(time);
+      beacon.material.opacity=.12+.85*k;
+      leadBulb.material.color.setRGB(.44+1.45*k,.27+.83*k,.08+.38*k);
+    }
+    infantry.begin(camera);wakes.begin(state);
     boats.forEach(({root,crew,ramp},id)=>{
       const p=boatPose(fleet[id],time,state);
       root.position.set(-p.x,p.y,p.z);
@@ -217,14 +226,16 @@ export function createLaunches(scene,ready){
           const march=Number.isFinite(collapseTime(id,i))?null:squadAdvance(state,id,i,base);
           const a=march??base;
           if(local.off>.9||march)wakes.add(a,i+id*12,camera);
+          if(march)weather.stepSpray(march,i+id*12,camera);
           const breath=Math.sin(local.phase);
+          const low=march?.low??0;
           const stoop=march?.brace??(local.fall*.8+Math.max(0,local.bend)+local.brace+.07*local.pace);
           const balance=local.waiting*(.028*local.sway+.026*breath);
           infantry.add(camera,a.x,a.y,a.z,march?march.yaw+actor.turn*(1-march.pace):p.yaw+local.turn,
             march?.roll??(-p.roll*(1-local.off)+local.fall*.13+balance),
             p.pitch*(1-local.off)+local.fall*.18,actor.height*(1-local.fall*.33),march?.phase??local.gait,
             march?.pace??local.pace,stoop,march?.head??(.36*local.sway+.10*breath),
-            i+id*12,false,march?.firing??0,march?0:1-local.off,march?.crouch??local.crouch,breath);
+            i+id*12,false,march?.firing??0,march?0:1-local.off,march?.crouch??local.crouch,breath,low);
           continue;
         }
         const angle=Math.atan2(camera.position.x-root.position.x+local.x,camera.position.z-root.position.z-local.z)+p.yaw;

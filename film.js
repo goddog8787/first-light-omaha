@@ -1,0 +1,75 @@
+import * as T from './vendor/three.module.min.js';
+import {sceneBeats} from './strand-beats.js';
+
+// Sample the resolved, already tone-mapped picture. The HTML HUD remains sharp.
+// No second render of the world, depth texture or external assets.
+export function createFilm(renderer){
+  const scene=new T.Scene(),camera=new T.Camera();
+  const uniforms={frame:{value:null},clock:{value:0},size:{value:new T.Vector2()},effect:{value:new T.Vector4()}};
+  const mat=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,toneMapped:false,
+    vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+    fragmentShader:`
+    varying vec2 v;
+    uniform sampler2D frame;
+    uniform vec2 size;
+    uniform vec4 effect;
+    uniform float clock;
+    float hash(vec2 p){return fract(52.982*.999*fract(dot(p,vec2(.06711056,.00583715))));}
+    void main(){
+      vec2 uv=v,st=(uv-.5)*2.;
+      float edge=dot(st,st);
+      float wet=effect.x,shock=effect.y,night=effect.z;
+      float grain=hash(gl_FragCoord.xy+floor(clock*22.)*vec2(3.87,17.18))-.5;
+      float glint=0.;
+      if(wet>.002&&edge>.09){
+        vec2 s=vec2(size.x/size.y,1.)*13.;
+        vec2 p=uv*s+vec2(0.,clock*.39);
+        vec2 cell=floor(p);
+        float seed=hash(cell);
+        vec2 d=fract(p)-.24-.51*vec2(hash(cell+14.),hash(cell+26.));
+        d.y*=.74;
+        float r=.037+.149*seed*seed;
+        float m=wet*smoothstep(.09,.53,edge)*(1.-smoothstep(.70,1.,length(d)/r));
+        uv+=d/s*m*1.74;
+        glint=m*(.38*pow(max(0.,dot(d/r,vec2(-.52,.85))),3.)-.055);
+      }
+      vec3 c=texture2D(frame,uv).rgb;
+      if(shock>.017){
+        vec2 push=st*(.00055+.0031*shock);
+        vec3 ghost=(texture2D(frame,uv+push).rgb+texture2D(frame,uv-push*.72).rgb)*.5;
+        c=mix(c,ghost,min(.71,shock*(.34+edge*.45)));
+      }
+      float l=dot(c,vec3(.24,.67,.09));
+      float heat=smoothstep(.19,.58,c.r-c.b)*smoothstep(.62,.99,c.r);
+      float silver=clamp(.64+.16*night-.29*shock+.23*heat,.2,1.);
+      c=mix(vec3(l),c,silver);
+      // Hold cool detail in the shadows and pale warm detail in the sky.
+      c=(c-.38)*mix(1.15,1.055,night)+.36;
+      c+=mix(vec3(.012,.034,.039),vec3(.030,.020,-.012),smoothstep(.12,.76,l));
+      c+=night*vec3(.012,.022,.033);
+      c+=glint+effect.w*vec3(.135,.101,.058);
+      c*=1.-smoothstep(.1,2.12,edge)*(.34-.11*night+.15*shock);
+      c+=grain*(.032+.014*shock);
+      gl_FragColor=vec4(max(c,vec3(.013,.019,.021)),1.);
+    }`});
+  const quad=new T.Mesh(new T.PlaneGeometry(2,2),mat);quad.frustumCulled=false;scene.add(quad);
+  let frame;
+  return {
+    draw(s,lite){
+      const {width:w,height:h}=renderer.domElement;
+      if(!w||!h||lite)return;
+      if(!frame||w!==frame.image.width||h!==frame.image.height){
+        frame?.dispose();frame=new T.FramebufferTexture(w,h);
+        frame.minFilter=frame.magFilter=T.LinearFilter;
+        uniforms.frame.value=frame;uniforms.size.value.set(w,h);
+      }
+      const b=sceneBeats(s),calm=s.reducedMotion;
+      uniforms.clock.value=calm?0:s.time;
+      uniforms.effect.value.set(calm?0:b.wet,calm?0:b.shock,Number(!!s.night),calm?0:b.flash);
+      renderer.copyFramebufferToTexture(frame);
+      const auto=renderer.autoClear;renderer.autoClear=false;
+      renderer.render(scene,camera);renderer.autoClear=auto;
+    },
+    dispose(){frame?.dispose();mat.dispose();quad.geometry.dispose();}
+  };
+}

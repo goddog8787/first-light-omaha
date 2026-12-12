@@ -1,3 +1,4 @@
+import {createFilm} from './film.js';
 import {pacing} from './pacing.js';
 import {shoreVisibility} from './visibility.js';
 import {createLaunches} from './launch-render.js';
@@ -100,12 +101,13 @@ export function createBeach(container,onLoss){
     dispatch:{group:pouch,proxy,size:[.63,.51,.57]},
   }).catch(()=>{});
   const visibility=shoreVisibility(scene);
-  const pace=pacing();
+  const pace=pacing(),film=createFilm(renderer);
   let currentQuality='',baseRatio=1,currentRatio=1,reportAt=0;
   let lite=null;
   function selectDetail(){
     const reduced=currentQuality==='fast'||(currentQuality==='auto'&&pace.level>=2);
     if(lite===reduced)return;
+    canvas.style.filter=reduced?"saturate(.67) contrast(1.09)":"";
     lite=reduced;coast.detail(lite,currentQuality==='ultra');harbor.detail(currentQuality==='ultra');
     flotilla.setQuality(lite?'fast':currentQuality);
     renderer.shadowMap.needsUpdate=true;
@@ -152,9 +154,9 @@ export function createBeach(container,onLoss){
     const night=!!state.night;
     ambient.color.setHex(night?0xacc6e9:0xc7d9eb);ambient.intensity=night?1.08:1.45;
     ambient.groundColor.setHex(night?0x797887:0xa89a8d);
-    sun.color.setHex(night?0xc1d5ff:0xffe2c6);sun.intensity=night?1.42:2.44;
-    scene.fog.color.setHex(night?0x364b63:0x92aab9);
-    scene.fog.density=night?.0068:.0064;
+    sun.color.setHex(night?0xc1d5ff:0xf9ecd6);sun.intensity=night?1.42:2.10;
+    scene.fog.color.setHex(night?0x364b63:0x9ca6a5);
+    scene.fog.density=night?.0102:.0119;
     if(view.fov!==camera.fov){view.fov=camera.fov;view.updateProjectionMatrix();}
     const x=camera.x,y=camera.y,z=camera.z;
     const q=Math.cos(camera.pitch+(camera.deckPitch??0));
@@ -163,7 +165,7 @@ export function createBeach(container,onLoss){
     if(currentQuality==='ultra'){
       coast.lightProbe(renderer,night);
       ambient.intensity=night?1.19:1.17;
-      sun.intensity=night?1.82:2.75;
+      sun.intensity=night?1.82:2.42;
     }
     view.lookAt(-x-Math.sin(camera.yaw)*q,y+Math.sin(camera.pitch+(camera.deckPitch??0)),z+Math.cos(camera.yaw)*q);
     view.rotateZ(camera.roll??0);
@@ -182,6 +184,7 @@ export function createBeach(container,onLoss){
       renderer.shadowMap.needsUpdate=true;
     }
     renderer.render(scene,view);
+    film.draw(state,lite);
   }
   const sunOffset=new T.Vector3(...sunDirection).multiplyScalar(45);
   function release(root){
@@ -197,7 +200,7 @@ export function createBeach(container,onLoss){
     });
   }
   return {hardware:true,canvas,resize,render,dispose(){
-    visibility.dispose();flotilla.dispose();harbor.dispose();coast.dispose();delete container.dataset.infantry;delete container.dataset.coast;canvas.remove();sun.shadow.map?.dispose();
+    film.dispose();visibility.dispose();flotilla.dispose();harbor.dispose();coast.dispose();delete container.dataset.infantry;delete container.dataset.coast;canvas.remove();sun.shadow.map?.dispose();
     release(scene);renderer.dispose();
   }};
 }

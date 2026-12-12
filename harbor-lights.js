@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 import {passages,vessel,activeLamp,buoys,reel} from './convoy.js';
 import {mergeGeometries} from './vendor/addons/utils/BufferGeometryUtils.js';
-import {waveHeight,deckY} from './crossing.js';
+import {waveHeight,deckY,lampPulse} from './crossing.js';
 
 export function harborLights(scene,template){
   const group=new T.Group();group.name='Second wave';group.visible=false;scene.add(group);
@@ -101,7 +101,9 @@ export function harborLights(scene,template){
       if(!body.visible)return;
       const b=vessel(s,i),t=s.time,h=waveHeight(b.x,b.z,t);
       body.position.set(-b.x,h,b.z);body.rotation.set(.035*Math.cos(t*1.7+i),-b.yaw,.057*Math.sin(t*1.33+i),'YXZ');
-      const k=i===c.index?(c.guiding?1:.62+.33*Math.sin(t*5.8)):.31;
+      const echo=s.phase==='won'||s.phase==='done';
+      const pulse=lampPulse(echo?3.5-s.celebrate-i*.31:t);
+      const k=echo?.27+.73*pulse:i===c.index?(c.guiding?1:.30+.70*pulse):.31;
       bulb.scale.setScalar(.105+.18*k);blink.material.opacity=k;
       const cloth=flag.geometry.attributes.position;
       for(let j=0;j<cloth.count;j++){

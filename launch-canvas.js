@@ -36,8 +36,8 @@ export function appendLaunches(cam,state,w,h,draw){
       const march=Number.isFinite(collapseTime(boat.id,i))?null:squadAdvance(state,boat.id,i,xyz);
       const base=project(march??xyz,cam,w,h);
       if(!base||base.depth<.48||base.x< -150||base.x>w+150)return;
-      const height=base.scale*occupant.height*(1-.22*(march?.crouch??0)),width=base.scale*occupant.height*.51;
-      const a=march??xyz,viewAngle=(march?.yaw??p.yaw+seat.turn)-Math.atan2(cam.x-a.x,cam.z-a.z);
+      const height=base.scale*occupant.height*(1-.22*(march?.crouch??occupant.crouch)),width=base.scale*occupant.height*.51;
+      const a=march??xyz,viewAngle=(march?.yaw??p.yaw+occupant.turn)-Math.atan2(cam.x-a.x,cam.z-a.z);
       const idx=(Math.round(viewAngle*8/Math.PI)+32)%16;
       draw.push({d:base.depth,paint(c){
         c.save();c.translate(base.x,base.y);c.rotate(march?march.roll+.05*march.pace*Math.sin(march.phase):occupant.lean);

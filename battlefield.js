@@ -19,10 +19,12 @@ export function soldier(s,i,height){
   const {x,z}=pos;
   const y=height(x,z),firing=Math.max(0,1-(s.time-s.firedAt[i])/.42);
   const hiding=s.quietUntil[i]>s.time;
-  const fall=Number.isFinite(down)?Math.min(1,(s.time-down)/.48):0;
+  const progress=Number.isFinite(down)?Math.min(1,Math.max(0,(s.time-down)/(.53+.056*(i%4)))):0;
+  const fall=progress*progress*(3-2*progress);
+  const recoil=Math.sin(progress*Math.PI);
   return {x,y,z,yaw:Number.isFinite(down)?(s.restYaw?.[i]??i*2.4):age>0?(pos.yaw??0):Math.atan2(s.x-x,s.z-z),
     pace:route>0?.93:hiding||fall?0:Math.abs(Math.cos(s.time*.78+i*2))*.36,
-    firing,brace:hiding?.85:.22,fall,visible:present&&route<1,active:present&&!Number.isFinite(down)&&!hiding&&age===0};
+    firing,brace:hiding?.85:.22,fall,recoil,visible:(present||s.time-down<2.1)&&route<1,active:present&&!Number.isFinite(down)&&!hiding&&age===0};
 }
 // Slab intersection of a finite segment and an axis-aligned piece of scenery.
 export function intersectsBox(a,b,box){

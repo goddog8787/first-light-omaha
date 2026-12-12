@@ -150,10 +150,11 @@ export function createBeach(container,onLoss){
       flare.intensity=140*(1-age/7);
     }
     const night=!!state.night;
-    ambient.color.setHex(night?0xacc6e9:0xd7e7ff);ambient.intensity=night?1.08:1.45;
+    ambient.color.setHex(night?0xacc6e9:0xc7d9eb);ambient.intensity=night?1.08:1.45;
     ambient.groundColor.setHex(night?0x797887:0xa89a8d);
-    sun.color.setHex(night?0xc1d5ff:0xffe1b7);sun.intensity=night?1.42:2.61;
-    scene.fog.color.setHex(night?0x405267:0xb3c2cc);
+    sun.color.setHex(night?0xc1d5ff:0xffe2c6);sun.intensity=night?1.42:2.44;
+    scene.fog.color.setHex(night?0x364b63:0x92aab9);
+    scene.fog.density=night?.0068:.0064;
     if(view.fov!==camera.fov){view.fov=camera.fov;view.updateProjectionMatrix();}
     const x=camera.x,y=camera.y,z=camera.z;
     const q=Math.cos(camera.pitch+(camera.deckPitch??0));

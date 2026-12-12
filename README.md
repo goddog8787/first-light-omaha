@@ -6,6 +6,8 @@ A fictional first-person chapter set on Omaha Beach, using original characters. 
 
 ## The landing
 
+Hold Shift or the on-screen Brace button to steady the camera while approaching the beach. Choose Reduce camera shake to disable the additional roll, pitch and impact shake. A small gold diamond marks the lead boat. The interface starts in English and remembers your language selection.
+
 - Answer the lead boat’s lamp to earn an early flare. Keep the marked boat in view while holding Signal.
 - Follow the tide marker to the wreck, repel the shore guard and cross the seawall. Signal the engineers at the wire, then take the flag on the ridge.
 - Follow the marker down the wooden ramp. The story continues at the pier.

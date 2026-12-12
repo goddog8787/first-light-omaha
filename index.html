@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" translate="no" class="notranslate">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#172321"><meta name="description" content="First Light: Omaha, a first-person, fictional advance from the Normandy surf to a fictional ridge strongpoint.">
 <title>FIRST LIGHT | Omaha, 1944</title>
 <link rel="preload" media="(max-width:899px), (max-height:539px), (pointer:coarse)" href="./assets/greyhaven-cover.webp" as="image" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="./omaha.css?v=tide12">
-<link rel="stylesheet" href="./desktop.css?v=tide12">
+<link rel="stylesheet" href="./omaha.css?v=dawn13">
+<link rel="stylesheet" href="./desktop.css?v=dawn13">
 <style>[hidden]{display:none!important}</style>
 </head>
 <body>
@@ -20,7 +20,7 @@
   <section id="home" aria-labelledby="name">
     <p class="eyebrow" data-t="titleDate">DOG GREEN · 6 JUNE 1944 · 06:30</p>
     <h1 id="name">FIRST<br><em>LIGHT<span class="oldName">.</span></em></h1>
-    <h2 data-t="subtitle">NEPTUNE VANGUARD</h2>
+    <h2 data-t="subtitle">OPERATION NEPTUNE</h2>
     <p class="intro" data-t="intro">Land with the 29th, break through to the ridge and signal three boats into port. A cable crew aboard the second boat carries the only link inland.</p>
     <div class="actions"><button id="play" type="button" class="accent"><span data-t="play">Begin landing</span><kbd class="pc">Enter</kbd></button><button id="controlsButton" class="outline" type="button" data-t="controls">Controls</button></div>
   </section>
@@ -31,7 +31,7 @@
     <div class="status"><kbd class="pc">Esc</kbd><span id="clock">00:00</span><button class="outline" id="pause" type="button" aria-label="Pause" data-t-aria="pause">Ⅱ</button></div>
     <div id="frameMeter" hidden aria-hidden="true"></div>
     <div id="rec" hidden aria-hidden="true">● REC</div>
-    <div id="arrival" aria-hidden="true"><span>06:30</span><b data-t="subtitle">NEPTUNE VANGUARD</b></div>
+    <div id="arrival" aria-hidden="true"><span>06:30</span><b data-t="subtitle">OPERATION NEPTUNE</b></div>
     <span id="ammo" hidden></span>
     <div id="beamRing" hidden aria-hidden="true"></div>
     <div id="focus" aria-hidden="true"></div>
@@ -133,44 +133,45 @@
 <script type="importmap">
 {
   "imports": {
-    "./cases.js": "./cases.js?v=tide12",
-    "./footpaths.js": "./footpaths.js?v=tide12",
-    "./visibility.js": "./visibility.js?v=tide12",
-    "./jobs.js": "./jobs.js?v=tide12",
-    "./spray.js": "./spray.js?v=tide12",
-    "./swell.js": "./swell.js?v=tide12",
-    "./pacing.js": "./pacing.js?v=tide12",
-    "./touch-layout.js": "./touch-layout.js?v=tide12",
-    "./beach-fallback.js": "./beach-fallback.js?v=tide12",
-    "./beach-props.js": "./beach-props.js?v=tide12",
-    "./tripo-models.js": "./tripo-models.js?v=tide12",
-    "./terrain.js": "./terrain.js?v=tide12",
-    "./battlefield.js": "./battlefield.js?v=tide12",
-    "./beach.js": "./beach.js?v=tide12",
-    "./convoy.js": "./convoy.js?v=tide12",
-    "./harbor-lights.js": "./harbor-lights.js?v=tide12",
-    "./campaign.js": "./campaign.js?v=tide12",
-    "./carried-prop.js": "./carried-prop.js?v=tide12",
-    "./crossing-audio.js": "./crossing-audio.js?v=tide12",
-    "./crossing.js": "./crossing.js?v=tide12",
-    "./flotation.js": "./flotation.js?v=tide12",
-    "./garrison.js": "./garrison.js?v=tide12",
-    "./gyro.js": "./gyro.js?v=tide12",
-    "./harbor-canvas.js": "./harbor-canvas.js?v=tide12",
-    "./harbor-layout.js": "./harbor-layout.js?v=tide12",
-    "./harbor-render.js": "./harbor-render.js?v=tide12",
-    "./infantry.js": "./infantry.js?v=tide12",
-    "./launch-canvas.js": "./launch-canvas.js?v=tide12",
-    "./launch-render.js": "./launch-render.js?v=tide12",
-    "./littoral.js": "./littoral.js?v=tide12",
-    "./mission.js": "./mission.js?v=tide12",
-    "./omaha-text.js": "./omaha-text.js?v=tide12",
-    "./physics.js": "./physics.js?v=tide12",
-    "./strand-canvas.js": "./strand-canvas.js?v=tide12",
-    "./strand-render.js": "./strand-render.js?v=tide12"
+    "./weather.js": "./weather.js?v=dawn13",
+    "./cases.js": "./cases.js?v=dawn13",
+    "./footpaths.js": "./footpaths.js?v=dawn13",
+    "./visibility.js": "./visibility.js?v=dawn13",
+    "./jobs.js": "./jobs.js?v=dawn13",
+    "./spray.js": "./spray.js?v=dawn13",
+    "./swell.js": "./swell.js?v=dawn13",
+    "./pacing.js": "./pacing.js?v=dawn13",
+    "./touch-layout.js": "./touch-layout.js?v=dawn13",
+    "./beach-fallback.js": "./beach-fallback.js?v=dawn13",
+    "./beach-props.js": "./beach-props.js?v=dawn13",
+    "./tripo-models.js": "./tripo-models.js?v=dawn13",
+    "./terrain.js": "./terrain.js?v=dawn13",
+    "./battlefield.js": "./battlefield.js?v=dawn13",
+    "./beach.js": "./beach.js?v=dawn13",
+    "./convoy.js": "./convoy.js?v=dawn13",
+    "./harbor-lights.js": "./harbor-lights.js?v=dawn13",
+    "./campaign.js": "./campaign.js?v=dawn13",
+    "./carried-prop.js": "./carried-prop.js?v=dawn13",
+    "./crossing-audio.js": "./crossing-audio.js?v=dawn13",
+    "./crossing.js": "./crossing.js?v=dawn13",
+    "./flotation.js": "./flotation.js?v=dawn13",
+    "./garrison.js": "./garrison.js?v=dawn13",
+    "./gyro.js": "./gyro.js?v=dawn13",
+    "./harbor-canvas.js": "./harbor-canvas.js?v=dawn13",
+    "./harbor-layout.js": "./harbor-layout.js?v=dawn13",
+    "./harbor-render.js": "./harbor-render.js?v=dawn13",
+    "./infantry.js": "./infantry.js?v=dawn13",
+    "./launch-canvas.js": "./launch-canvas.js?v=dawn13",
+    "./launch-render.js": "./launch-render.js?v=dawn13",
+    "./littoral.js": "./littoral.js?v=dawn13",
+    "./mission.js": "./mission.js?v=dawn13",
+    "./omaha-text.js": "./omaha-text.js?v=dawn13",
+    "./physics.js": "./physics.js?v=dawn13",
+    "./strand-canvas.js": "./strand-canvas.js?v=dawn13",
+    "./strand-render.js": "./strand-render.js?v=dawn13"
   }
 }
 </script>
-<script type="module" src="./campaign.js?v=tide12"></script>
+<script type="module" src="./campaign.js?v=dawn13"></script>
 </body>
 </html>

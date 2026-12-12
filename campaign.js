@@ -1,6 +1,6 @@
 import {enableLayoutEditor} from './touch-layout.js';
 import {guardsLeft,vessel,passages,activeLamp} from './convoy.js';
-import {fleet,passengerEye} from './crossing.js';
+import {fleet,passengerEye,boatPose,deckPoint} from './crossing.js';
 import {crossingAudio} from './crossing-audio.js';
 import {createMission,step,walkingSurface,leadLaunch,objective,onObjective,clearPath,shoreCount,ridgeCount,shoreGoal,ridgeGoal,hitAngle,hitLife,project,boatSeconds} from './mission.js';
 import {defenders} from './garrison.js';
@@ -447,6 +447,7 @@ function quickKeys(s){
   if(s.phase==='boat'){
     entries.push(look);
     if(!s.leadReplied)entries.push(key('E','quickSignal'));
+    entries.push(key('Shift','braceDeck'));
   }else if(s.phase==='gate'||s.phase==='convoy'&&s.convoy?.task!=='guard'){
     entries.push(key('WASD','quickMove'),key('E','actButton'));
   }else if(index>=0){
@@ -481,6 +482,8 @@ function updateHud(){
   ui.assist.dataset.flare=String(!signal);
   ui.assist.textContent=t(signal?'actButton':'flare');
   for(const button of [ui.aim,ui.reload,ui.jump,ui.steady])button.hidden=!armed;
+  ui.steady.hidden=phase!=='boat'&&!armed;
+  ui.steady.textContent=t(phase==='boat'?'braceDeck':'steady');
   ui.ammo.hidden=!armed;
   ui.ammo.textContent=s.reloadUntil?t('reloading'):String(s.ammo)+' / 8';
   ui.aim.setAttribute('aria-pressed',String(armed&&(aimed||mouseAim)));
@@ -555,17 +558,25 @@ function marker(){
   }
   if(!p){compass(null);ui.marker.hidden=true;return;}
   const w=ui.viewport.clientWidth,h=ui.viewport.clientHeight,bearing=hitAngle(p,state.x,state.z,camera.yaw);
-  const m=project({x:p.x,z:p.z,y:((!guard&&p.y!=null)?p.y:walkingSurface(p.x,p.z)+1.45)},camera,w,h);
+  const lead=p.label==='leadLaunch';
+  const point=lead?deckPoint(boatPose(fleet[1],state.time,state),.85,1.62,-1.6):
+    {x:p.x,z:p.z,y:(!guard&&p.y!=null)?p.y:walkingSurface(p.x,p.z)+1.45};
+  const m=project(point,camera,w,h);
   const inside=!guard&&onObjective(state);
   compass(inside?null:bearing);
   ui.marker.hidden=inside;
   if(inside)return;
   const onScreen=m&&m.x>=28&&m.x<=w-28;
-  const inset=mobile?57:Math.min(120,w*.09);
+  ui.marker.classList.toggle('leadCue',lead);
+  // Leave just the progress ring when the signal is being held.
+  const close=lead?clamp((Math.hypot(p.x-state.x,p.z-state.z)-7.6)/4.2,0,1):1;
+  ui.marker.style.opacity=lead&&onScreen?String((.36+.64*close)*(1-state.leadLock)):'';
+  const inset=lead?29:mobile?57:Math.min(120,w*.09);
   ui.marker.style.left=(onScreen?clamp(m.x,inset,w-inset):bearing<0?inset:w-inset)+'px';
-  ui.marker.style.top=(onScreen?clamp(m.y-(guard?30:p.y!=null?Math.min(52,h*.105):0),h*.23,h*.67):h*.44)+'px';
-  ui.marker.firstElementChild.textContent=onScreen?'◇':bearing<0?'◀':'▶';
-  const label=t(p.label);if(ui.marker.lastElementChild.textContent!==label)ui.marker.lastElementChild.textContent=label;
+  ui.marker.style.top=(onScreen?clamp(m.y-(lead?23:guard?30:p.y!=null?Math.min(52,h*.105):0),h*.23,h*.67):h*.44)+'px';
+  ui.marker.firstElementChild.textContent=onScreen?(lead?'':'◇'):bearing<0?'◀':'▶';
+  ui.marker.firstElementChild.classList.toggle('diamond',lead&&!!onScreen);
+  const label=lead?'':t(p.label);if(ui.marker.lastElementChild.textContent!==label)ui.marker.lastElementChild.textContent=label;
 }
 function flareHud(){
   const pool=ui.flareMarks.children,time=state.time-state.flareAt;
@@ -634,6 +645,7 @@ function frame(now){
       continue;
     }
     if(event==='returnFire'){if(options.sound)soundscape?.reply();continue;}
+    if(event==='emptyChime'){if(options.sound)soundscape?.emptyChime();continue;}
     if(event==='gateTaken')wash(.41,.88,290);
     if(event==='landing')wash(.24,.79,490);
     if(event==='onCourse'){wash(.065,.29,960);continue;}
@@ -642,9 +654,9 @@ function frame(now){
   }
   if(state.time>noticeUntil&&ui.spoken.textContent)ui.spoken.textContent='';
   const shake=options.motion?0:state.shake;
-  const boat=state.phase==='boat';camera.quiet=options.motion;
+  const boat=state.phase==='boat';camera.quiet=options.motion;state.reducedMotion=options.motion;
   if(boat){
-    const eye=passengerEye(state,options.motion);
+    const eye=passengerEye(state,options.motion,input.steady);
     Object.assign(camera,{x:eye.x,y:eye.y,z:eye.z,deckPitch:eye.pitch,roll:eye.roll});
   }else{
     camera.x=state.x;camera.z=state.z;camera.roll=0;camera.deckPitch=0;
@@ -661,7 +673,9 @@ function frame(now){
   if(state.time>statsAt){statsAt=state.time+.09;updateHud();}
   ui.arrival.hidden=state.time>=3.6;
   ui.danger.style.opacity=String(state.shake*(options.motion?.17:.52));
-  ui.focus.dataset.answered=String(state.time-state.answerAt<.36);
+  const feedback=state.time-state.answerAt;
+  ui.focus.dataset.answered=String(feedback>=0&&feedback<.30);
+  if(feedback<.30)ui.focus.style.setProperty('--confirm',clamp((.30-feedback)/.15,0,1));
   renderer.render(camera,state);marker();damageHud();flareHud();
 }
 requestAnimationFrame(frame);

@@ -3,6 +3,9 @@ import {loadModel,discard} from './tripo-models.js';
 
 const deformation=`
 attribute float firingPose;
+attribute vec4 kit; // pack size, canvas darkness, helmet style and coat warmth
+varying vec4 kitTone;
+varying vec3 localVertex;
 attribute float sleeve;
 
 attribute vec4 movement;
@@ -10,6 +13,23 @@ attribute vec4 movement;
 attribute vec4 posture;
 mat2 bend(float a) { float c=cos(a),s=sin(a);return mat2(c,s,-s,c); }
 vec3 poseInfantry(vec3 v, bool normalOnly){
+  if(!normalOnly){
+    kitTone=kit;
+    localVertex=position;
+    float pack=smoothstep(.40,.54,position.y)*(1.-smoothstep(.755,.85,position.y))
+      *(1.-smoothstep(-.14,-.067,position.z));
+    v.xz*=1.+vec2(.55,1.)*pack*kit.x;
+    v.y+=(position.y-.61)*kit.x*pack*.68;
+  }
+  // Fold the flattened fingertips of the source scan toward the palm.
+  if(sleeve<0. && position.x<-.048 && position.z>.148 && position.y>.68 && position.y<.83){
+    float tip=smoothstep(.048,.073,-position.x)*smoothstep(.68,.733,position.y);
+    float d=position.z-.148,theta=min(2.85,d*33.)*tip;
+    float thickness=position.y-(.757+.32*d);
+    if(normalOnly)v.yz=bend(-theta)*v.yz;
+    else v.yz=mix(v.yz,vec2(.757+.026*(1.-cos(theta))+cos(theta)*thickness,
+                         .148+.026*sin(theta)-sin(theta)*thickness),tip);
+  }
   float hand=max(sleeve,0.);
   float leg=(1.-smoothstep(.36,.54,position.y))*(1.-hand);
   float arm=smoothstep(.09,.18,abs(position.x))*smoothstep(.40,.58,position.y)*(1.-smoothstep(.74,.84,position.y));
@@ -30,6 +50,11 @@ vec3 poseInfantry(vec3 v, bool normalOnly){
     v.yz=elbow+bend(hand*(left?-.72:-.52))*(v.yz-elbow);
     if(!normalOnly)v.x+=hand*(left?.064:-.069);
     arm=mix(arm,1.,hand);
+  }
+  if(sleeve<0.){
+    float reach=smoothstep(.022,.108,position.z)*smoothstep(.49,.66,position.y)*(1.-smoothstep(.784,.826,position.y));
+    vec2 anchor=normalOnly?vec2(0.):vec2(.738,-.005);
+    v.yz=anchor+bend(kit.y*.33*reach+.08*reach)*(v.yz-anchor);
   }
   vec2 shoulder=normalOnly?vec2(0.):vec2(.76,0.);
   v.yz=shoulder+bend(arm*(-stride*.09-.16*firingPose))*(v.yz-shoulder);
@@ -64,7 +89,18 @@ export function animateShader(material,portrait=false){
       .replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed=poseInfantry(transformed,false);')
       .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nobjectNormal=poseInfantry(objectNormal,true);');
     if(!material.isMeshDepthMaterial){
-      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      shader.fragmentShader='varying vec4 kitTone; varying vec3 localVertex;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        float webbing=smoothstep(.44,.53,localVertex.y)*(1.-smoothstep(.75,.82,localVertex.y))*(1.-smoothstep(-.127,-.069,localVertex.z));
+        float cover=smoothstep(.904,.927,localVertex.y);
+        float strap=(1.-smoothstep(.008,.012,abs(localVertex.y-.938)))*step(1.5,kitTone.z);
+        float cloth=(1.-cover)*(1.-smoothstep(.78,.815,localVertex.y));
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.96+kitTone.w,.99,.98-kitTone.w*.60),cloth);
+        diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.39,.48,.42),vec3(1.04,1.,.89),kitTone.y),webbing);
+        vec3 canvas=mix(vec3(.104,.108,.067),vec3(.04,.055,.043),kitTone.y);
+        diffuseColor.rgb=mix(diffuseColor.rgb,canvas,cover*(kitTone.z<.5?.88:.08));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.196,.158,.091),strap*.83);
+      `).replace('#include <opaque_fragment>',`
         float edge=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
         float fabricRim=edge*edge*edge*smoothstep(-.2,.72,normal.y);
         outgoingLight+=vec3(.225,.231,.245)*fabricRim*(.18+min(1.,outgoingLight.g*6.5));
@@ -128,7 +164,7 @@ export function createInfantry(scene,ready) {
       weights[j]=key==='ally'?-1:side*(1-smooth(y,.56,.704))*front;
     }
     g.setAttribute('sleeve',new T.BufferAttribute(weights,1));
-    for(const [attr,n] of [['firingPose',1],['movement',4],['posture',4]]){
+    for(const [attr,n] of [['kit',4],['firingPose',1],['movement',4],['posture',4]]){
       g.setAttribute(attr,new T.InstancedBufferAttribute(new Float32Array(max*n),n).setUsage(T.DynamicDrawUsage));
     }
     const mesh=new T.InstancedMesh(g,material,max);mesh.count=0;
@@ -204,7 +240,10 @@ export function createInfantry(scene,ready) {
       const key=german?'guard':'ally',portraitLimit=quality==='ultra'?8:quality==='high'?5.5:3.5;
       const m=quality!=='fast'&&distance<portraitLimit**2&&portraits[key]&&portraits[key].count<(quality==='ultra'?5:quality==='high'?3:4)?portraits[key]:factions[key][distance<limit*limit?0:1],i=m.count++;
       pose.position.set(-x,y,z);pose.rotation.set(pitch,-yaw,roll,'YXZ');
-      const width=.96+.07*Math.sin(seed*40);
+      const width=.978+.067*Math.sin(seed*40);
+      const dye=.5+.49*Math.sin(seed*9.89-1.44);
+      m.geometry.attributes.kit.setXYZW(i,german?0:.21*Math.sin(1.63*seed+.7),
+        german?.78:dye,german?1:(seed+Math.floor(seed/5))%3,.104*Math.cos(seed*12.95));
       pose.scale.set(height*width,height,height);pose.updateMatrix();
       m.setMatrixAt(i,pose.matrix);
       // Equal shin and thigh lengths give the knee a forward arc while the
@@ -215,12 +254,18 @@ export function createInfantry(scene,ready) {
       const rise=.005*breath;
       m.geometry.attributes.posture.setXYZW(i,flex,sink,twist,rise);
       // Fit the prop between two hand landmarks on this faction's actual mesh.
-      handA.set(german?-.151:.052,german?.590:.766,german?.096:.035);
-      handB.set(german?.105:-.10,german?.612:.768,german?.225:.139);
+      handA.set(german?-.151:.023,german?.590:.766,german?.096:.060);
+      handB.set(german?.105:-.114,german?.612:.764,german?.225:.147);
       for(const hand of [handA,handB]){
         const arm=german?1:T.MathUtils.smoothstep(Math.abs(hand.x),.09,.18)*T.MathUtils.smoothstep(hand.y,.4,.58)*(1-T.MathUtils.smoothstep(hand.y,.74,.84));
         const swing=arm*(-Math.sin(phase)*pace*Math.sign(hand.x)*.09-.16*firing);
         const top=T.MathUtils.smoothstep(hand.y,.47,.71);
+        if(!german){
+          const dip=(.33*dye+.08)*T.MathUtils.smoothstep(hand.z,.022,.108);
+          const dy=hand.y-.738,dz=hand.z+.005;
+          hand.y=.738+Math.cos(dip)*dy-Math.sin(dip)*dz;
+          hand.z=-.005+Math.sin(dip)*dy+Math.cos(dip)*dz;
+        }
         const y=hand.y-.76,z=hand.z;
         hand.y=.76+Math.cos(swing)*y-Math.sin(swing)*z;hand.z=Math.sin(swing)*y+Math.cos(swing)*z;
         const tilt=.38*brace*top,wy=hand.y-.49,wz=hand.z;
@@ -231,13 +276,13 @@ export function createInfantry(scene,ready) {
         hand.z=Math.sin(turn)*hx+Math.cos(turn)*hz;
         hand.y+=sink+rise*top;
       }
-      grip.position.copy(handA).lerp(handB,german?.46:.58);grip.position.y+=german?0:.012;
+      grip.position.copy(handA).lerp(handB,german?.46:.58);grip.position.y+=german?0:.009;
       grip.quaternion.setFromUnitVectors(forward,handB.sub(handA).normalize());
       // Keep the outside silhouettes out of the passenger camera in the narrow aisle.
-      grip.scale.setScalar(german?1:1-.28*aboard);
+      grip.scale.setScalar(german?1:1-.39*aboard);
       grip.updateMatrix();propMatrix.multiplyMatrices(pose.matrix,grip.matrix);
       for(const prop of equipment)prop.setMatrixAt(prop.count++,propMatrix);
-      const value=.84+.18*(.5+.5*Math.cos(seed*3.4));
+      const value=.78+.28*(.5+.5*Math.cos(seed*3.4));
       if(german)color.setRGB(value*.95,value*.98,value);
       else color.setRGB(value,value*(.978+.018*Math.sin(seed)),value*.96);
       m.setColorAt(i,color);
@@ -246,7 +291,7 @@ export function createInfantry(scene,ready) {
     },
     end(){shade.instanceMatrix.needsUpdate=true;for(const m of equipment)m.instanceMatrix.needsUpdate=true;
       for(const m of batches){
-      m.geometry.attributes.posture.needsUpdate=true;m.geometry.attributes.firingPose.needsUpdate=true;m.instanceMatrix.needsUpdate=true;m.geometry.attributes.movement.needsUpdate=true;
+      m.geometry.attributes.kit.needsUpdate=true;m.geometry.attributes.posture.needsUpdate=true;m.geometry.attributes.firingPose.needsUpdate=true;m.instanceMatrix.needsUpdate=true;m.geometry.attributes.movement.needsUpdate=true;
       if(m.instanceColor)m.instanceColor.needsUpdate=true;
     }},
     dispose(){

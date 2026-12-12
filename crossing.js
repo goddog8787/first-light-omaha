@@ -24,18 +24,49 @@ export function deckPoint(p,x,y,z){
   const X=cr*x-sr*y,Y=sr*x+cr*y,Z=sp*Y+cp*z,cy=Math.cos(p.yaw),sy=Math.sin(p.yaw);
   return {x:p.x+cy*X+sy*Z,y:p.y+cp*Y-sp*z,z:p.z-sy*X+cy*Z};
 }
-export function passengerEye(state,reduced){
+// One clock drives audio, plumes and the camera. These are scenery cues only.
+export const approachCues=[
+  [3.6,-.62,'wash'],[5.85,.88,'pass'],[6.16,-.57,'clang'],
+  [8.55,.72,'wash'],[10.24,-.66,'pass'],[10.48,.37,'clang'],
+  [11.36,-.74,'wash'],[14.64,.71,'pass'],[15.81,.45,'wash'],
+  [17.65,-.8,'clang'],[18.08,.64,'clang'],[19.33,-.38,'wash']
+];
+// Anchor a splash to the sea at the moment of the sound, not to a moving hull.
+export const splashes=approachCues.filter(c=>c[2]==='wash').map(([at,pan],i)=>{
+  const p=course(fleet[0],at);
+  return {at,x:p.x+pan*(6.1+i%2),z:p.z+10+i%3*1.8};
+});
+export function passengerEye(state,reduced,steady=false){
   const p=boatPose(fleet[0],state.time,state);
   const exit=ease((state.time-20.2)/2.8);
   const a=deckPoint(p,0,deckY+1.63-.20*exit,-1.18+exit*6.75);
-  return {...a,roll:reduced?0:p.roll*.60*(1-exit),pitch:reduced?0:-p.pitch*.55*(1-exit)};
+  let kick=0,rock=0;
+  const t=state.time,weight=(1-exit)*(reduced?0:steady?.24:1);
+  if(weight)for(const [at,pan,kind] of approachCues){
+    const age=t-at;
+    if(age<0||age>.68||kind==='pass')continue;
+    const water=kind==='wash';
+    const impulse=Math.sin(age*(water?23:49))*Math.exp(-age*(water?6:10));
+    kick+=impulse*(water?.021:.013);rock+=pan*impulse*.028;
+  }
+  return {...a,roll:weight*(p.roll*.88+.013*Math.sin(t*2.5)+rock),
+    pitch:weight*(-p.pitch*.78+.008*Math.sin(t*2.9+.8)+kick)};
 }
 export const passengers=[];
 for(let row=0;row<6;row++)for(const side of [-1,1]){
   const i=passengers.length;
-  passengers.push({x:side*.88,z:-1.33+row*.97+(side>0?.13:0),
+  passengers.push({x:side*.88,z:-1.33+row*.97+(side>0?.13:0)-(row===0?.36:0),
     height:1.60+.16*(.5+.5*Math.sin(i*27.9)),turn:side*.09+.06*Math.sin(i),seed:i});
 }
+// Stable identities follow the same people through the ramp and onto shore.
+const hash=n=>{const v=Math.sin(472.35+n*71.83)*43758.5453;return v-Math.floor(v);};
+const actors=Array.from({length:84},(_,k)=>({
+  height:1.71*(.95+.10*hash(k+23)),turn:(hash(k+73)-.5)*.349,
+  phase:hash(k+93)*Math.PI*2,rate:1.31+.73*hash(k+84),
+  weight:hash(k+196),role:(k*7+Math.floor(k/4)+Math.floor(k/12))%3,
+  delay:hash(k+87)*.38
+}));
+export const crewIdentity=(boat,index)=>actors[boat*12+index];
 export function collapseTime(id,index){
   if(id===1&&[4,7,10].includes(index))return 8.7+index*.064;
   if(id===2&&[8,11].includes(index))return 11.45+(index-8)*.11;
@@ -44,22 +75,35 @@ export function collapseTime(id,index){
 }
 const blocked=fleet.map(({id})=>passengers.filter(s=>Number.isFinite(collapseTime(id,s.seed))));
 export function passengerPose(id,index,t){
-  const seat=passengers[index],fall=ease((t-collapseTime(id,index))/.67);
-  const tension=ease((t-8.6-id*.17)/.25)*(1-ease((t-13.5-id*.22)/2.8));
-  const bend=fall*.95+(1-fall)*(tension*(.09+.09*Math.cos(index))+.025*Math.sin(t*2.1+index));
+  const seat=passengers[index],actor=crewIdentity(id,index),fall=ease((t-collapseTime(id,index))/.67);
+  const local=t-actor.delay,phase=t*actor.rate+actor.phase;
+  const tension=ease((local-8.6-id*.17)/.25)*(1-ease((local-13.5-id*.22)/2.8));
+  const bend=fall*.95+(1-fall)*(tension*(.09+.09*Math.cos(index))+.036*Math.sin(phase));
   const clear=Number.isFinite(collapseTime(id,index))?0:Math.max(0,t-20.45-(3.65-seat.z)*.12-id*.10);
   const distance=Math.min(clear*1.67,16-seat.z+3.1*Math.sin(index*2.7));
   const z=seat.z+fall*.24+distance,off=ease((z-rampEnd)/1.05);
-  const walk=Math.sin(distance*5.5)*Math.min(1,distance)*Math.min(1,Math.max(0,16-seat.z+3.1*Math.sin(index*2.7)-distance));
+  const gait=distance*(4.15+.65*actor.weight)+actor.phase;
+  const pace=ease(distance/.45)*ease((16-seat.z+3.1*Math.sin(index*2.7)-distance)/.75);
+  const walk=Math.sin(gait)*pace;
+  const waiting=(1-fall)*(1-ease(distance/.84)),side=Math.sign(seat.x);
+  const flinch=[6.16,10.48,15.81,17.65].reduce((v,at)=>{
+    const age=local-at;return v+ease(age/.18)*(1-ease((age-.2)/.82));
+  },0);
+  const sway=Math.sin(phase*.57+actor.phase);
+  const crouch=waiting*(actor.role===0?.61+.14*sway:actor.role===1?.05:.25+.13*sway);
+  const brace=waiting*(.07+.42*crouch+.29*flinch+.06*Math.sin(phase));
+  const turn=actor.turn+waiting*(seat.turn+(index<4?side*.56:actor.role===2?side*.29:-.17)+.12*sway);
+  const shift=waiting*side*(index<2?.123:.095*(actor.weight-.44));
   let bypass=0;
   if(clear>0)for(const obstacle of blocked[id]){
-    if(obstacle.x===seat.x&&obstacle.z>seat.z){
+    if(Math.sign(obstacle.x)===side&&obstacle.z>seat.z){
       const near=1-ease((Math.abs(z-obstacle.z-.24)-.35)/.88);
       bypass=Math.max(bypass,near*ease(distance/.49));
     }
   }
-  return {x:seat.x+Math.sign(seat.x)*(.15*fall-.54*bypass)+ease((z-rampEnd)/3.6)*(seat.x*1.4+Math.sin(index*2.2)*1.5),
-    z,height:seat.height*(1-bend*.57),lean:fall*.96+Math.sin(t*1.65+index)*.035+walk*.04,
+  return {x:seat.x+shift+side*(.15*fall-.54*bypass)+ease((z-rampEnd)/3.6)*(seat.x*1.4+Math.sin(index*2.2)*1.5),
+    z,height:actor.height*(1-bend*.57),lean:fall*.96+Math.sin(phase)*.035+walk*.04,
+    gait,pace,crouch,brace,turn,phase,sway,waiting,
     lift:.035*Math.abs(walk),off,walk,fall,bend};
 }
 

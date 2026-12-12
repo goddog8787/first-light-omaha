@@ -1,4 +1,5 @@
 const en={
+  braceDeck:'Brace',
   tipUltra:'Sky reflections, detailed fabric and higher resolution. Requires a capable GPU and may reduce FPS.',
   newPosition:'Pier viewpoint',clearDay:'Dawn',clearNight:'Moonlight',quickLook:'Look',quickMove:'Move',quickFire:'Fire',quickSignal:'Hold to signal',quickPause:'Orders',
   tipAuto:'Adapts resolution to frame time. Sustained slowdowns also reduce distant detail.',
@@ -43,7 +44,7 @@ guardsRepelled:'Guards repelled',landingCraft:'Landing craft',sectors:'Sectors',
   gyroLive:'Motion sensor connected.',gyroIdle:'Waiting for motion readings.',gyroDenied:'Motion permission was denied.',gyroMissing:'This browser has no motion sensor access.',gyroUnknown:'No motion readings received.',
   gesture:'Right-drag or use arrow keys to look.',
   titleDate:"DOG GREEN · 6 JUNE 1944 · 06:30",
-  subtitle:"NEPTUNE VANGUARD",
+  subtitle:"OPERATION NEPTUNE",
   intro:"Land with the 29th, break through to the ridge and signal three boats into port. A cable crew aboard the second boat carries the only link inland.",
   useWinch:"Hold to signal the engineers",
   fireControl:"Fire once ashore",
@@ -60,6 +61,7 @@ guardsRepelled:'Guards repelled',landingCraft:'Landing craft',sectors:'Sectors',
   routeHint:"Keep moving inland"
 };
 const zh={
+  braceDeck:'扶穩',
   ultra:'超高畫質',tipUltra:'加入環境反射、近景布料細節與更高解析度，耗電量較高，可能降低幀率。',
   newPosition:'碼頭觀察點',clearDay:'破曉',clearNight:'月夜',quickLook:'轉動視角',quickMove:'移動',quickFire:'開火',quickSignal:'按住回應',quickPause:'任務',
   chapter:'序章',full:'切換全螢幕',display:'畫面與遊戲',touchTab:'觸控設定',orders:'暫停並檢視任務',missionLog:'任務進度',
@@ -86,7 +88,7 @@ const zh={
   honours:'獲得 {n} / 3 星',earlyStar:'回應領航艇',beamStar:'穩定引航',cleanStar:'全程無重整',
   leadLaunch:'領航艇',boatLampTask:'看向領航艇，按住「{key}」回應燈號',leadReply:'艾利斯回燈了。你取得一枚照明彈。',quayAct:'05 / 碼頭信號站',quayObjective:'前往木碼頭上的信號站',quayRadio:'碼頭信號站',convoyAct:'06 / 增援船隊',convoyObjective:'引導三艘增援艇靠岸',mailBoat:'傳令艇',cableBoat:'線務艇',supplyBoat:'補給艇',mailBoatLamp:'琥珀色',cableBoatLamp:'藍色',supplyBoatLamp:'珊瑚色',signalLantern:'航道燈',lampButton:'發信',quayGuard:'碼頭守軍',order_reply:'面向標記的船，按住「{key}」回應燈號',order_guard:'擊退碼頭守軍，剩 {n} 人',order_light:'到{lamp}航道燈旁，按住「{key}」',order_trim:'水流轉向！到{lamp}航道燈旁按住「{key}」換燈',order_guide:'面向船隻並按住「{key}」，引導它加速靠港',signalHold:'正在傳送燈號…',boatRange:'進港航程 · {n}%',beamOn:'引導光束對準 · {n}%',berthed:'已靠岸船隻',convoyStart:'海面上傳來三組呼號。轉向第一艘艇，回應它的燈號。',replyReceived:'他們看見你了。碼頭上有槍聲！',quayClear:'碼頭安全。點亮泊位的航道燈。',lampLit:'對方回燈了。引導他們靠過來。',tideShift:'水流轉向，船員請求另一盞航道燈。',boatSecured:'纜繩繫好了。海上又傳來一組呼號。',harborSafe:'最後一艘靠岸。碼頭通了。',harborTitle:'碼頭通了。',lampEnding:'電話響了。「我是艾利斯。還沒看見海岸，我就先看見你的燈了。」三艘船都已靠岸。他問，通往內陸的路開了嗎？',harborEnding:'線務兵將第一捲纜線抬上岸。山脊另一頭，一具野戰電話響了。下一章，就在內陸。',lateTag:'潮窗關閉',lateTitle:'潮水轉向了。',lateStory:'潮水封港前，三艘增援艇中有 {n} 艘順利靠岸。',
 guardsRepelled:'已擊退守軍',landingCraft:'登陸艇',shotsFired:'開火次數',customize:'自訂觸控按鍵',buttonSize:'按鍵大小',layoutReset:'還原配置',dragHint:'拖曳按鍵可移動位置。選取按鍵後，用滑桿調整大小。',flare:'照明彈',lightUp:'照明彈升起，亮點標出視線內的守軍。',shoreFight:'已擊退灘頭守軍 · {n} / {goal}',beachGuard:'灘頭守軍',reloading:'換彈中…',resupply:'抵達戰車補給點，恢復部分體力並補滿彈匣。按 X 或點「照明彈」可照亮前方。',aim:'瞄準',jump:'跳躍',reload:'換彈',night:'月夜光照',stickSize:'搖桿直徑',stickInset:'搖桿右移距離', ridgeGuard:"高地守軍",
-  settings:'設定',titleDate:"狗綠灘頭 · 1944 年 6 月 6 日 · 06:30",subtitle:"海王星前鋒",intro:"跟著第 29 步兵師登岸，突破高地，引導三艘艇入港。連隊能否與內陸取得聯繫，就看第二艘艇上的線務兵了。",
+  settings:'設定',titleDate:"狗綠灘頭 · 1944 年 6 月 6 日 · 06:30",subtitle:"海王星行動",intro:"跟著第 29 步兵師登岸，突破高地，引導三艘艇入港。連隊能否與內陸取得聯繫，就看第二艘艇上的線務兵了。",
   play:'開始登陸',controls:'操作說明',shortGame:'單人序章 · 約 3–5 分鐘',devices:'鍵盤滑鼠 · 手機觸控',history:'歷史筆記',pause:'暫停',
   condition:'體力',sectors:'已佔領區域',actButton:'操作',steady:'穩住',fire:'還擊',rotate:'請將手機轉成橫向',rotateHelp:'轉成橫向後，序章會自動開始。如果畫面維持直向，請先開啟手機的自動旋轉。',
   back:'返回',language:'語言',quality:'畫質',auto:'自動',high:'高畫質',fast:'高幀率',sound:'音效',sensitivity:'視角靈敏度',

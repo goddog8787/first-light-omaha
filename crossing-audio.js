@@ -1,3 +1,4 @@
+import {approachCues} from './crossing.js';
 
 export function crossingAudio(ctx,noise){
   const mix=ctx.createGain();mix.gain.value=0;mix.connect(ctx.destination);
@@ -30,7 +31,43 @@ export function crossingAudio(ctx,noise){
       src.onended=()=>{src.disconnect();filter.disconnect();gain.disconnect();position.disconnect();};
     }
   }
+  // Short, inharmonic tones for the final-count cue and the moving deck.
+  // All nodes feed mix so pause, mute and replay affect them together.
+  function ring(at,pan,tones){
+    for(const [frequency,length,level] of tones){
+      const voice=ctx.createOscillator(),env=ctx.createGain();
+      const lr=ctx.createStereoPanner?.()??ctx.createGain();
+      if(lr.pan)lr.pan.value=pan;
+      voice.frequency.value=frequency;
+      env.gain.setValueAtTime(.0001,at);
+      env.gain.exponentialRampToValueAtTime(level,at+.003);
+      env.gain.exponentialRampToValueAtTime(.0001,at+length);
+      voice.connect(env).connect(lr).connect(mix);
+      voice.onended=()=>{voice.disconnect();env.disconnect();lr.disconnect();};
+      voice.start(at);voice.stop(at+length+.01);
+    }
+  }
+  function breeze(now,pan,kind){
+    const sweep=kind==='pass',length=sweep?.33:.78;
+    const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),env=ctx.createGain();
+    const lr=ctx.createStereoPanner?.()??ctx.createGain();
+    if(lr.pan){
+      lr.pan.setValueAtTime(pan,now);
+      if(sweep)lr.pan.linearRampToValueAtTime(-pan,now+length);
+    }
+    src.buffer=noise;filter.type='bandpass';filter.Q.value=sweep?6:.58;
+    filter.frequency.setValueAtTime(sweep?3200:150,now);
+    filter.frequency.exponentialRampToValueAtTime(sweep?1820:1410,now+length*.39);
+    filter.frequency.exponentialRampToValueAtTime(sweep?490:480,now+length);
+    env.gain.setValueAtTime(.0001,now);
+    env.gain.exponentialRampToValueAtTime(sweep?.29:.35,now+(sweep?.115:.036));
+    env.gain.exponentialRampToValueAtTime(.0001,now+length);
+    src.connect(filter).connect(env).connect(lr).connect(mix);
+    src.onended=()=>{src.disconnect();filter.disconnect();env.disconnect();lr.disconnect();};
+    src.start(now);src.stop(now+length);
+  }
   return {
+    emptyChime(){ring(ctx.currentTime+.096,.18,[[1688,.43,.079],[2448,.52,.063],[3811,.21,.031],[942,.13,.047]]);},
     volley(pan){burst(ctx.currentTime,pan,5,.32);},reply(){burst(ctx.currentTime,.08,1,.24);},
     reset(){last=-1;active=false;},mute(){active=false;mix.gain.setTargetAtTime(0,ctx.currentTime,.035);},
     update(t,onBoat){
@@ -38,6 +75,15 @@ export function crossingAudio(ctx,noise){
       if(!active){active=true;mix.gain.setTargetAtTime(.75,now,.13);}
       if(onBoat&&last>=0){
         for(const [at,pan] of [[8.7,.76],[11.45,-.73],[15.9,.95]])if(last<at&&t>=at&&t-at<.35)burst(now,pan,3,.25);
+        for(const [at,pan,kind] of approachCues)if(last<at&&t>=at&&t-at<.35){
+          if(kind==='clang'){
+            burst(now,pan,1,.29);
+            ring(now,pan,[[302,.14,.14],[621,.28,.08],[1244,.15,.04],[2770,.09,.014]]);
+          }else{
+            breeze(now,pan,kind);
+            if(kind==='wash')ring(now,pan,[[59,.6,.18],[87,.4,.104]]);
+          }
+        }
         for(const [at,pan] of knocks)if(last<at&&t>=at&&t-at<.35)knock(now,pan);
       }
       const muffled=t>15.6&&t<17.15;

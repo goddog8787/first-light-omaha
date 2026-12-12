@@ -176,10 +176,18 @@ function frame(s){
   Object.assign(f,{time:s.time,x:s.x,z:s.z,phase:s.phase});
   const map=f.buckets;map.clear();
   for(const a of cast){
-    if(s.time<starts(s,a,0)){f.out[a.k]=null;continue;}
+    if(!a.active){f.out[a.k]=null;continue;}
+    let wading;
+    if(s.time<starts(s,a,0)){
+      const r=passengerPose(a.id,a.i,s.time);
+      if(r.off<1){f.out[a.k]=null;continue;}
+      const wp=deckPoint(boatPose(fleet[a.id],s.time,s),r.x,0,r.z);
+      wading={x:wp.x,z:wp.z,pace:r.pace,phase:r.gait,head:.22*r.sway,
+        brace:.17+.16*r.pace,crouch:0,yaw:fleet[a.id].yaw+r.turn,roll:0,firing:0};
+    }
     let stage=0;
     while(stage<3&&s.time>=starts(s,a,stage+1))stage++;
-    const p=sample(s,a,stage,s.time),prev=f.out[a.k];
+    const p=wading??sample(s,a,stage,s.time),prev=f.out[a.k];
     const wanted=giveRoom(s,p.x,p.z,a.i%2?1:-1);
     const pos=steer(map,s,{...wanted,pace:p.pace},prev,dt,a);
     p.x=pos.x;p.z=pos.z;p.y=beachSurface(p.x,p.z);
@@ -198,6 +206,6 @@ function frame(s){
   return f.out;
 }
 export function squadAdvance(s,id,i){
-  return s.time<28?null:frame(s)[id*12+i];
+  return s.time<21?null:frame(s)[id*12+i];
 }
 export function defenders(s){return posts.map((_,i)=>soldier(s,i,beachSurface));}

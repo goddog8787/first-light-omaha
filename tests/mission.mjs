@@ -1,6 +1,7 @@
 // Run with Node 22+ from the static build directory: node tests/mission.mjs
 import assert from 'node:assert/strict';
 import {squadAdvance} from '../garrison.js';
+import {collapseTime} from '../crossing.js';
 import {createMission,step,hitAngle,clearPath} from '../mission.js';
 
 const input={x:0,z:0,steady:false,fire:false,act:false};
@@ -69,6 +70,8 @@ const shoreParty=Object.assign(onBeach(),{time:52,x:-6,z:14.8});
 const positions=[];
 for(let hull=0;hull<3;hull++)for(let seat=0;seat<12;seat+=2){
   const ally=squadAdvance(shoreParty,hull,seat,{x:0,z:0});
+  if(Number.isFinite(collapseTime(hull,seat))){assert.equal(ally,null,'Fallen passengers stay on their boat');continue;}
+  assert.ok(ally,'Active passengers must have a shore position');
   assert.ok(Math.abs(ally.x-shoreParty.x)>=2.6,'The landing party leaves the rally lane clear');
   for(const p of positions)assert.ok(Math.hypot(p.x-ally.x,p.z-ally.z)>.9);
   positions.push(ally);

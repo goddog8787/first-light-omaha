@@ -166,6 +166,7 @@ export function step(s,dt,input) {
   if(input.fire&&!s.reloadUntil&&s.ammo>0&&s.time-s.flashAt>=.32){
     s.ammo--;
     s.flashAt=s.time;s.shots++;events.push('returnFire');
+    if(!s.ammo)events.push('emptyChime');
     const eye={...bodyPoint(s),y:(s.physicalY??walkingSurface(s.x,s.z))+1.66};
     let target=-1,nearMiss=-1,nearest=Infinity;
     for(let i=0;i<posts.length;i++){
@@ -214,10 +215,12 @@ export function step(s,dt,input) {
 }
 export function project(point,camera,width,height){
   const x=point.x-camera.x,y=point.y-camera.y,z=point.z-camera.z;
-  const sin=Math.sin(camera.yaw),cos=Math.cos(camera.yaw),p=Math.sin(camera.pitch),q=Math.cos(camera.pitch);
+  const pitch=camera.pitch+(camera.deckPitch??0),roll=camera.roll??0;
+  const sin=Math.sin(camera.yaw),cos=Math.cos(camera.yaw),p=Math.sin(pitch),q=Math.cos(pitch);
   const flat=x*sin+z*cos,right=x*cos-z*sin,up=y*q-flat*p;
   const depth=flat*q+y*p;
   if(depth<.17)return null;
   const scale=height*.5/Math.tan(camera.fov*Math.PI/360);
-  return {x:width*.5+right*scale/depth,y:height*.5-up*scale/depth,depth,scale:scale/depth};
+  const cr=Math.cos(roll),sr=Math.sin(roll);
+  return {x:width*.5+(right*cr+up*sr)*scale/depth,y:height*.5-(up*cr-right*sr)*scale/depth,depth,scale:scale/depth};
 }

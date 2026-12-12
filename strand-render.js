@@ -30,7 +30,7 @@ const atmosphere=`
     float haze=(1.-smoothstep(.015,.43,h))*(1.-smoothstep(.0,.56,1.-facing));
     sky=mix(sky,vec3(.93,.73,.52),.30*haze);
     vec3 solar=vec3(1.,.676,.38);
-    return sky*vec3(1.05,.965,.878)+solar*(.238*pow(facing,9.)+1.65*bloom+16.*core);
+    return sky*vec3(.83,.919,.986)+solar*(.238*pow(facing,9.)+1.65*bloom+16.*core);
   }
   float shoreLine(float x){return 2.2*sin(-x*.048)+3.1*sin(-x*.017+.8);}
 `;
@@ -134,7 +134,10 @@ export function buildCoast(scene,ready){
       // A broad, moving break in the overcast. Keep the sky in shaded pools.
       float cloudBand=texture2D(field,bp*vec2(.006,.012)+vec2(clock*.003,.42)).r;
       float dawn=smoothstep(.29,.70,cloudBand);
-      outgoingLight*=mix(vec3(.62,.71,.83),vec3(1.11,1.05,.93),dawn);
+      outgoingLight*=mix(vec3(.62,.71,.83),vec3(1.035,1.002,.976),dawn);
+      vec2 fromWreck=beachPos.xz-vec2(15.35,10.1);
+      float warmth=max(0.,1.-dot(fromWreck,fromWreck)*.060);
+      outgoingLight+=vec3(.37,.112,.021)*warmth*warmth;
       vec3 wetSky=cloudLight(reflected);
       outgoingLight=mix(outgoingLight,wetSky,(.14+.73*fresnel)*max(pools,wet*.55));
       #include <opaque_fragment>

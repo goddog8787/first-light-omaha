@@ -4,6 +4,7 @@ import {canvasCoast} from './strand-canvas.js';
 import {appendHarbor} from './harbor-canvas.js';
 import {crates} from './beach-props.js';
 import {project} from './mission.js';
+import {splashes} from './crossing.js';
 
 
 const faces=[
@@ -55,6 +56,28 @@ export function createCanvas(container){
     function item(x,y,z,width,height,depth,color){submit({x,y,z,w:width,h:height,d:depth,color});}
     appendHarbor(cam,state,w,h,draw,item);
     appendLaunches(cam,state,w,h,draw);
+    // Canvas fallback uses a small set of translucent puffs in the same draw queue.
+    const cloud=(x,y,z,width,height,rgb,opacity)=>{
+      const p=to(x,y,z);
+      if(!p||p.depth<1||opacity<.01)return;
+      draw.push({d:p.depth,paint(ctx){
+        ctx.save();ctx.translate(p.x,p.y);ctx.scale(width*p.scale,height*p.scale);
+        const g=ctx.createRadialGradient(0,0,0,0,0,1);
+        g.addColorStop(0,'rgba('+rgb+','+opacity+')');g.addColorStop(1,'rgba('+rgb+',0)');
+        ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
+      }});
+    };
+    for(let i=0;i<10;i++){
+      const u=(state.time*.11+i*.1)%1;
+      cloud(-15.35+u*u*5,1.6+9*u,10,1+u*3,1.4+u*3,'32,37,42',.85*(1-u*u));
+    }
+    cloud(-15.35,1.9,9.4,1,1.38,'255,122,36',.95);
+    if(state.phase==='boat')for(const {at,x,z} of splashes){
+      const age=state.time-at;
+      if(age<=0||age>1.8)continue;
+      const height=Math.max(.5,age*(12-7*age));
+      cloud(x,height*.45,z,.8+age,height,'218,237,247',.95*(1-age/1.8));
+    }
     if(state.convoy){
       buoys.forEach((b,i)=>{
         item(b.x,.85,b.z,1,1.7,1,'#465763');

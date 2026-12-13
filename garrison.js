@@ -1,6 +1,6 @@
 import {sceneBeats} from './strand-beats.js';
 import {routeFor,clear,free,giveRoom} from './footpaths.js';
-import {ease,passengerPose,fleet,boatPose,deckPoint,collapseTime} from './crossing.js';
+import {ease,passengerPose,fleet,boatPose,deckPoint,collapseTime,shoreBoats,squadSize,seats} from './crossing.js';
 import {beachSurface} from './terrain.js';
 import {posts,soldier} from './battlefield.js';
 
@@ -18,9 +18,12 @@ const lead=[
 const middle=[[-5,21],[-1,24],[7,25],[10,28],[-8,24],[-11,27],[3,23],[14,23]];
 const upper=[[-7,31],[1,37],[10,35],[13,41],[4,42],[-5,38],[7,45],[15,37]];
 const final=[[-15,33],[6,40],[20,33],[22,28],[12,44],[2,38],[24,24],[22,20]];
-const cast=Array.from({length:84},(_,k)=>{
-  const id=Math.floor(k/12),i=k%12;
-  return {k,id,i,seed:noise(k+101),tempo:.84+.32*noise(k+93),active:!Number.isFinite(collapseTime(id,i))};
+// Three assault craft put men ashore. Twelve seats each keeps the beach at a
+// section scale so the player can read individual riflemen and their fire.
+const cast=Array.from({length:squadSize},(_,k)=>{
+  const id=Math.floor(k/seats),i=k%seats;
+  return {k,id,i,seed:noise(k+101),tempo:.84+.32*noise(k+93),
+    active:!Number.isFinite(collapseTime(id,i))};
 });
 const sq=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2;
 const mix=(x,y,t)=>x+(y-x)*t;
@@ -67,7 +70,7 @@ for(const [j,goals] of [middle,upper,final].entries()){
 }
 function starts(s,a,stage){
   const delay=a.seed*1.8+Math.floor(a.i/3)*.55;
-  if(!stage)return 28.1+a.seed*1.08+(11-a.i)*.048;
+  if(!stage)return 28.1+a.seed*1.08+(seats-a.i)*.048;
   if(stage===1)return s.wallAt+delay+a.id*.16;
   if(stage===2)return s.gateAt+.32+delay+a.id*.23;
   return s.retreatAt+delay*1.54+a.id*.25;
@@ -84,7 +87,7 @@ const routeCache=new WeakMap();
 function route(s,a,stage){
   let paths=routeCache.get(s);
   if(!paths){paths=[];routeCache.set(s,paths);}
-  const key=stage*84+a.k;
+  const key=stage*squadSize+a.k;
   if(paths[key])return paths[key];
   const start=starts(s,a,stage);
   let origin;
@@ -142,7 +145,8 @@ function sample(s,a,stage,time){
   }
   const lower=ease((Math.cos(clock*.79)+.33)*1.28);
   const rest=a.i%3===1?.73+.27*lower:a.i%3===2?.24+.70*lower:.11+.36*lower;
-  const crouch=Math.max(rest,duck)*(1-pace);
+  const pinned=age>duration*.4?1-ease((time-s.lastHit)/1.25):0;
+  const crouch=Math.max(rest,duck,pinned*.62)*(1-pace);
   const drop=Math.max(a.seed>.48?ease((Math.sin(clock*.34)+.47)*1.75):0,
       a.k%4===0?0:ease((duck-.2)*1.71));
   const prone=drop*(1-ease(pace*2.6))*ease((age-duration+.22)/.88);
@@ -150,7 +154,8 @@ function sample(s,a,stage,time){
   const brace=.16+.42*pace+.51*crouch+.064*breath+.22*duck;
   const head=.31*Math.sin(clock*1.27)+.14*Math.sin(clock*.49);
   const phase=walked*(3.65+.53*a.seed)+a.seed*100;
-  return {x,z,yaw,pace,brace,crouch,head,phase,prone,roll:.035*breath*(1-pace)-.145*tilt,firing:0};
+  return {x,z,yaw,pace,brace,crouch,head,phase,prone,
+    roll:.035*breath*(1-pace)-.145*tilt,firing:0,aim:0};
 }
 
 // All renderers use the same frame. Never push a neighbour across a solid edge.
@@ -253,6 +258,12 @@ function frame(s){
   return f.out;
 }
 export function squadAdvance(s,id,i){
-  return s.time<21?null:frame(s)[id*12+i];
+  if(s.time<21||id>=shoreBoats)return null;
+  const k=id*seats+i,p=frame(s)[k];
+  const shot=s.coverFire.find(f=>f.k===k);
+  if(!p||!shot)return p;
+  const age=s.time-shot.at,aim=1-ease((age-.38)/.44);
+  const yaw=Math.atan2(shot.end.x-p.x,shot.end.z-p.z);
+  return {...p,yaw:turn(p.yaw,yaw,aim),head:p.head*(1-aim),aim,firing:1-ease(age/.24)};
 }
 export function defenders(s){return posts.map((_,i)=>soldier(s,i,beachSurface));}

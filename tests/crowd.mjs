@@ -32,10 +32,10 @@ for(let tick = 280; tick <= 1800; tick++){
     const moving = group.filter(p=>p.pace>.13).length;
     const low = group.filter(p=>p.crouch>.55).length;
     const row = Math.max(...group.map(p=>group.filter(q=>Math.abs(q.z-p.z)<.38).length));
-    assert.equal(group.length,78);
-    assert.ok(moving>=4 && moving<60, 'Avoid synchronized stops or marches');
-    assert.ok(low>=15 && low<=60, 'Mix resting postures');
-    assert.ok(row<=13, 'Do not park a whole group along one line');
+    assert.equal(group.length,31);
+    assert.ok(moving>=4 && moving<group.length*.77, 'Avoid synchronized stops or marches');
+    assert.ok(low>=group.length*.2 && low<=group.length*.77, 'Mix resting postures');
+    assert.ok(row<=6, 'Do not park a whole group along one line');
     console.log({moving,low,row});
   }
   frames++;

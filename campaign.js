@@ -28,7 +28,7 @@ const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
 const keys=new Set(),held=[];
 const camera={x:0,y:1.64,z:-63,yaw:0,pitch:0,fov:63};
 let renderer=null,mode='title',state=null,mobile=coarse,pending=false,gesture=false,gpuPromise=null,gpuDisabled=false;
-let before=0,noticeUntil=0,openingBeat=-1,statsAt=0,lookDrag=null,stick={x:0,z:0},touchAct=false,touchSteady=false,touchFire=false,mouseFire=false;
+let before=0,noticeUntil=0,openingBeat=-1,statsAt=0,heartbeatAt=0,lookDrag=null,stick={x:0,z:0},touchAct=false,touchSteady=false,touchFire=false,mouseFire=false;
 let aimed=false,mouseAim=false,jumpPress=false,reloadPress=false,flarePress=false;
 let audio=null,noise=null,lastGyro='',soundscape=null;
 const gyro=createGyro({
@@ -86,12 +86,28 @@ function updateSettings(){
   ui.stick.style.setProperty('--stick-inset',clamp(options.stickInset,0,16)+'vw');
   ui.stick.style.setProperty('--pad',options.padding+'px');ui.app.dataset.lowMotion=String(options.motion);
   ui.gyroStatus.textContent=lastGyro?t(lastGyro):'';
+  syncMute();
 }
+function syncMute(){
+  ui.muteHud.setAttribute('aria-pressed',String(!options.sound));
+  ui.muteHud.setAttribute('aria-label',t(options.sound?'muteAudio':'unmuteAudio'));
+  ui.muteOn.hidden=!options.sound;ui.muteOff.hidden=options.sound;
+}
+ui.muteHud.addEventListener('click',()=>{
+  options.sound=!options.sound;ui.sound.checked=options.sound;
+  if(options.sound){readyAudio();soundscape?.unmute();}else soundscape?.mute();
+  syncMute();
+  try{localStorage.setItem('omaha-settings',JSON.stringify(options));}catch{}
+});
+ui.restart.addEventListener('click',()=>{
+  if(ui.paused.open)ui.paused.close();
+  launch(null,true);
+});
 for(const id of Object.keys(defaults)){
   ui[id].addEventListener('input',()=>{
     const el=ui[id];
     options[id]=el.type==='checkbox'?el.checked:el.type==='range'?Number(el.value):el.value;
-    if(id==='sound'&&!options.sound)soundscape?.mute();
+    if(id==='sound'){if(options.sound){readyAudio();soundscape?.unmute();}else soundscape?.mute();syncMute();}
     if(id==='gyro'&&options.gyro==='on')gyro.enable({gesture:true});
     if(id==='gyro'&&options.gyro==='off'){gyro.stop();lastGyro='';}
     updateSettings();if(id==='quality')renderer?.resize(options.quality);
@@ -216,7 +232,7 @@ function begin(userGesture){
   if(ui.result.open)ui.result.close();
   state?.physics?.dispose();
   for(const arc of ui.hitCompass.children)arc.style.opacity=0;
-  ui.hitCaption.hidden=true;ui.danger.style.opacity=0;
+  ui.hitCaption.hidden=true;ui.danger.style.opacity=0;heartbeatAt=0;
   gesture=userGesture;state=createMission(options.veteran);before=performance.now();openingBeat=-1;statsAt=0;
   const mission=state;
   ui.viewport.dataset.physics='loading';
@@ -254,6 +270,7 @@ function finish(){
   resetInput();setMode('done');if(document.pointerLockElement)document.exitPointerLock();
   ui.resultTime.textContent=time(state.time);
   ui.resultShots.textContent=String(state.shots);
+  ui.resultSupport.textContent=t('supportStats',{shots:state.allyShots,n:state.allyKills});
   ui.resultRegroups.textContent=String(state.regroups);
   ui.resultTitle.textContent=t(state.expired?'lateTitle':'harborTitle');
   ui.result.querySelector('.eyebrow').textContent=t(state.expired?'lateTag':'endTag');
@@ -433,7 +450,6 @@ function compass(angle){
 }
 function quickKeys(s){
   const index=phases.indexOf(s.phase);
-  ui.health.textContent=Math.ceil(Math.max(0,s.health));
   ui.hud.dataset.stage=s.phase;
   for(let i=0;i<phases.length;i++)ui.phaseStrip.children[i].className=i===index?'active':index<0||i<index?'complete':'';
   const tag=[options.language,s.phase,s.convoy?.task,s.leadReplied,s.flareCharge,!!s.reloadUntil,s.ammo===0,document.pointerLockElement===ui.viewport].join();
@@ -525,7 +541,13 @@ function updateHud(){
     const label=renderer?.hardware?(Number(meter.fps)>0?meter.fps+' FPS':'… FPS')+'  ·  '+meter.resolution+(meter.postfx==='webgpu'?'  ·  GL2+WebGPU':'  ·  GL2'):'Canvas';
     if(ui.frameMeter.textContent!==label)ui.frameMeter.textContent=label;
   }
-  ui.clock.textContent=time(s.time);ui.nerve.style.width=s.health+'%';ui.nerve.dataset.low=String(s.health<40);
+  ui.clock.textContent=time(s.time);
+  const hp=Math.ceil(s.health),low=hp>0&&hp<40;
+  ui.health.textContent=hp;ui.vitals.setAttribute('aria-valuenow',hp);
+  ui.vitals.dataset.hit=String(s.time-s.lastHit<.35);
+  ui.vitals.dataset.low=String(low||hp===0);
+  ui.healthLabel.textContent=t(hp===0?'recovering':low?'lowHealth':'hpLabel');
+  ui.nerve.style.width=hp+'%';
   if(phase==='wall'||phase==='head'){
     ui.count.textContent=(phase==='wall'?shoreCount(s):ridgeCount(s))+' / '+(phase==='wall'?shoreGoal(s):ridgeGoal(s));
     ui.counterLabel.textContent=t('guardsRepelled');
@@ -611,7 +633,7 @@ function damageHud(){
     arc.style.opacity=String(fade*(i===0?1:.58));
     if(i===0){
       const side=['front','right','backHit','left'][(Math.round(angle/(Math.PI*.5))+4)%4];
-      ui.hitCaption.textContent=t('hitFrom',{side:t(side)});
+      ui.hitCaption.textContent=t('hitFrom',{side:t(side)})+'  −'+Math.ceil(hit.amount)+' HP';
       ui.hitCaption.style.opacity=String(fade*.96);
     }
   }
@@ -640,10 +662,19 @@ function frame(now){
   state.night=options.night;camera.fov=63-21*state.aim;
   if(state.phase==='boat')introBeat();
   const undertow=state.time>=27.82&&state.time-dt<27.82;
-  if(undertow&&state.phase==='wall'&&!events.length)speak(state.leadReplied?'ellisCall':'checkLine',2.9);
+  if(undertow&&state.phase==='wall'&&state.waypoint===0&&state.time>noticeUntil)speak(state.leadReplied?'ellisCall':'checkLine',2.9);
   for(const event of events){
     if(event==='complete'){updateHud();finish();return;}
-    if(event==='incoming')continue;
+    if(event==='incoming'||event==='backIn'){
+      statsAt=0;
+      if(event==='incoming')continue;
+    }
+    if(event==='allyFire'){
+      const cue=state.coverFire.at(-1);
+      if(cue&&options.sound)soundscape?.support(Math.sin(hitAngle(cue.origin,state.x,state.z,camera.yaw)));
+      continue;
+    }
+    if(event==='allyKill'){if(state.time>=noticeUntil)speak(event,1.8);continue;}
     if(event==='enemyFire'){
       const cue=state.projectiles.at(-1);
       if(cue&&options.sound)soundscape?.volley(Math.sin(hitAngle(cue.origin,state.x,state.z,camera.yaw)));
@@ -656,6 +687,7 @@ function frame(now){
     if(event==='landing')wash(.24,.79,490);
     if(event==='onCourse'){wash(.065,.29,960);continue;}
     if(event==='lineReady'||event==='channelClear')wash(.12,.82,740);
+    if(event==='lineReady'&&state.leadReplied){speak('ellisLine');continue;}
     speak(event);
   }
   if(state.time>noticeUntil&&ui.spoken.textContent)ui.spoken.textContent='';
@@ -691,7 +723,12 @@ function frame(now){
   if(options.sound)soundscape?.update(state.time,boat,state,beats,camera.yaw);
   if(state.time>statsAt){statsAt=state.time+.09;updateHud();}
   ui.arrival.hidden=state.time>=3.6;
-  ui.danger.style.opacity=String(state.shake*(options.motion?.17:.52));
+  const low=state.health>0&&state.health<40;
+  if(low&&state.time>=heartbeatAt){
+    heartbeatAt=state.time+1.25;
+    if(options.sound)soundscape?.heartbeat();
+  }
+  ui.danger.style.opacity=String(Math.min(.82,(state.recover?.55:low?.27:0)+state.shake*(options.motion?.22:1.15)));
   const feedback=state.time-state.answerAt;
   ui.focus.dataset.answered=String(feedback>=0&&feedback<.30);
   if(feedback<.30)ui.focus.style.setProperty('--confirm',clamp((.30-feedback)/.15,0,1));

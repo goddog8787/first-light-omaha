@@ -235,7 +235,8 @@ export function createLaunches(scene,ready){
             march?.roll??(-p.roll*(1-local.off)+local.fall*.13+balance),
             p.pitch*(1-local.off)+local.fall*.18,actor.height*(1-local.fall*.33),march?.phase??local.gait,
             march?.pace??local.pace,stoop,march?.head??(.36*local.sway+.10*breath),
-            i+id*12,false,march?.firing??0,march?0:1-local.off,march?.crouch??local.crouch,breath,low);
+            i+id*12,false,march?.firing??0,march?0:1-local.off,march?.crouch??local.crouch,breath,low,
+            march?.aim??0);
           continue;
         }
         const angle=Math.atan2(camera.position.x-root.position.x+local.x,camera.position.z-root.position.z-local.z)+p.yaw;

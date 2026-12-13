@@ -52,15 +52,20 @@ export function passengerEye(state,reduced,steady=false){
   return {...a,roll:weight*(p.roll*.88+.013*Math.sin(t*2.5)+rock),
     pitch:weight*(-p.pitch*.78+.008*Math.sin(t*2.9+.8)+kick)};
 }
+// Cast size for this scene, not a historical passenger capacity.
+export const seats=12,boats=fleet.length;
 export const passengers=[];
 for(let row=0;row<6;row++)for(const side of [-1,1]){
   const i=passengers.length;
   passengers.push({x:side*.88,z:-1.33+row*.97+(side>0?.13:0)-(row===0?.36:0),
     height:1.60+.16*(.5+.5*Math.sin(i*27.9)),turn:side*.09+.06*Math.sin(i),seed:i});
 }
+// Only three craft actually put men ashore; the rest stay as flotilla scenery.
+export const shoreBoats=3;
+export const squadSize=seats*shoreBoats;
 // Stable identities follow the same people through the ramp and onto shore.
 const hash=n=>{const v=Math.sin(472.35+n*71.83)*43758.5453;return v-Math.floor(v);};
-const actors=Array.from({length:84},(_,k)=>({
+const actors=Array.from({length:boats*seats},(_,k)=>({
   height:1.71*(.95+.10*hash(k+23)),turn:(hash(k+73)-.5)*.349,
   phase:hash(k+93)*Math.PI*2,rate:1.31+.73*hash(k+84),
   weight:hash(k+196),role:(k*7+Math.floor(k/4)+Math.floor(k/12))%3,
@@ -81,7 +86,7 @@ export function passengerPose(id,index,t){
   const bend=fall*.95+(1-fall)*(tension*(.09+.09*Math.cos(index))+.036*Math.sin(phase));
   // Release the forward pairs first, leaving a pocket for the player.
   const rear=id===0&&index<6?.53:0;
-  const clear=Number.isFinite(collapseTime(id,index))?0:Math.max(0,t-20.45-(3.65-seat.z)*.139-id*.10-rear-actor.delay*.31);
+  const clear=id>=shoreBoats||Number.isFinite(collapseTime(id,index))?0:Math.max(0,t-20.45-(3.65-seat.z)*.139-id*.10-rear-actor.delay*.31);
   const distance=Math.min(clear*(1.78+(id===0&&index>=6?.26:0)+.082*(seat.z+1.7)+.064*actor.weight),16-seat.z+3.1*Math.sin(index*2.7));
   const z=seat.z+fall*.24+distance,off=ease((z-rampEnd)/1.05);
   const gait=distance*(4.15+.65*actor.weight)+actor.phase;
@@ -112,7 +117,7 @@ export function passengerPose(id,index,t){
 
 // A continuous raised sole clears the asymmetrical seats in the imported hull.
 export const deckY=.67,hinge=4.44,rampLength=1.28,rampEnd=hinge+rampLength;
-export function rampAngle(id,t){return Math.PI*.5*ease((t-18.4+id*.24)/2.05);}
+export function rampAngle(id,t){return id<shoreBoats?Math.PI*.5*ease((t-18.4+id*.24)/2.05):0;}
 export function passengerFoot(pose,person,beach){
   const h=deckY+.082*ease((person.z-hinge+.13)/.17);
   if(person.off===0)return h+person.lift;

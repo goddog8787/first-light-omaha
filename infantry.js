@@ -3,8 +3,8 @@ import {beachSurface} from './terrain.js';
 import {loadModel,discard} from './tripo-models.js';
 
 const deformation=`
-attribute float firingPose;
-attribute float lowPose;
+// Share a single attribute slot on devices limited to 16 vertex attributes.
+attribute vec3 actionPose;
 attribute vec4 kit; // pack size, canvas darkness, helmet style and coat warmth
 varying vec4 kitTone;
 varying vec3 localVertex;
@@ -15,6 +15,7 @@ attribute vec4 movement;
 attribute vec4 posture;
 mat2 bend(float a) { float c=cos(a),s=sin(a);return mat2(c,s,-s,c); }
 vec3 poseInfantry(vec3 v, bool normalOnly){
+  float lowPose=actionPose.x,firingPose=actionPose.y,aimingPose=actionPose.z;
   if(!normalOnly){
     kitTone=kit;
     localVertex=position;
@@ -59,7 +60,7 @@ vec3 poseInfantry(vec3 v, bool normalOnly){
     v.yz=anchor+bend(kit.y*.33*reach+.08*reach)*(v.yz-anchor);
   }
   vec2 shoulder=normalOnly?vec2(0.):vec2(.76,0.);
-  v.yz=shoulder+bend(arm*(-stride*.09-.16*firingPose))*(v.yz-shoulder);
+  v.yz=shoulder+bend(arm*(-stride*.09*(1.-aimingPose)-.16*firingPose-.47*aimingPose))*(v.yz-shoulder);
   float top=smoothstep(.47,.71,position.y);
   vec2 waist=normalOnly?vec2(0.):vec2(.49,0.);
   v.yz=waist+bend(.38*movement.z*top)*(v.yz-waist);
@@ -69,7 +70,7 @@ vec3 poseInfantry(vec3 v, bool normalOnly){
   vec2 collar=normalOnly?vec2(0.):vec2(.818,.013);
   float nod=(sleeve<0.?-.21:-.065)+.027*sin(movement.x*.38);
   v.yz=collar+bend(nod*neck)*(v.yz-collar);
-  v.xz=bend(neck*movement.w)*v.xz;
+  v.xz=bend(neck*(movement.w-.30*aimingPose))*v.xz;
   if(!normalOnly)v.y+=(.017*abs(cos(movement.x))*movement.y-.045*movement.z)*smoothstep(.09,.45,position.y);
   // Keep the sole level on the supporting side. Both original meshes have
   // off-centre ankles, so rotating at the model origin alone lifts the boots.
@@ -131,7 +132,9 @@ export function animateShader(material,portrait=false){
       `).replace('#include <opaque_fragment>',`
         float edge=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
         float fabricRim=edge*edge*edge*smoothstep(-.2,.72,normal.y);
-        outgoingLight+=vec3(.225,.231,.245)*fabricRim*(.18+min(1.,outgoingLight.g*6.5));
+        outgoingLight+=vec3(.238,.244,.258)*fabricRim*(.20+min(1.,outgoingLight.g*6.));
+        ${portrait?`float skinRim=edge*edge*.5+.5*edge*smoothstep(.05,.20,diffuseColor.r-diffuseColor.b);
+        outgoingLight+=vec3(.255,.132,.098)*skinRim*(.22+min(1.,outgoingLight.g*5.5));`:''}
         #include <opaque_fragment>
       `);
     }
@@ -153,7 +156,7 @@ export function animateShader(material,portrait=false){
       diffuseColor.rgb*=1.+fabric*weave;
     `);
   };
-  material.customProgramCacheKey=()=>portrait?'infantry-cloth-v2':'infantry-pose';
+  material.customProgramCacheKey=()=>portrait?'infantry-cloth-v5':'infantry-pose-v4';
   return material;
 }
 export function createInfantry(scene,ready) {
@@ -195,7 +198,7 @@ export function createInfantry(scene,ready) {
       weights[j]=key==='ally'?-1:side*(1-smooth(y,.56,.704))*front;
     }
     g.setAttribute('sleeve',new T.BufferAttribute(weights,1));
-    for(const [attr,n] of [['proximity',1],['kit',4],['lowPose',1],['firingPose',1],['movement',4],['posture',4]]){
+    for(const [attr,n] of [['proximity',1],['kit',4],['actionPose',3],['movement',4],['posture',4]]){
       g.setAttribute(attr,new T.InstancedBufferAttribute(new Float32Array(max*n),n).setUsage(T.DynamicDrawUsage));
     }
     const mesh=new T.InstancedMesh(g,material,max);mesh.count=0;
@@ -257,7 +260,7 @@ export function createInfantry(scene,ready) {
       shade.count=0;for(const m of batches)m.count=0;
       for(const m of equipment)m.count=0;
     },
-    add(camera,x,y,z,yaw,roll,pitch,height,phase,pace,brace,head,seed,german=false,firing=0,aboard=0,crouch=0,breath=0,low=0){
+    add(camera,x,y,z,yaw,roll,pitch,height,phase,pace,brace,head,seed,german=false,firing=0,aboard=0,crouch=0,breath=0,low=0,aim=0){
       if(!readyForFrames)return;
       const distance=(camera.position.x+x)**2+(camera.position.z-z)**2;
       // The ramp is too narrow for steering. Exclude the whole ally batch
@@ -288,7 +291,7 @@ export function createInfantry(scene,ready) {
       pose.position.set(-x,y,z);pose.rotation.set(pitch,-yaw,roll,'YXZ');
       const width=.978+.067*Math.sin(seed*40);
       const dye=.5+.49*Math.sin(seed*9.89-1.44);
-      m.geometry.attributes.lowPose.setX(i,low);
+      m.geometry.attributes.actionPose.setXYZ(i,low,firing,aim);
       m.geometry.attributes.kit.setXYZW(i,german?0:.21*Math.sin(1.63*seed+.7),
         german?.78:dye,german?1:(seed+Math.floor(seed/5))%3,.104*Math.cos(seed*12.95));
       pose.scale.set(height*width,height,height);pose.updateMatrix();
@@ -305,7 +308,7 @@ export function createInfantry(scene,ready) {
       handB.set(german?.105:-.114,german?.612:.764,german?.225:.147);
       for(const hand of [handA,handB]){
         const arm=german?1:T.MathUtils.smoothstep(Math.abs(hand.x),.09,.18)*T.MathUtils.smoothstep(hand.y,.4,.58)*(1-T.MathUtils.smoothstep(hand.y,.74,.84));
-        const swing=arm*(-Math.sin(phase)*pace*Math.sign(hand.x)*.09-.16*firing);
+        const swing=arm*(-Math.sin(phase)*pace*Math.sign(hand.x)*.09*(1-aim)-.16*firing-.47*aim);
         const top=T.MathUtils.smoothstep(hand.y,.47,.71);
         if(!german){
           const dip=(.33*dye+.08)*T.MathUtils.smoothstep(hand.z,.022,.108);
@@ -337,13 +340,12 @@ export function createInfantry(scene,ready) {
       if(german)color.setRGB(value*.95,value*.98,value);
       else color.setRGB(value,value*(.978+.018*Math.sin(seed)),value*.96);
       m.setColorAt(i,color);
-      m.geometry.attributes.firingPose.setX(i,firing);
       m.geometry.attributes.movement.setXYZW(i,phase,pace,brace,head);
     },
     end(){shade.instanceMatrix.needsUpdate=true;for(const m of equipment){m.instanceMatrix.needsUpdate=true;m.geometry.attributes.proximity.needsUpdate=true;}
       for(const m of batches){
       m.geometry.attributes.proximity.needsUpdate=true;
-      m.geometry.attributes.lowPose.needsUpdate=true;m.geometry.attributes.kit.needsUpdate=true;m.geometry.attributes.posture.needsUpdate=true;m.geometry.attributes.firingPose.needsUpdate=true;m.instanceMatrix.needsUpdate=true;m.geometry.attributes.movement.needsUpdate=true;
+      m.geometry.attributes.actionPose.needsUpdate=true;m.geometry.attributes.kit.needsUpdate=true;m.geometry.attributes.posture.needsUpdate=true;m.instanceMatrix.needsUpdate=true;m.geometry.attributes.movement.needsUpdate=true;
       if(m.instanceColor)m.instanceColor.needsUpdate=true;
     }},
     dispose(){

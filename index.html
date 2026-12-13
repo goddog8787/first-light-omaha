@@ -4,8 +4,14 @@
 <meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#172321"><meta name="description" content="First Light: Omaha, a first-person, fictional advance from the Normandy surf to a fictional ridge strongpoint.">
 <title>FIRST LIGHT | Omaha, 1944</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23172321'/%3E%3Cpath d='M8 26V10l8 10V8l8 14v-4' stroke='%23e8d9b5' stroke-width='2.4' fill='none'/%3E%3C/svg%3E">
+<meta property="og:title" content="FIRST LIGHT | Omaha, 1944">
+<meta property="og:description" content="A first-person, fictional advance from the Normandy surf to a ridge strongpoint. Built for the Tripo Game Jam 2027.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="./assets/greyhaven-cover.webp">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preload" media="(max-width:899px), (max-height:539px), (pointer:coarse)" href="./assets/greyhaven-cover.webp" as="image" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="./omaha.css?v=surf14">
+<link rel="stylesheet" href="./omaha.css?v=landing23">
 <link rel="stylesheet" href="./desktop.css?v=surf14">
 <style>[hidden]{display:none!important}</style>
 </head>
@@ -28,7 +34,7 @@
   <section id="hud" hidden aria-label="Game HUD">
     <div class="pc" id="compass" aria-hidden="true"><div id="bearing"></div><i id="heading"></i></div>
     <div class="mission"><div class="pc" id="phaseStrip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div><span id="act"></span><strong id="objective"></strong><span id="tracking"></span></div>
-    <div class="status"><kbd class="pc">Esc</kbd><span id="clock">00:00</span><button class="outline" id="pause" type="button" aria-label="Pause" data-t-aria="pause">Ⅱ</button></div>
+    <div class="status"><kbd class="pc">Esc</kbd><span id="clock">00:00</span><button class="outline" id="muteHud" type="button" aria-label="Mute audio" aria-pressed="false"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7.6h2.4L9 4.4v11.2l-3.6-3.2H3z"/><g id="muteOn"><path d="M12.3 7.1a4.3 4.3 0 0 1 0 5.8"/><path d="M15.1 5.1a7.2 7.2 0 0 1 0 9.8"/></g><g id="muteOff" hidden><path d="M12.6 7.6l4.4 4.8m0-4.8l-4.4 4.8"/></g></svg></button><button class="outline" id="pause" type="button" aria-label="Pause" data-t-aria="pause">Ⅱ</button></div>
     <div id="frameMeter" hidden aria-hidden="true"></div>
     <div id="rec" hidden aria-hidden="true">● REC</div>
     <div id="arrival" aria-hidden="true"><span>06:30</span><b data-t="subtitle">OPERATION NEPTUNE</b></div>
@@ -39,7 +45,7 @@
     <div id="spoken" aria-live="polite"></div>
     <div id="actionPrompt" hidden><strong id="actionText"></strong><div><i id="actionBar"></i></div></div>
     <div class="pc" id="tips"></div>
-    <div class="stress"><b id="health" class="pc"></b><span data-t="condition">CONDITION</span><div><i id="nerve"></i></div></div>
+    <div class="stress" id="vitals" role="meter" aria-labelledby="healthLabel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><b id="health">100</b><span id="healthLabel">Health</span><div><i id="nerve"></i></div></div>
     <div id="sectorStatus"><strong id="count">0 / 3</strong><span id="counterLabel"></span></div>
     <div id="flareMarks" aria-hidden="true"><i hidden></i><i hidden></i><i hidden></i><i hidden></i></div>
     <div id="hitCompass" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -106,7 +112,7 @@
       <p id="currentOrder"></p></section>
     <p class="pc eyebrow" id="missionStamp"></p>
     <h2 id="pauseTitle" data-t="paused">Chapter paused</h2>
-    <div class="actions"><button id="resume" type="button" class="accent" data-t="resume">Resume</button><button id="saveStill" class="outline" type="button" data-t="saveStill">Save HUD-free photo</button><button id="pauseControls" type="button" class="pc outline" data-t="controls">Controls</button><button id="pauseSettings" type="button" class="outline" data-t="settings">Settings</button><button id="leave" type="button" class="outline" data-t="menu">Main menu</button></div>
+    <div class="actions"><button id="resume" type="button" class="accent" data-t="resume">Resume</button><button id="restart" class="outline" type="button" data-t="restart">Restart</button><button id="saveStill" class="outline" type="button" data-t="saveStill">Save HUD-free photo</button><button id="pauseControls" type="button" class="pc outline" data-t="controls">Controls</button><button id="pauseSettings" type="button" class="outline" data-t="settings">Settings</button><button id="leave" type="button" class="outline" data-t="menu">Main menu</button></div>
     <p id="photoStatus" role="status" hidden></p>
   </dialog>
   <dialog id="history" aria-labelledby="historyTitle">
@@ -124,6 +130,7 @@
     <p class="eyebrow" data-t="endTag">ALLIED VICTORY</p>
     <h2 id="resultTitle" data-t="ending">The ridge is ours.</h2>
     <p id="endingText"></p>
+    <p id="resultSupport"></p>
     <div id="record" hidden></div>
     <div id="honours" hidden></div>
     <div class="results"><div><b id="resultTime"></b><span data-t="elapsed">ELAPSED</span></div><div><b id="resultShots"></b><span data-t="shotsFired">SHOTS FIRED</span></div><div><b id="resultRegroups"></b><span data-t="regroups">REGROUPS</span></div></div>
@@ -152,28 +159,28 @@
     "./beach.js": "./beach.js?v=gpu16",
     "./convoy.js": "./convoy.js?v=surf14",
     "./harbor-lights.js": "./harbor-lights.js?v=surf14",
-    "./campaign.js": "./campaign.js?v=gpu16",
+    "./campaign.js": "./campaign.js?v=landing23",
     "./carried-prop.js": "./carried-prop.js?v=surf14",
-    "./crossing-audio.js": "./crossing-audio.js?v=surf14",
-    "./crossing.js": "./crossing.js?v=tide15",
+    "./crossing-audio.js": "./crossing-audio.js?v=landing23",
+    "./crossing.js": "./crossing.js?v=landing23",
     "./flotation.js": "./flotation.js?v=surf14",
-    "./garrison.js": "./garrison.js?v=tide15",
+    "./garrison.js": "./garrison.js?v=landing23",
     "./gyro.js": "./gyro.js?v=surf14",
-    "./harbor-canvas.js": "./harbor-canvas.js?v=surf14",
+    "./harbor-canvas.js": "./harbor-canvas.js?v=landing23",
     "./harbor-layout.js": "./harbor-layout.js?v=surf14",
-    "./harbor-render.js": "./harbor-render.js?v=surf14",
-    "./infantry.js": "./infantry.js?v=tide15",
+    "./harbor-render.js": "./harbor-render.js?v=landing23",
+    "./infantry.js": "./infantry.js?v=landing24",
     "./launch-canvas.js": "./launch-canvas.js?v=surf14",
-    "./launch-render.js": "./launch-render.js?v=surf14",
+    "./launch-render.js": "./launch-render.js?v=landing23",
     "./littoral.js": "./littoral.js?v=surf14",
-    "./mission.js": "./mission.js?v=surf14",
-    "./omaha-text.js": "./omaha-text.js?v=surf14",
+    "./mission.js": "./mission.js?v=landing23",
+    "./omaha-text.js": "./omaha-text.js?v=landing23",
     "./physics.js": "./physics.js?v=surf14",
     "./strand-canvas.js": "./strand-canvas.js?v=surf14",
     "./strand-render.js": "./strand-render.js?v=surf14"
   }
 }
 </script>
-<script type="module" src="./campaign.js?v=gpu16"></script>
+<script type="module" src="./campaign.js?v=landing23"></script>
 </body>
 </html>

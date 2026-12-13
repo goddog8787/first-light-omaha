@@ -69,7 +69,18 @@ dd{margin:0;color:var(--muted)}select{background:#253831;padding:5px 7px;color:v
 #danger{box-shadow:inset 0 0 100px 23px #943f32;z-index:0}
 #touchLayer:has(.assist:not([hidden])) .fire{right:0;bottom:clamp(122px,37vh,152px)}
 #touchLayer .fire{right:0;bottom:55px;width:clamp(60px,15vw,82px);aspect-ratio:1;border:2px solid #efa588}
-#nerve[data-low=true]{background:#f18268}
+#vitals{font-variant-numeric:tabular-nums;text-shadow:0 1px 4px #101718}
+#vitals b{float:right;line-height:1}
+#vitals span{letter-spacing:0;line-height:1.25}
+#vitals div{height:9px;clear:both;background:#211f1ed9;outline:1px solid #ede3c488}
+#vitals i{background:#ade5ba}
+#vitals[data-low=true] :is(b,span),#vitals[data-hit=true] b{color:#ff967c}
+#vitals[data-low=true] i{background:#ff7959}
+#vitals[data-hit=true] div{background:#9f3228}
+#vitals[data-hit=true] i{background:#ffad80}
+#hud[data-touch=true] #vitals{width:clamp(110px,18vw,145px)}
+#hud[data-touch=true] #vitals b{font:bold 16px/1 ui-monospace,monospace;margin:0}
+#hud[data-touch=true] #vitals div{height:7px;transform:none;margin-top:4px}
 #hud[data-touch=true] #actionPrompt{bottom:22%;max-width:48vw}
 @media(max-height:530px){#touchLayer .fire{width:61px}}
 

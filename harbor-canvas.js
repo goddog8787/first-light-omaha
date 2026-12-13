@@ -80,9 +80,11 @@ export function appendHarbor(camera,state,w,h,draw,box){
       line([x+side*.21,y+q*1.24,z],[x+side*.18,y+q*(.93+a.firing*.27),z-.22],.13,'#62695e');
     }
   });
-  for(const p of state.projectiles){
+  for(const p of state.projectiles.concat(state.coverFire)){
     const u=(state.time-p.at)/p.duration;if(u>1)continue;
     const point=t=>['x','y','z'].map(k=>p.origin[k]+t*(p.end[k]-p.origin[k]));
-    line(point(Math.max(0,u-.12)),point(u),.035,'#ffdda3');
+    const ally=p.k!=null;
+    line(point(Math.max(0,u-(ally?.25:.12))),point(u),.035,ally?'#fff5c5':'#ffdda3');
+    if(ally&&u<.5)line(point(0),point(.025),.15,'#ffcf79');
   }
 }

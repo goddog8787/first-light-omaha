@@ -1,9 +1,10 @@
-import {harborTarget,openConvoy,advanceConvoy} from './convoy.js';
+import {harborTarget,openConvoy,advanceConvoy,guardsLeft} from './convoy.js';
+import {squadAdvance} from './garrison.js';
 import {beachSurface} from './terrain.js';
 export {ground,beachSurface} from './terrain.js';
 import {flotsam} from './littoral.js';
 import {posts,soldier,intersectsBox,mixPoint} from './battlefield.js';
-import {crossingSeconds,fleet,passengerEye,boatPose} from './crossing.js';
+import {crossingSeconds,fleet,passengerEye,boatPose,seats,squadSize} from './crossing.js';
 import {sectors,deckHeight,gateZ,pier,structures} from './harbor-layout.js';
 
 export const boatSeconds = crossingSeconds;
@@ -15,7 +16,9 @@ export function createMission(veteran=false) {
     veteran,leadLock:0,leadReplied:false,delivered:0,convoy:null,expired:false,ammo:8,reloadUntil:0,jumpHeight:0,jumpSpeed:0,grounded:true,aim:0,supplied:false,flareAt:-Infinity,flareCharge:false,
     phase:'boat',waypoint:0,time:0,x:.98,z:fleet[0].start-2.33,health:100,control:0,secured:0,
     nextVolley:25,volley:0,hits:[],lastHit:-10,recover:0,regroups:0,checkpoint:{x:.2,z:-8},
-    shake:0,move:0,flashAt:-10,shots:0,quietUntil:posts.map(()=>0), firedAt:posts.map(()=>-20), defeated:posts.map(()=>Infinity),restYaw:[], projectiles:[], breachAt:Infinity,answerAt:-10,retreatAt:Infinity,wallAt:Infinity,gateAt:Infinity,celebrate:0
+    shake:0,move:0,flashAt:-10,shots:0,allyShots:0,allyKills:0,nextSupport:24,coverFire:[],
+    quietUntil:posts.map(()=>0), firedAt:posts.map(()=>-20), defeated:posts.map(()=>Infinity),
+    restYaw:[], projectiles:[], breachAt:Infinity,answerAt:-10,retreatAt:Infinity,wallAt:Infinity,gateAt:Infinity,celebrate:0
   };
 }
 const approach={
@@ -55,11 +58,51 @@ export function clearPath(s,a,b){
 }
 const bodyPoint=s=>({x:s.x,y:(s.physicalY??walkingSurface(s.x,s.z))+1.23,z:s.z});
 export function originOf(a){return {x:a.x+Math.sin(a.yaw)*.42,y:a.y+1.24,z:a.z+Math.cos(a.yaw)*.42};}
+// Only the simulation awards support hits. Both renderers read the same short history.
+function support(s,events){
+  while(s.coverFire.length&&s.time-s.coverFire[0].at>.82)s.coverFire.shift();
+  if(s.time<s.nextSupport)return;
+  const quay=s.phase==='convoy'&&s.convoy.task==='guard',ridge=s.phase==='head';
+  if(!quay&&!ridge&&s.phase!=='wall'&&s.phase!=='gate')return;
+  s.nextSupport=s.time+.32;
+  const candidates=[];
+  for(let id=quay?18:ridge?12:0;id<(quay?posts.length:ridge?18:12);id++){
+    const a=soldier(s,id,beachSurface);
+    if(a.active)candidates.push({id,a,end:{x:a.x,y:a.y+1.05,z:a.z}});
+  }
+  if(!candidates.length)return;
+  for(let j=0;j<squadSize;j++){
+    const k=(s.allyShots*7+j)%squadSize;
+    const p=squadAdvance(s,Math.floor(k/seats),k%seats);
+    if(!p||p.low>.35||s.coverFire.some(f=>f.k===k))continue;
+    const origin={x:p.x,y:p.y+1.28-.32*p.crouch,z:p.z};
+    let best=null,score=Infinity;
+    for(const c of candidates){
+      const d=Math.hypot(p.x-c.a.x,p.z-c.a.z);
+      const cost=d+Math.abs(hitAngle(c.a,p.x,p.z,p.yaw))*4;
+      if(d<1||d>42||cost>=score||!clearPath(s,origin,c.end))continue;
+      best=c;score=cost;
+    }
+    if(!best)continue;
+    const {id,a,end}=best;
+    s.coverFire.push({k,id,origin,end,at:s.time,duration:.24});
+    s.allyShots++;events.push('allyFire');
+    s.nextSupport=s.time+(s.allyShots%3===0?1.04:.26);
+    // Keep the last objective for the player, including each pier encounter.
+    const remaining=quay?guardsLeft(s):ridge?ridgeGoal(s)-ridgeCount(s):shoreGoal(s)-shoreCount(s);
+    if(remaining>1&&s.allyShots%9===0){
+      s.restYaw[id]=a.yaw;s.defeated[id]=s.time;s.allyKills++;events.push('allyKill');
+    }else if(s.allyShots%3===0)s.quietUntil[id]=s.time+.85;
+    return;
+  }
+}
+const volleyGap=s=>(s.phase==='wall'?1.05:s.phase==='gate'?.88:s.phase==='head'?.78:.98)*(s.veteran?.84:1);
 function battle(s,input,events){
   const target=bodyPoint(s);
+  support(s,events);
   if(s.time>=s.nextVolley){
     const turn=s.volley++;
-    s.nextVolley=s.time+(s.phase==='wall'?1.28:1.05)+.42*(1+Math.sin(turn*1.39));
+    s.nextVolley=s.time+(turn%3===1?.23:volleyGap(s)+.32*(1+Math.sin(turn*1.39)));
     for(let j=0;j<posts.length;j++){
       const id=(turn*7+j)%posts.length,a=soldier(s,id,beachSurface);
       if(!a.active)continue;
@@ -81,10 +124,10 @@ function battle(s,input,events){
     if(!connects){p.processed=u>=1;continue;}
     p.processed=true;
     if(!clearPath(s,p.origin,target))continue;
-    const amount=input.steady?7:14;
-    s.lastHit=s.time;s.health=Math.max(0,s.health-amount);s.shake=input.steady?.19:.34;
+    const amount=Math.min(s.health,input.steady?7:14);
+    s.lastHit=s.time;s.health=Math.max(0,s.health-amount);s.shake=input.steady?.2:.37;
     s.hits.push({at:s.time,origin:p.origin,source:p.id,x:s.x,z:s.z,amount});events.push('incoming');
-    if(s.health===0){s.recover=2.35;s.regroups++;s.projectiles.length=0;events.push('regroup');break;}
+    if(s.health===0){s.recover=2.35;s.regroups++;s.projectiles.length=s.coverFire.length=0;events.push('regroup');break;}
   }
   while(s.projectiles.length&&s.time-s.projectiles[0].at>1.3)s.projectiles.shift();
 }
@@ -190,9 +233,11 @@ export function step(s,dt,input) {
     if(s.time>=s.breachAt)capture(s,events);
     return events;
   }
-  if(s.time-s.lastHit>(s.veteran?3:.9))s.health=Math.min(100,s.health+dt*(input.steady?7.2:3.25));
+  if(s.health<75&&s.time-s.lastHit>(s.veteran?8:6))s.health=Math.min(75,s.health+dt*(input.steady?4:2));
   if(s.phase==='quay'){
-    if(s.z<=18||Math.hypot(s.x-20,s.z-19.4)<3.1)s.onRamp=true;
+    if(!s.onRamp&&(s.z<=18||Math.hypot(s.x-20,s.z-19.4)<3.1)){
+      s.onRamp=true;events.push('pierCall');
+    }
     if(s.onRamp&&onObjective(s)){openConvoy(s);events.push('convoyStart');}
     return events;
   }
@@ -201,7 +246,7 @@ export function step(s,dt,input) {
   if(current&&onObjective(s)&&!current.seconds){
     s.waypoint++;
     if(current.label==='wreckName'&&!s.supplied){s.supplied=true;s.flareCharge=true;s.ammo=8;s.health=Math.min(100,s.health+30);s.reloadUntil=0;events.push('resupply');}
-    else events.push('waypoint');
+    else events.push(current.label==='surfName'?(s.leadReplied?'ellisSurf':'lostSurf'):'ridgeCall');
     return events;
   }
   if(s.phase==='wall'&&shoreCount(s)<shoreGoal(s))return events;

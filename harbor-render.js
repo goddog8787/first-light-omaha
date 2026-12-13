@@ -363,7 +363,7 @@ export function createHarbor(scene) {
       grainGeo.attributes.position.needsUpdate=true;grainGeo.attributes.radius.needsUpdate=true;
     }
     wire.position.y=-1.6*raised;
-    const flying=s.projectiles.filter(p=>s.time-p.at<=p.duration);
+    const flying=s.projectiles.concat(s.coverFire).filter(p=>s.time-p.at<=p.duration);
     bursts.forEach((m,i)=>{
       const p=flying[i],age=p?s.time-p.at:1;
       m.visible=age<.14;
@@ -373,7 +373,7 @@ export function createHarbor(scene) {
     trace.setDrawRange(0,Math.min(3,flying.length)*2);
     flying.slice(0,3).forEach((p,i)=>{
       const u=(s.time-p.at)/p.duration,from=coord(p.origin.x,p.origin.y,p.origin.z),to=coord(p.end.x,p.end.y,p.end.z);
-      from.clone().lerp(to,Math.max(0,u-.12)).toArray(lines,i*6);
+      from.clone().lerp(to,Math.max(0,u-(p.k==null?.12:.25))).toArray(lines,i*6);
       from.lerp(to,u).toArray(lines,i*6+3);
     });
     trace.attributes.position.needsUpdate=true;

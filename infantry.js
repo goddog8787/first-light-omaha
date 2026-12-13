@@ -94,8 +94,21 @@ vec3 poseInfantry(vec3 v, bool normalOnly){
   }
   return v;
 }`;
+// Screen-door fade uses one shared threshold for the body and carried
+// objects, independent of render order. Far instances take the fast path.
+function softenCamera(shader){
+  shader.vertexShader='attribute float proximity; varying float visibilityNear;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvisibilityNear=proximity;');
+  shader.fragmentShader='varying float visibilityNear;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
+    #include <clipping_planes_fragment>
+    if(visibilityNear<1.){
+      float grain=fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.00584))));
+      if(grain>=visibilityNear) discard;
+    }
+  `);
+}
 export function animateShader(material,portrait=false){
   material.onBeforeCompile=shader=>{
+    if(!material.isMeshDepthMaterial)softenCamera(shader);
     shader.vertexShader=deformation+'\n'+shader.vertexShader
       .replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed=poseInfantry(transformed,false);')
       .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nobjectNormal=poseInfantry(objectNormal,true);');
@@ -159,7 +172,10 @@ export function createInfantry(scene,ready) {
   const tube=new T.CylinderGeometry(.014,.018,.35,8);tube.rotateX(Math.PI/2);tube.translate(0,.018,.27);
   const equipment=[new T.InstancedMesh(furniture,new T.MeshStandardMaterial({color:0x644734,roughness:.79}),max),
     new T.InstancedMesh(tube,new T.MeshStandardMaterial({color:0x414647,roughness:.54,metalness:.42}),max)];
-  for(const m of equipment){m.count=0;m.frustumCulled=false;m.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(m);}
+  for(const m of equipment){
+    m.material.onBeforeCompile=softenCamera;
+    m.geometry.setAttribute('proximity',new T.InstancedBufferAttribute(new Float32Array(max),1).setUsage(T.DynamicDrawUsage));
+    m.count=0;m.frustumCulled=false;m.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(m);}
   const shade=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),new T.ShaderMaterial({
     vertexShader:`varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 v;void main(){gl_FragColor=vec4(.035,.026,.018,.62*pow(max(0.,1.-dot(v,v)),2.));}`,
@@ -179,7 +195,7 @@ export function createInfantry(scene,ready) {
       weights[j]=key==='ally'?-1:side*(1-smooth(y,.56,.704))*front;
     }
     g.setAttribute('sleeve',new T.BufferAttribute(weights,1));
-    for(const [attr,n] of [['kit',4],['lowPose',1],['firingPose',1],['movement',4],['posture',4]]){
+    for(const [attr,n] of [['proximity',1],['kit',4],['lowPose',1],['firingPose',1],['movement',4],['posture',4]]){
       g.setAttribute(attr,new T.InstancedBufferAttribute(new Float32Array(max*n),n).setUsage(T.DynamicDrawUsage));
     }
     const mesh=new T.InstancedMesh(g,material,max);mesh.count=0;
@@ -246,7 +262,8 @@ export function createInfantry(scene,ready) {
       const distance=(camera.position.x+x)**2+(camera.position.z-z)**2;
       // The ramp is too narrow for steering. Exclude the whole ally batch
       // entry (including its props and contact shadow) if the eye crosses it.
-      if(!german && distance < .62*.62 && camera.position.y < y+height+.15)return;
+      const visibility=german||distance>=.79*.79||camera.position.y>=y+height+.15?1:T.MathUtils.smoothstep(Math.sqrt(distance),.45,.79);
+      if(visibility<=0)return;
       bounds.center.set(-x,y+height*.55,z);
       if(!frustum.intersectsSphere(bounds))return;
       if(low>0){
@@ -311,7 +328,11 @@ export function createInfantry(scene,ready) {
       // Keep the outside silhouettes out of the passenger camera in the narrow aisle.
       grip.scale.setScalar(german?1:1-.39*aboard);
       grip.updateMatrix();propMatrix.multiplyMatrices(pose.matrix,grip.matrix);
-      for(const prop of equipment)prop.setMatrixAt(prop.count++,propMatrix);
+      m.geometry.attributes.proximity.setX(i,visibility);
+      for(const prop of equipment){
+        prop.geometry.attributes.proximity.setX(prop.count,visibility);
+        prop.setMatrixAt(prop.count++,propMatrix);
+      }
       const value=.78+.28*(.5+.5*Math.cos(seed*3.4));
       if(german)color.setRGB(value*.95,value*.98,value);
       else color.setRGB(value,value*(.978+.018*Math.sin(seed)),value*.96);
@@ -319,8 +340,9 @@ export function createInfantry(scene,ready) {
       m.geometry.attributes.firingPose.setX(i,firing);
       m.geometry.attributes.movement.setXYZW(i,phase,pace,brace,head);
     },
-    end(){shade.instanceMatrix.needsUpdate=true;for(const m of equipment)m.instanceMatrix.needsUpdate=true;
+    end(){shade.instanceMatrix.needsUpdate=true;for(const m of equipment){m.instanceMatrix.needsUpdate=true;m.geometry.attributes.proximity.needsUpdate=true;}
       for(const m of batches){
+      m.geometry.attributes.proximity.needsUpdate=true;
       m.geometry.attributes.lowPose.needsUpdate=true;m.geometry.attributes.kit.needsUpdate=true;m.geometry.attributes.posture.needsUpdate=true;m.geometry.attributes.firingPose.needsUpdate=true;m.instanceMatrix.needsUpdate=true;m.geometry.attributes.movement.needsUpdate=true;
       if(m.instanceColor)m.instanceColor.needsUpdate=true;
     }},

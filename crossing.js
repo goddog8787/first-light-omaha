@@ -79,8 +79,10 @@ export function passengerPose(id,index,t){
   const local=t-actor.delay,phase=t*actor.rate+actor.phase;
   const tension=ease((local-8.6-id*.17)/.25)*(1-ease((local-13.5-id*.22)/2.8));
   const bend=fall*.95+(1-fall)*(tension*(.09+.09*Math.cos(index))+.036*Math.sin(phase));
-  const clear=Number.isFinite(collapseTime(id,index))?0:Math.max(0,t-20.45-(3.65-seat.z)*.12-id*.10);
-  const distance=Math.min(clear*1.67,16-seat.z+3.1*Math.sin(index*2.7));
+  // Release the forward pairs first, leaving a pocket for the player.
+  const rear=id===0&&index<6?.53:0;
+  const clear=Number.isFinite(collapseTime(id,index))?0:Math.max(0,t-20.45-(3.65-seat.z)*.139-id*.10-rear-actor.delay*.31);
+  const distance=Math.min(clear*(1.78+(id===0&&index>=6?.26:0)+.082*(seat.z+1.7)+.064*actor.weight),16-seat.z+3.1*Math.sin(index*2.7));
   const z=seat.z+fall*.24+distance,off=ease((z-rampEnd)/1.05);
   const gait=distance*(4.15+.65*actor.weight)+actor.phase;
   const pace=ease(distance/.45)*ease((16-seat.z+3.1*Math.sin(index*2.7)-distance)/.75);
@@ -91,8 +93,9 @@ export function passengerPose(id,index,t){
   },0);
   const sway=Math.sin(phase*.57+actor.phase);
   const crouch=waiting*(actor.role===0?.61+.14*sway:actor.role===1?.05:.25+.13*sway);
-  const brace=waiting*(.07+.42*crouch+.29*flinch+.06*Math.sin(phase));
-  const turn=actor.turn+waiting*(seat.turn+(index<4?side*.56:actor.role===2?side*.29:-.17)+.12*sway);
+  const brace=pace*(.13+.09*actor.weight+.065*Math.cos(gait*2))+waiting*(.07+.42*crouch+.29*flinch+.06*Math.sin(phase));
+  const launch=ease((z-hinge)/1.28);
+  const turn=launch*side*(.17+.18*actor.weight)+actor.turn+waiting*(seat.turn+(index<4?side*.56:actor.role===2?side*.29:-.17)+.12*sway);
   const shift=waiting*side*(index<2?.123:.095*(actor.weight-.44));
   let bypass=0;
   if(clear>0)for(const obstacle of blocked[id]){

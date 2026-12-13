@@ -72,6 +72,14 @@ function starts(s,a,stage){
   if(stage===2)return s.gateAt+.32+delay+a.id*.23;
   return s.retreatAt+delay*1.54+a.id*.25;
 }
+// Keep the handoff to pathfinding on the same diverging track.
+function fanOut(wp,a,r,w){
+  const run=r.z-6.77,side=a.i%2?1:-1;
+  const spread=side*(.35+1.42*a.seed)*ease(run/3.7);
+  const drift=ease(run/2.2)*.34*Math.sin(w*a.tempo*1.53+a.k);
+  wp.x+=spread+drift;
+  return {drift};
+}
 const routeCache=new WeakMap();
 function route(s,a,stage){
   let paths=routeCache.get(s);
@@ -84,6 +92,7 @@ function route(s,a,stage){
   else{
     const p=passengerPose(a.id,a.i,start);
     origin=deckPoint(boatPose(fleet[a.id],start,s),p.x,0,p.z);
+    fanOut(origin,a,p,start);
   }
   const path=routeFor(s,700+key,origin,a.stops[stage].home);
   const duration=Math.max(1.2,path.distance/(1.74+a.seed*.65));
@@ -196,8 +205,10 @@ function frame(s){
       const r=passengerPose(a.id,a.i,s.time);
       if(r.off<1){f.out[a.k]=null;continue;}
       const wp=deckPoint(boatPose(fleet[a.id],s.time,s),r.x,0,r.z);
-      wading={x:wp.x,z:wp.z,pace:r.pace,phase:r.gait,head:.22*r.sway,
-        brace:.17+.16*r.pace,crouch:0,yaw:fleet[a.id].yaw+r.turn,roll:0,firing:0};
+      const {drift}=fanOut(wp,a,r,s.time);
+      const heave=Math.sin(r.gait)*r.pace;
+      wading={x:wp.x,z:wp.z,pace:r.pace,phase:r.gait,head:.22*r.sway+drift*.63,
+        brace:.16+.12*r.pace+.09*heave*heave,crouch:0,yaw:fleet[a.id].yaw+r.turn+drift*.46,roll:.052*heave,firing:0};
     }
     let stage=0;
     while(stage<3&&s.time>=starts(s,a,stage+1))stage++;

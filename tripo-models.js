@@ -69,7 +69,7 @@ export function setDressing(scene){
         o.scale.set(width/size.x,height/size.y,depth/size.z);o.updateMatrix();group.setMatrixAt(i,o.matrix);
       });
       if(parent===scene&&slots.length>=6)group.userData.shoreRadius=key==='bags'?5.5:3.8;
-      group.computeBoundingSphere();parent.add(group);
+      group.computeBoundingSphere();parent.add(group);scene.userData.surfaces?.track(key,group);
       if(proxy)proxy.visible=false;
     }).catch(err=>console.warn('Scenery unavailable:',key,err.message));
   }

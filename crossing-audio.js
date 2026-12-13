@@ -1,3 +1,4 @@
+import {flight,horizon} from './airspace.js';
 import {approachCues} from './crossing.js';
 
 export function crossingAudio(ctx,noise){
@@ -19,7 +20,7 @@ export function crossingAudio(ctx,noise){
     env.gain.exponentialRampToValueAtTime(Math.max(.0001,volume),when+attack);
     env.gain.exponentialRampToValueAtTime(.00001,when+duration);
     source.buffer=noise;source.loop=true;source.connect(bp).connect(env).connect(lr).connect(mix);
-    source.start(when);source.stop(when+duration);
+    source.start(when,Math.abs(Math.sin(when*27.1))*.74);source.stop(when+duration);
     source.onended=()=>{source.disconnect();env.disconnect();bp.disconnect();lr.disconnect();};
   }
   function impact(when,pan,volume,water){
@@ -29,7 +30,89 @@ export function crossingAudio(ctx,noise){
     ring(when+.021,pan,[[56,1.02,.21*volume],[82,.63,.125*volume],[119,.42,.07*volume]]);
     for(let j=0;j<6;j++)texture(when+.32+j*.079,Math.sin(j*9.2),water?.37:.12,water?1700:640+j*141,360,.086*volume);
   }
+  // Pair of detuned propeller harmonics with a filtered air bed. Smooth
+  // panning follows the camera even when the player turns during the pass.
+  const fly=ctx.createGain(),stereo=ctx.createStereoPanner?.()??ctx.createGain();
+  fly.gain.value=0;fly.connect(stereo).connect(mix);
+  const voices=[1,1.033,2,2.052,4.019].map((ratio,i)=>{
+    const osc=ctx.createOscillator(),v=ctx.createGain();
+    osc.type='triangle';v.gain.value=[.48,.41,.29,.21,.13][i];
+    osc.connect(v).connect(fly);osc.start();return {osc,ratio};
+  });
+  const air=ctx.createBufferSource(),airBand=ctx.createBiquadFilter();
+  air.buffer=noise;air.loop=true;airBand.type='bandpass';airBand.Q.value=.53;
+  air.connect(airBand).connect(fly);air.start();
+  let nextFar=0,nextNear=0,nextSea=0,roll=-1;
+  function layer(now,t,s,yaw){
+    const pan=(x,z)=>Math.sin(Math.atan2(x-s.x,z-s.z)-yaw);
+    const plane=flight(t),port=s.phase==='convoy'||s.phase==='quay',end=s.phase==='won'||s.phase==='done';
+    if(end){fly.gain.setTargetAtTime(0,now,.08);return;}
+    if(plane){
+      const x=plane.x-s.x,z=plane.z-s.z,range=Math.hypot(x,z,plane.y);
+      const rate=81/(1+(x*45*plane.dir+z*9)/(range*340));
+      if(stereo.pan)stereo.pan.setTargetAtTime(pan(plane.x,plane.z),now,.06);
+      for(const {osc,ratio} of voices)osc.frequency.setTargetAtTime(rate*ratio,now,.048);
+      airBand.frequency.setTargetAtTime(200+21500/range,now,.06);
+      fly.gain.setTargetAtTime(Math.min(.21,6.5/range)*Math.min(1,9-Math.abs(plane.u))*(port?.53:1),now,.1);
+    }else if(flying)fly.gain.setTargetAtTime(0,now,.12);
+    flying=!!plane;
+    const h=horizon(t);
+    if(h.age>.27&&h.age<.57&&h.n!==roll){
+      roll=h.n;
+      const p=pan(h.x,h.z),v=port?.45:1;
+      texture(now,p,1.99,225,54,.37*v,.51,.036);
+      ring(now,p,[[52,1.62,.078*v],[71,1.27,.055*v]]);
+      texture(now+.26,-p*.64,2.7,338,85,.21*v,.78,.21);
+    }
+    if(t>=nextFar){
+      const a=Math.sin(17.79*t),b=Math.cos(8.39*t);
+      const p=pan(a*42,38+13*b),v=port?.43:1;
+      nextFar=t+(port?2.95:1.46)+.61*b;
+      const count=2+Math.floor((a+1)*2.45);
+      for(let i=0;i<count;i++){
+        const at=now+i*(.087+.02*a)+.011*Math.sin(i*3.2);
+        texture(at,p,.105,2070+810*b,520,v*(.19+.05*Math.cos(i)),.83,.002);
+        texture(at+.009,p,.27,344+93*a,136,.24*v,.93,.004);
+      }
+      texture(now+.22,-p*.57,.89,920,235,.11*v,.74,.12);
+    }
+    if(t>=nextSea){
+      nextSea=t+1.91+.36*Math.sin(t*7.2);
+      const p=pan(12*Math.cos(t),-9);
+      const vol=s.phase==='boat'?.18:port?.105:.16/(1+Math.abs(s.z)*.036);
+      texture(now,p,2.58,1640,322,vol,.59,.44);
+      texture(now+.36,-p,1.61,3900,1180,vol*.49,.88,.17);
+    }
+    if(t>=nextNear){
+      const a=Math.cos(t*11.42),p=.87*Math.sin(t*3.6);
+      nextNear=t+1.06+.45*a;
+      if(port||s.phase==='boat'){
+        // Timber strain, chain links and a shorter reflection off the pier.
+        texture(now,p,.87,245,110,.14,4,.082);
+        for(let i=0;i<3;i++){
+          const at=now+i*.092+.023*Math.sin(i+t);
+          ring(Math.max(at,now),p,[[608+49*a,.21,.017],[1432+i*88,.17,.011],[2238,.08,.006]]);
+        }
+        if(port)texture(now+.14,-p,.48,1760,260,.11,.85,.046);
+      }else{
+        const near=Math.hypot(s.x+15.35,s.z-10.1);
+        if(near<17){
+          const p=pan(-15.35,10.1),v=(1-near/17);
+          texture(now,p,1.66,530,175,.32*v,.6,.14);
+          for(let j=0;j<6;j++)texture(now+j*.103+.03*Math.sin(j),p,.074,3600,1140,v*(.13+.06*Math.sin(j*7)),.73,.002);
+        }
+        if(a>.22){
+          breeze(now,p,'pass');
+          texture(now+.18,-p,.23,2240,540,.21,.85,.004);
+        }else{
+          for(let i=0;i<3;i++)texture(now+.15*i,p,.4,s.z<2?2300:560,177,.17,.68,.038);
+        }
+      }
+    }
+  }
+  let flying=false;
   function field(now,t,onBoat,scene,beats,yaw){
+    layer(now,t,scene,yaw);
     const dt=Math.min(.16,Math.max(0,t-last));
     for(const b of beats.live){
       if(b.at<=lastCue||b.age>.28)continue;
@@ -170,7 +253,7 @@ export function crossingAudio(ctx,noise){
     },
     emptyChime(){ring(ctx.currentTime+.096,.18,[[1688,.43,.079],[2448,.52,.063],[3811,.21,.031],[942,.13,.047]]);},
     volley(pan){burst(ctx.currentTime,pan,5,.32);},reply(){burst(ctx.currentTime,.08,1,.24);},
-    reset(){last=-1;active=false;lastCue=-1;foot=breath=0;},mute(){active=false;
+    reset(){nextFar=nextSea=nextNear=0;roll=-1;fly.gain.setTargetAtTime(0,ctx.currentTime,.02);last=-1;active=false;lastCue=-1;foot=breath=0;},mute(){active=false;
       ringVolume.gain.setTargetAtTime(0,ctx.currentTime,.014);mix.gain.setTargetAtTime(0,ctx.currentTime,.035);},
     update(t,onBoat,scene,beats,yaw){
       const now=ctx.currentTime;

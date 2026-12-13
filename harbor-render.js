@@ -102,7 +102,25 @@ export function createHarbor(scene) {
     o.updateMatrix();g.applyMatrix4(o.matrix);
     if(!parts.has(mat))parts.set(mat,[]);parts.get(mat).push(g);
   }
-  function block(mat,x,y,z,w,h,d,rx=0,ry=0,rz=0){put(box,mat,coord(x,y,z),[w,h,d],[rx,ry,rz]);}
+  // Keep the authored collision envelope. Recess worn edges inside it.
+  function block(mat,x,y,z,w,h,d,rx=0,ry=0,rz=0){
+    if((mat!==mats.stone&&mat!==mats.side)||Math.min(w,h,d)<.09){
+      put(box,mat,coord(x,y,z),[w,h,d],[rx,ry,rz]);return;
+    }
+    const r=Math.min(.12,.24*Math.min(w,h,d));
+    const g=new T.BoxGeometry(1,1,1,Math.max(5,Math.ceil(w*3)),5,Math.max(5,Math.ceil(d*3)));
+    const p=g.attributes.position,point=new T.Vector3(),core=new T.Vector3();
+    const edge=(u,size,n)=>Math.abs(u)>.49999?Math.sign(u)*size*.5:u*(size-2*r)/(1-2/n);
+    const {widthSegments:n,depthSegments:m}=g.parameters;
+    for(let i=0;i<p.count;i++){
+      point.set(edge(p.getX(i),w,n),edge(p.getY(i),h,5),edge(p.getZ(i),d,m));
+      core.set(T.MathUtils.clamp(point.x,r-w/2,w/2-r),T.MathUtils.clamp(point.y,r-h/2,h/2-r),T.MathUtils.clamp(point.z,r-d/2,d/2-r));
+      const chip=Math.sin(12*point.x+z+53*point.y+16*point.z);
+      point.sub(core).setLength(r*(1-.036*(1+chip)-.29*Math.max(0,chip)**9)).add(core);
+      p.setXYZ(i,point.x,point.y,point.z);
+    }
+    g.computeVertexNormals();put(g,mat,coord(x,y,z),[1,1,1],[rx,ry,rz]);g.dispose();
+  }
   function cylinder(mat,x,y,z,r,h){put(round,mat,coord(x,y,z),[r,h,r]);}
   function beam(mat,a,b,r,rect=false){
     const v=coord(...a),w=coord(...b),dir=w.clone().sub(v),len=dir.length();
@@ -140,13 +158,20 @@ export function createHarbor(scene) {
       }
     }
   }
+  // Eye-level rope turns, iron tie rings and individual fasteners.
+  const collar=new T.TorusGeometry(.183,.022,7,26);
+  const ring=new T.TorusGeometry(.143,.026,8,26);
   const prev=new Map();
   for(const {x,z,side} of mooringPosts){
     cylinder(mats.iron,x,D+.10,z,.255,.14);cylinder(mats.iron,x,D+.41,z,.165,.58);
     cylinder(mats.rust,x,D+.73,z,.21,.105);
+    for(let j=0;j<3;j++)put(collar,mats.rope,coord(x,D+.49+j*.043,z),[1,1,1],[1.57,0,.05*j]);
+    put(ring,mats.iron,coord(x,D+.27,z+.19),[1,1,1],[.19,0,0]);
+    for(let k=0;k<4;k++)cylinder(mats.rust,x+.216*Math.sin(1.57*k),D+.182,z+.216*Math.cos(1.57*k),.021,.029);
     if(prev.has(side))cable(prev.get(side),[x,D+.67,z],.49,.038);
     prev.set(side,[x,D+.67,z]);
   }
+  collar.dispose();ring.dispose();
   for(const a of structures){
     const y=beachSurface(a.x,a.z);
     if(['car','mortar','sandbags'].includes(a.kind))continue;
@@ -187,7 +212,21 @@ export function createHarbor(scene) {
     }
     block(a.kind==='hut'?mats.blue:mats.stone,a.x,y+a.h/2,a.z,a.w,a.h,a.d);
     if(a.kind==='wall'){
-      block(mats.side,a.x,y+a.h+.06,a.z,a.w+.13,.15,a.d+.14);
+      const count=Math.ceil(a.w/1.3),span=(a.w+.13)/count;
+      for(let i=0;i<count;i++){
+        const dx=a.x+(i+.5-count*.5)*span;
+        block(mats.side,dx,y+a.h+.06,a.z,span-.012,.15,a.d+.14,0,.004*Math.sin(i),.01*Math.cos(dx));
+        for(const sign of [-1,1])for(const up of [.29,.76]){
+          put(round,mats.dark,coord(dx,y+a.h*up,a.z+sign*(a.d/2-.009)),[.028,.029,.028],[Math.PI/2,0,0]);
+        }
+      }
+      const chip=new T.DodecahedronGeometry(1,0);
+      for(let i=0;i<43;i++){
+        const dx=a.x+.49*a.w*Math.sin(i*2.43),dz=a.z-(a.d/2+.1+.28*Math.sin(i*4.7)**6);
+        const r=.032+.117*Math.cos(7.2*i)**4;
+        put(chip,i%3?mats.stone:mats.side,coord(dx,beachSurface(dx,dz)+.018,dz),[r,r*.62,r*.89],[i,dx,.12*i]);
+      }
+      chip.dispose();
     }else if(a.kind==='hut'){
       for(const sign of [-1,1]){
         block(mats.roof,a.x+sign*a.w*.27,y+a.h+.44,a.z,a.w*.58,.15,a.d+.5,0,0,-sign*.32);

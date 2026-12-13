@@ -283,8 +283,8 @@ export function createInfantry(scene,ready) {
         shade.setMatrixAt(shade.count++,foot.matrix);
       }
       const limit=(quality==='ultra'?19:quality==='high'?15.5:quality==='fast'?5.2:11)*(camera.fov<54?1.48:1);
-      const key=german?'guard':'ally',portraitLimit=quality==='ultra'?8:quality==='high'?5.5:3.5;
-      const m=quality!=='fast'&&distance<portraitLimit**2&&portraits[key]&&portraits[key].count<(quality==='ultra'?5:quality==='high'?3:4)?portraits[key]:factions[key][distance<limit*limit?0:1],i=m.count++;
+      const key=german?'guard':'ally',portraitLimit=quality==='ultra'?10:quality==='high'?6:3.5;
+      const m=quality!=='fast'&&distance<portraitLimit**2&&portraits[key]&&portraits[key].count<(quality==='ultra'?8:quality==='high'?4:4)?portraits[key]:factions[key][distance<limit*limit?0:1],i=m.count++;
       pose.position.set(-x,y,z);pose.rotation.set(pitch,-yaw,roll,'YXZ');
       const width=.978+.067*Math.sin(seed*40);
       const dye=.5+.49*Math.sin(seed*9.89-1.44);

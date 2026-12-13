@@ -19,6 +19,8 @@ try{
 }catch{}
 if(!['en','zh'].includes(options.language))options.language='en';
 if(!['auto','high','fast','ultra'].includes(options.quality))options.quality='auto';
+let savedQuality=options.quality;
+if(new URLSearchParams(location.search).get('quality')==='ultra')options.quality='ultra';
 const words=[...document.querySelectorAll('[data-t],[data-t-aria]')].map(el=>[el,el.dataset.t??el.dataset.tAria,el.dataset.t?el.textContent:el.getAttribute('aria-label')]);
 const english=new Map(words.map(([,key,label])=>[key,label]));
 const t=(key,params)=>options.language==='en'&&english.has(key)?english.get(key):getText(options.language,key,params);
@@ -98,7 +100,8 @@ for(const id of Object.keys(defaults)){
     if(id==='quality'&&renderer){
       if(mode==='play')enableGpu();
     }
-    try{localStorage.setItem('omaha-settings',JSON.stringify(options));}catch{}
+    if(id==='quality')savedQuality=options.quality;
+    try{localStorage.setItem('omaha-settings',JSON.stringify({...options,quality:savedQuality}));}catch{}
   });
 }
 updateSettings();

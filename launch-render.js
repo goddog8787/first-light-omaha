@@ -186,7 +186,9 @@ export function createLaunches(scene,ready){
   let closed=false;
   loadModel('craft').then(model=>{
     if(closed){discard(model);return;}
-    const shell=model.getObjectByName('Close'),g=shell.geometry,raw=g.attributes.position;
+    const shell=model.getObjectByName('Close'),g=shell.geometry;
+    function fit(g){
+    const raw=g.attributes.position;
     const xyz=new Float32Array(raw.count*3);
     for(let i=0;i<raw.count;i++){
       const z=raw.getZ(i);
@@ -194,10 +196,13 @@ export function createLaunches(scene,ready){
       xyz[i*3+2]=-1.12+z*(z<0?9.3:16.1);
     }
     g.setAttribute('position',new T.BufferAttribute(xyz,3));g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();
+    }
+    fit(g);
     boats.forEach(b=>{
       for(const child of b.timber.children)child.visible=child===b.ramp||child.name==="Sole"||child.name==="Rails";
       const mesh=new T.Mesh(g,shell.material);mesh.name='Tripo LCVP';mesh.castShadow=mesh.receiveShadow=true;
       b.timber.add(mesh);
+      scene.userData.surfaces?.track('craft',mesh,fit);
     });
   }).catch(err=>console.warn('Landing craft unavailable:',err.message));
   const silhouettes=crowd(atlas,7,posts.length);silhouettes.material.color.set(0x899592);scene.add(silhouettes);

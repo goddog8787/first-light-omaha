@@ -67,13 +67,13 @@ export function createBeach(container,onLoss){
   let renderer;
   try{renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});}catch{return null;}
   renderer.outputColorSpace=T.SRGBColorSpace;
-  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.13;
+  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.22;
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
   renderer.shadowMap.autoUpdate=false;
   const canvas=renderer.domElement;container.append(canvas);
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();onLoss();});
   const scene=new T.Scene();
-  scene.background=new T.Color(0x9ba9a1);scene.fog=new T.FogExp2(0xbac6c8,.0044);
+  scene.background=new T.Color(0x98a8ac);scene.fog=new T.FogExp2(0xbac6c8,.0044);
   const ambient=new T.HemisphereLight(0xdceaff,0x7b746a,1.35);scene.add(ambient);
   const sun=new T.DirectionalLight(0xffe9c9,2.05);
   sun.castShadow=true;
@@ -100,16 +100,27 @@ export function createBeach(container,onLoss){
     boat:flotilla.boatSlot,
     aidCrate:{group:cargo,proxy:crate,size:[.72,.58,.70]},
     dispatch:{group:pouch,proxy,size:[.63,.51,.57]},
-  }).catch(()=>{});
+  }).then(()=>{warm=false;warmShaders();}).catch(()=>{});
   const visibility=shoreVisibility(scene);
   const pace=pacing(),film=createFilm(renderer),fx=gpuFilm(container,canvas);
   let currentQuality='',baseRatio=1,currentRatio=1,reportAt=0;
-  let lite=null;
+  let lite=null,warm=false;
+  // Compile every program up front so the first frames never hitch on shader linking.
+  function warmShaders(){
+    if(warm)return;
+    warm=true;
+    const settle=()=>{renderer.shadowMap.needsUpdate=true;container.dataset.warm='1';};
+    if(renderer.compileAsync)renderer.compileAsync(scene,view).then(settle,settle);
+    else{try{renderer.compile(scene,view);}catch{}settle();}
+  }
   function selectDetail(){
     const reduced=currentQuality==='fast'||(currentQuality==='auto'&&pace.level>=2);
     if(lite===reduced)return;
     canvas.style.filter=reduced?"saturate(.67) contrast(1.09)":"";
-    lite=reduced;coast.detail(lite,currentQuality==='ultra');harbor.detail(currentQuality==='ultra');
+    lite=reduced;
+    const rich=currentQuality==='ultra'||currentQuality==='high';
+    coast.detail(lite,currentQuality==='ultra',rich&&!reduced);
+    harbor.detail(currentQuality==='ultra');
     flotilla.setQuality(lite?'fast':currentQuality);
     renderer.shadowMap.needsUpdate=true;
   }
@@ -119,7 +130,7 @@ export function createBeach(container,onLoss){
     if(Math.abs(renderer.getPixelRatio()-currentRatio)>.005)renderer.setPixelRatio(currentRatio);
   }
   function resize(quality){
-    if(currentQuality!==quality){pace.reset(quality);currentQuality=quality;lite=null;}
+    if(currentQuality!==quality){pace.reset(quality);currentQuality=quality;lite=null;warm=false;}
 
     const w=Math.max(container.clientWidth,1),h=Math.max(container.clientHeight,1);
     const compact=matchMedia('(pointer: coarse)').matches;
@@ -136,6 +147,7 @@ export function createBeach(container,onLoss){
     }
     renderer.shadowMap.needsUpdate=true;
     renderer.setSize(w,h,false);view.aspect=w/h;view.updateProjectionMatrix();
+    warmShaders();
   }
   function render(camera,state){
     const now=performance.now();
@@ -156,17 +168,24 @@ export function createBeach(container,onLoss){
     ambient.color.setHex(night?0xacc6e9:0xc7d9eb);ambient.intensity=night?1.08:1.45;
     ambient.groundColor.setHex(night?0x797887:0xa89a8d);
     sun.color.setHex(night?0xc1d5ff:0xf9ecd6);sun.intensity=night?1.42:2.10;
-    scene.fog.color.setHex(night?0x364b63:0x9ca6a5);
-    scene.fog.density=night?.0102:.0119;
+    // Dawn Channel haze is cool and slightly blue; the shipping forecast grey-green
+    // of the old value flattened every silhouette into the same value.
+    scene.fog.color.setHex(night?0x33475d:0x9aa8b0);
+    scene.fog.density=night?.0102:.0112;
     if(view.fov!==camera.fov){view.fov=camera.fov;view.updateProjectionMatrix();}
     const x=camera.x,y=camera.y,z=camera.z;
     const q=Math.cos(camera.pitch+(camera.deckPitch??0));
     view.position.set(-x,y,z);
     coast.update(view,state);
     if(currentQuality==='ultra'){
-      coast.lightProbe(renderer,night);
+      coast.lightProbe(renderer,night,128);
       ambient.intensity=night?1.19:1.17;
       sun.intensity=night?1.82:2.42;
+    }else if(currentQuality==='high'&&!lite){
+      // Smaller probe, same intent: sky bounce in shadow so the rich preset is not flat.
+      coast.lightProbe(renderer,night,96);
+      ambient.intensity=night?1.02:1.31;
+      sun.intensity=night?1.54:1.94;
     }
     view.lookAt(-x-Math.sin(camera.yaw)*q,y+Math.sin(camera.pitch+(camera.deckPitch??0)),z+Math.cos(camera.yaw)*q);
     view.rotateZ(camera.roll??0);

@@ -41,15 +41,28 @@ export function createFilm(renderer){
       }
       float l=dot(c,vec3(.24,.67,.09));
       float heat=smoothstep(.19,.58,c.r-c.b)*smoothstep(.62,.99,c.r);
-      float silver=clamp(.64+.16*night-.29*shock+.23*heat,.2,1.);
+      // Keep more of the film stock's colour: 15% average saturation read as grey.
+      float silver=clamp(.70+.16*night-.27*shock+.21*heat,.2,1.);
       c=mix(vec3(l),c,silver);
+      // A gentle film S-curve keeps the print from reading flat at either end,
+      // then saturation restores what the curve compresses.
+      vec3 key=clamp(c,0.,1.);
+      vec3 curve=key*key*(3.-2.*key);
+      c=mix(c,curve,.148);
+      float chroma=dot(c,vec3(.24,.67,.09));
+      c=mix(vec3(chroma),c,1.10);
       // Hold cool detail in the shadows and pale warm detail in the sky.
-      c=(c-.38)*mix(1.15,1.055,night)+.36;
+      // Pivot raised off .38: the old line sat on the beach's mid-tones and sank them.
+      // Night prints crushed 6% of the frame to black, eating helmet and webbing
+      // shapes. Lift the night floor and ease the night slope a touch.
+      c=(c-.335)*mix(1.13,1.038,night)+mix(.35,.363,night);
       c+=mix(vec3(.012,.034,.039),vec3(.030,.020,-.012),smoothstep(.12,.76,l));
       c+=night*vec3(.012,.022,.033);
       c+=glint+effect.w*vec3(.135,.101,.058);
       c*=1.-smoothstep(.1,2.12,edge)*(.34-.11*night+.15*shock);
       c+=grain*(.032+.014*shock);
+      // Slight lift at the white end sells sun-bleached surf, then clamp.
+      c=min(c*1.012,vec3(1.));
       gl_FragColor=vec4(max(c,vec3(.013,.019,.021)),1.);
     }`});
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),mat);quad.frustumCulled=false;scene.add(quad);

@@ -1,4 +1,6 @@
 const en={
+  lossReport:'Landing casualties: {n}',rollCall:'“Third boat, sound off!” [Only the surf answers.]',
+  fewLeft:'“I wrote their names on my sleeve. The water took the ink.”',
   pierCall:'The signal post is empty. A wet logbook lists three boats. None are checked in.',
   ellisLine:'The line crackles. “Two short, one long. I remember you.”',
   hpLabel:'Health',lowHealth:'Critical',recovering:'Regrouping',supportStats:'Squad · {shots} shots · {n} guards repelled',
@@ -71,6 +73,8 @@ guardsRepelled:'Guards repelled',landingCraft:'Landing craft',sectors:'Sectors',
   routeHint:"Keep moving inland"
 };
 const zh={
+  lossReport:'登陸傷亡 {n} 人',rollCall:'「三號艇，報數！」［耳機裡只剩浪聲。］',
+  fewLeft:'「我把他們的名字寫在袖口上。海水把字都沖掉了。」',
   pierCall:'信號站空無一人。濕透的值勤簿上，三艘船的到港欄全是空白。',
   ellisLine:'話筒沙沙作響。「兩短一長。我記得你的燈。」',
   hpLabel:'生命值',lowHealth:'生命垂危',recovering:'重整中',supportStats:'友軍開火 {shots} 次 · 擊退 {n} 人',

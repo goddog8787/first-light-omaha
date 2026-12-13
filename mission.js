@@ -3,7 +3,7 @@ import {squadAdvance} from './garrison.js';
 import {beachSurface} from './terrain.js';
 export {ground,beachSurface} from './terrain.js';
 import {flotsam} from './littoral.js';
-import {posts,soldier,intersectsBox,mixPoint} from './battlefield.js';
+import {posts,soldier,intersectsBox,mixPoint,bunkers,bunkerStart} from './battlefield.js';
 import {crossingSeconds,fleet,passengerEye,boatPose,seats,squadSize} from './crossing.js';
 import {sectors,deckHeight,gateZ,pier,structures} from './harbor-layout.js';
 
@@ -17,6 +17,7 @@ export function createMission(veteran=false) {
     phase:'boat',waypoint:0,time:0,x:.98,z:fleet[0].start-2.33,health:100,control:0,secured:0,
     nextVolley:25,volley:0,windup:null,lastGuard:-Infinity,guardPhase:null,pressure:0,anchor:null,hits:[],lastHit:-10,recover:0,regroups:0,checkpoint:{x:.2,z:-8},
     shake:0,move:0,flashAt:-10,shots:0,allyShots:0,allyKills:0,nextSupport:24,coverFire:[],
+    losses:[],lost:0,burst:null,nextBurst:Infinity,burstIndex:0,
     quietUntil:posts.map(()=>0), firedAt:posts.map(()=>-20), defeated:posts.map(()=>Infinity),
     restYaw:[], projectiles:[], breachAt:Infinity,answerAt:-10,retreatAt:Infinity,wallAt:Infinity,gateAt:Infinity,celebrate:0
   };
@@ -66,13 +67,14 @@ function support(s,events){
   if(!quay&&!ridge&&s.phase!=='wall'&&s.phase!=='gate')return;
   s.nextSupport=s.time+.32;
   const candidates=[];
-  for(let id=quay?18:ridge?12:0;id<(quay?posts.length:ridge?18:12);id++){
+  for(let id=quay?18:ridge?12:0;id<(quay?bunkerStart:ridge?18:12);id++){
     const a=soldier(s,id,beachSurface);
     if(a.active)candidates.push({id,a,end:{x:a.x,y:a.y+1.05,z:a.z}});
   }
   if(!candidates.length)return;
   for(let j=0;j<squadSize;j++){
     const k=(s.allyShots*7+j)%squadSize;
+    if(s.losses[k])continue;
     const p=squadAdvance(s,Math.floor(k/seats),k%seats);
     if(!p||p.low>.35||s.coverFire.some(f=>f.k===k))continue;
     const origin={x:p.x,y:p.y+1.28-.32*p.crouch,z:p.z};
@@ -103,7 +105,7 @@ function guardTurn(s,target,events){
   const hard=s.veteran;
   if(!s.windup){
     let choice=-1,best=-Infinity;
-    for(let id=0;id<posts.length;id++){
+    for(let id=0;id<bunkerStart;id++){
       if(s.firedAt[id]+(hard?1.7:2.4)>s.time||s.defeated[id]<=s.time)continue;
       const a=soldier(s,id,beachSurface);
       if(!a.active)continue;
@@ -156,22 +158,70 @@ function guardTurn(s,target,events){
   s.lastGuard=s.firedAt[id]=s.time;
   events.push('enemyFire');
 }
+function bunkerTurn(s,target,events){
+  if(!['wall','gate','head'].includes(s.phase)||s.time<s.nextBurst)return;
+  if(!s.burst){
+    s.nextBurst=s.time+.55;
+    for(let n=0;n<bunkers.length;n++){
+      const id=bunkerStart+(s.burstIndex+n)%bunkers.length;
+      const a=soldier(s,id,beachSurface);
+      if(!a.active||a.z<=s.z)continue;
+      const origin=originOf(a);
+      let k=-1,end=target;
+      if(s.lost<(s.veteran?17:13)&&s.burstIndex%4!==3){
+        for(let j=0;j<squadSize;j++){
+          const key=(s.burstIndex*11+j)%squadSize;
+          if(s.losses[key])continue;
+          const p=squadAdvance(s,Math.floor(key/seats),key%seats);
+          if(!p||p.z>=a.z||p.low>.55)continue;
+          const point={x:p.x,y:p.y+1.04,z:p.z};
+          if(clearPath(s,origin,point)){k=key;end=point;break;}
+        }
+      }
+      if(k<0&&!clearPath(s,origin,end))continue;
+      s.burst={id,k,end,beat:0};s.burstIndex+=n+1;break;
+    }
+    if(!s.burst)return;
+  }
+  const b=s.burst,a=soldier(s,b.id,beachSurface),origin=originOf(a);
+  if(!a.active||!clearPath(s,origin,b.end)){s.burst=null;s.nextBurst=s.time+.8;return;}
+  if(!b.beat)events.push('bunkerFire');
+  const end={...b.end,x:b.end.x+[-1.25,-.7,0,.85][b.beat]};
+  if(clearPath(s,origin,end)){
+    s.projectiles.push({id:b.id,origin,end,at:s.time,duration:.28,burst:true,
+      casualty:b.k,processed:b.beat!==2});
+    s.firedAt[b.id]=s.time;
+  }
+  s.nextBurst=s.time+.09;
+  if(++b.beat===4){s.burst=null;s.nextBurst=s.time+(s.veteran?1.12:1.55);}
+}
 function battle(s,input,events){
   const target=bodyPoint(s);
   support(s,events);
   guardTurn(s,target,events);
+  bunkerTurn(s,target,events);
   for(const p of s.projectiles){
     if(p.processed)continue;
+    if(p.casualty>=0){
+      if(s.time-p.at<p.duration)continue;
+      p.processed=true;
+      const k=p.casualty,man=squadAdvance(s,Math.floor(k/seats),k%seats);
+      if(!man||s.losses[k]||Math.hypot(man.x-p.end.x,man.z-p.end.z)>1.6)continue;
+      const {x,y,z,yaw,phase}=man;
+      s.losses[k]={x,y,z,yaw,phase,at:s.time,brace:0,head:0,crouch:0};
+      s.lost++;if(s.lost===3||s.lost===9)events.push(s.lost===3?'rollCall':'fewLeft');
+      continue;
+    }
     const u=Math.min(1,(s.time-p.at)/p.duration),from=mixPoint(p.origin,p.end,p.progress??0),to=mixPoint(p.origin,p.end,u);
     p.progress=u;
     const connects=intersectsBox(from,to,{...target,w:.68,h:1.05,d:.68});
     if(!connects){p.processed=u>=1;continue;}
     p.processed=true;
     if(!clearPath(s,p.origin,target))continue;
-    const amount=Math.min(s.health,input.steady?7:14);
+    const amount=Math.min(s.health,(p.burst?8:14)*(input.steady?.5:1));
     s.lastHit=s.time;s.health=Math.max(0,s.health-amount);s.shake=input.steady?.2:.37;
     s.hits.push({at:s.time,origin:p.origin,source:p.id,x:s.x,z:s.z,amount});events.push('incoming');
-    if(s.health===0){s.windup=null;s.lastGuard=-Infinity;s.recover=2.35;s.regroups++;s.projectiles.length=s.coverFire.length=0;events.push('regroup');break;}
+    if(s.health===0){s.windup=s.burst=null;s.lastGuard=-Infinity;s.recover=2.35;s.regroups++;s.projectiles.length=s.coverFire.length=0;events.push('regroup');break;}
   }
   while(s.projectiles.length&&s.time-s.projectiles[0].at>1.3)s.projectiles.shift();
 }
@@ -197,7 +247,7 @@ function capture(s,events) {
   }else if(s.phase==='gate'){
     s.checkpoint={x:3.6,z:28.1};s.gateAt=s.time;s.phase='head';events.push('gateTaken');
   }else{
-    s.phase='quay';s.retreatAt=s.time;s.checkpoint={x:s.x,z:s.z};s.hits.length=s.projectiles.length=0;events.push('colorsUp');
+    s.phase='quay';s.retreatAt=s.time;s.burst=null;s.checkpoint={x:s.x,z:s.z};s.hits.length=s.projectiles.length=0;events.push('colorsUp');
   }
 }
 export function step(s,dt,input) {
@@ -221,6 +271,7 @@ export function step(s,dt,input) {
       Object.assign(s,s.checkpoint);s.physicalY=walkingSurface(s.x,s.z);
       s.jumpHeight=s.jumpSpeed=s.reloadUntil=s.aim=0;s.ammo=8;s.grounded=true;
       s.physics?.regroup(s);s.health=90;s.nextVolley=s.time+5;s.hits.length=0;
+      s.nextBurst=s.time+4;
       events.push('backIn');
     }
     return events;
@@ -236,7 +287,7 @@ export function step(s,dt,input) {
       if(s.leadLock>=1){s.leadReplied=true;s.flareCharge=true;events.push('leadReply');}
     }
     if(s.time>=boatSeconds){
-      s.phase='wall';s.checkpoint={x:s.x,z:s.z};s.nextVolley=s.time+3.2;events.push('landing');
+      s.phase='wall';s.checkpoint={x:s.x,z:s.z};s.nextVolley=s.time+3.2;s.nextBurst=s.time+1.2;events.push('landing');
     }
     return events;
   }

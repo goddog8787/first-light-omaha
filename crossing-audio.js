@@ -252,7 +252,7 @@ export function crossingAudio(ctx,noise){
       }
     },
     emptyChime(){ring(ctx.currentTime+.096,.18,[[1688,.43,.079],[2448,.52,.063],[3811,.21,.031],[942,.13,.047]]);},
-    volley(pan){burst(ctx.currentTime,pan,2,.29);},reply(){burst(ctx.currentTime,.08,1,.24);},
+    volley(pan,mg=false){burst(ctx.currentTime,pan,mg?4:2,mg?.37:.29);},reply(){burst(ctx.currentTime,.08,1,.24);},
     support(pan){burst(ctx.currentTime,pan,1,.16);},
     heartbeat(){for(const d of [0,.17])ring(ctx.currentTime+d,0,[[68,.18,.055],[94,.09,.024]]);},
     reset(){nextFar=nextSea=nextNear=0;roll=-1;fly.gain.setTargetAtTime(0,ctx.currentTime,.02);last=-1;active=false;lastCue=-1;foot=breath=0;},mute(){active=false;

@@ -73,6 +73,10 @@ export function appendHarbor(camera,state,w,h,draw,box){
     if(!a.visible)return;
     const q=(1-a.fall*.76)*(1-.24*a.crouch),y=a.y,step=Math.sin(state.time*7+i)*a.pace;
     const x=a.x+a.fall*.4,z=a.z;
+    if(a.bunker){
+      box(x,y+.55,z,.78,1.1,.48,'#777970');
+      box(x,y+1.16,z-.45,.24,.18,1.12,'#222a2e');
+    }
     box(x,y+q*1.02,z,.48,.70*q,.30,'#56615c');
     box(x,y+q*1.52,z,.32,.27*q,.31,'#555c55');
     for(const side of [-1,1]){
@@ -85,6 +89,6 @@ export function appendHarbor(camera,state,w,h,draw,box){
     const point=t=>['x','y','z'].map(k=>p.origin[k]+t*(p.end[k]-p.origin[k]));
     const ally=p.k!=null;
     line(point(Math.max(0,u-(ally?.25:.12))),point(u),.035,ally?'#fff5c5':'#ffdda3');
-    if(ally&&u<.5)line(point(0),point(.025),.15,'#ffcf79');
+    if((ally||p.burst)&&u<.5)line(point(0),point(.025),p.burst?.32:.15,'#ffcf79');
   }
 }

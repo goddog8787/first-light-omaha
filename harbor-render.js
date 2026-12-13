@@ -192,6 +192,10 @@ export function createHarbor(scene) {
       block(mats.stone,a.x,y+a.h*.30,a.z,a.w,a.h*.60,a.d);
       block(mats.stone,a.x,y+a.h*.77,a.z+.38,a.w-.28,a.h*.45,a.d-.78);
       block(mats.dark,a.x,y+a.h*.745,front+.73,a.w*.76,a.h*.29,.095);
+      const sill=y+a.h*.745;
+      block(mats.stone,a.x,sill*.5+y*.5-.12,front-.38,1.72,sill-y-.24,.94);
+      block(mats.dark,a.x,sill-.11,front-.94,.33,.26,.74);
+      block(mats.dark,a.x,sill-.04,front-1.41,.14,.14,.79);
       for(const side of [-1,1]){
         block(mats.stone,a.x+side*a.w*.438,y+a.h*.75,front+.17,a.w*.124,a.h*.34,.9);
         block(mats.side,a.x+side*a.w*.394,y+a.h*.74,front+.041,.32,a.h*.30,.70,0,side*.37);
@@ -349,10 +353,10 @@ export function createHarbor(scene) {
     const turn=key!=='mortar';
     dressing.place(key,[{x:p.x,z:p.z,width:turn?p.d:p.w,depth:turn?p.w:p.d,height:p.h,yaw:turn?Math.PI/2:0}],key==='tank'?tankProxy:null);
   }
-  const bursts=Array.from({length:3},()=>{
+  const bursts=Array.from({length:8},()=>{
     const m=new T.Mesh(new T.SphereGeometry(1,10,8),new T.MeshBasicMaterial({color:'#ffddb1'}));m.visible=false;scene.add(m);return m;
   });
-  const trace=new T.BufferGeometry(),lines=new Float32Array(18);
+  const trace=new T.BufferGeometry(),lines=new Float32Array(bursts.length*6);
   trace.setAttribute('position',new T.BufferAttribute(lines,3).setUsage(T.DynamicDrawUsage));
   const streak=new T.LineSegments(trace,new T.LineBasicMaterial({color:0xffdda7,transparent:true,opacity:.78,depthWrite:false}));
   streak.frustumCulled=false;scene.add(streak);
@@ -406,11 +410,11 @@ export function createHarbor(scene) {
     bursts.forEach((m,i)=>{
       const p=flying[i],age=p?s.time-p.at:1;
       m.visible=age<.14;
-      if(m.visible){m.position.copy(coord(p.origin.x,p.origin.y,p.origin.z));m.scale.set(.16,.16,.28);}
+      if(m.visible){m.position.copy(coord(p.origin.x,p.origin.y,p.origin.z));m.scale.set(.16,.16,.28).multiplyScalar(p.burst?1.8:1);}
     });
     streak.visible=flying.length>0;
-    trace.setDrawRange(0,Math.min(3,flying.length)*2);
-    flying.slice(0,3).forEach((p,i)=>{
+    trace.setDrawRange(0,Math.min(bursts.length,flying.length)*2);
+    flying.slice(0,bursts.length).forEach((p,i)=>{
       const u=(s.time-p.at)/p.duration,from=coord(p.origin.x,p.origin.y,p.origin.z),to=coord(p.end.x,p.end.y,p.end.z);
       from.clone().lerp(to,Math.max(0,u-(p.k==null?.12:.25))).toArray(lines,i*6);
       from.lerp(to,u).toArray(lines,i*6+3);

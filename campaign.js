@@ -101,7 +101,7 @@ ui.muteHud.addEventListener('click',()=>{
   options.sound=!options.sound;ui.sound.checked=options.sound;
   if(options.sound){readyAudio();soundscape?.unmute();}else soundscape?.mute();
   syncMute();
-  try{localStorage.setItem('omaha-settings',JSON.stringify(options));}catch{}
+  try{localStorage.setItem('omaha-settings',JSON.stringify({...options,quality:savedQuality,veteran:savedVeteran}));}catch{}
 });
 ui.restart.addEventListener('click',()=>{
   if(ui.paused.open)ui.paused.close();
@@ -220,7 +220,7 @@ function enableGpu(){
   if(gpuDisabled||gpuPromise||renderer?.hardware)return;
   gpuPromise=import('./beach.js').then(({createBeach})=>{
     if(!state)return;
-    const next=createBeach(ui.viewport,()=>{gpuDisabled=true;useCanvas();});
+      const next=createBeach(ui.viewport,()=>{if(renderer===next){gpuDisabled=true;useCanvas();}});
     if(!next){gpuDisabled=true;return;}
     next.resize(options.quality);next.render(camera,state);
     renderer.dispose();renderer=next;
@@ -276,7 +276,7 @@ function finish(){
   resetInput();setMode('done');if(document.pointerLockElement)document.exitPointerLock();
   ui.resultTime.textContent=time(state.time);
   ui.resultShots.textContent=String(state.shots);
-  ui.resultSupport.textContent=t('supportStats',{shots:state.allyShots,n:state.allyKills});
+  ui.resultSupport.textContent=t('supportStats',{shots:state.allyShots,n:state.allyKills})+' · '+t('lossReport',{n:state.lost+5});
   ui.resultRegroups.textContent=String(state.regroups);
   ui.resultTitle.textContent=t(state.expired?'lateTitle':'harborTitle');
   ui.result.querySelector('.eyebrow').textContent=t(state.expired?'lateTag':'endTag');
@@ -681,9 +681,10 @@ function frame(now){
       continue;
     }
     if(event==='allyKill'){if(state.time>=noticeUntil)speak(event,1.8);continue;}
-    if(event==='enemyFire'){
-      const cue=state.projectiles.at(-1);
-      if(cue&&options.sound)soundscape?.volley(Math.sin(hitAngle(cue.origin,state.x,state.z,camera.yaw)));
+    if(event==='enemyFire'||event==='bunkerFire'){
+      const mg=event==='bunkerFire';
+      const cue=state.projectiles.findLast(p=>!!p.burst===mg);
+      if(cue&&options.sound)soundscape?.volley(Math.sin(hitAngle(cue.origin,state.x,state.z,camera.yaw)),mg);
       continue;
     }
     if(event==='returnFire'){if(options.sound)soundscape?.reply();continue;}

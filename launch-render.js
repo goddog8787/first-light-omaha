@@ -167,9 +167,9 @@ function wakeBatch(scene){
   };
 }
 
-export function createLaunches(scene,ready){
+export function createLaunches(scene,ready,onFailure){
   const wakes=wakeBatch(scene);
-  const infantry=createInfantry(scene,ready);
+  const infantry=createInfantry(scene,ready,onFailure);
   const hull=hullModel(),atlas=painted('crew-views.webp');
   atlas.wrapS=atlas.wrapT=T.ClampToEdgeWrapping;
   const cloud=vignetteTexture(),weather=createWeather(scene,cloud);
@@ -236,7 +236,7 @@ export function createLaunches(scene,ready){
           const low=march?.low??0;
           const stoop=march?.brace??(local.fall*.8+Math.max(0,local.bend)+local.brace+.07*local.pace);
           const balance=local.waiting*(.028*local.sway+.026*breath);
-          infantry.add(camera,a.x,a.y,a.z,march?march.yaw+actor.turn*(1-march.pace):p.yaw+local.turn,
+          infantry.add(camera,a.x,a.y+.18*(march?.fall??0),a.z,march?march.yaw+actor.turn*(1-march.pace):p.yaw+local.turn,
             march?.roll??(-p.roll*(1-local.off)+local.fall*.13+balance),
             p.pitch*(1-local.off)+local.fall*.18,actor.height*(1-local.fall*.33),march?.phase??local.gait,
             march?.pace??local.pace,stoop,march?.head??(.36*local.sway+.10*breath),

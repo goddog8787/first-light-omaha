@@ -203,8 +203,19 @@ function frame(s){
   const dt=s.time>f.time&&s.time-f.time<.25?s.time-f.time:0;
   Object.assign(f,{time:s.time,x:s.x,z:s.z,phase:s.phase});
   const map=f.buckets;map.clear();
+  for(const lost of s.losses){
+    if(!lost)continue;
+    const code=cell(lost.x,lost.z);
+    map.set(code,{x:lost.x,z:lost.z,next:map.get(code)});
+  }
   for(const a of cast){
     if(!a.active){f.out[a.k]=null;continue;}
+    const lost=s.losses[a.k];
+    if(lost){
+      const fall=ease((s.time-lost.at)/.7);
+      f.out[a.k]={...lost,pace:0,low:0,prone:0,fall,roll:fall*1.49,aim:0,firing:0};
+      continue;
+    }
     let wading;
     if(s.time<starts(s,a,0)){
       const r=passengerPose(a.id,a.i,s.time);
@@ -238,6 +249,7 @@ function frame(s){
   // character stays kneeling instead of lying through a wall or a neighbour.
   for(const p of f.out){
     if(!p)continue;
+    if(p.fall!=null)continue;
     let target=p.prone??0;
     const prior=p.lastDrop??0;
     if(target>.002||prior>.002){
@@ -260,6 +272,7 @@ function frame(s){
 export function squadAdvance(s,id,i){
   if(s.time<21||id>=shoreBoats)return null;
   const k=id*seats+i,p=frame(s)[k];
+  if(s.losses[k])return p;
   const shot=s.coverFire.find(f=>f.k===k);
   if(!p||!shot)return p;
   const age=s.time-shot.at,aim=1-ease((age-.38)/.44);

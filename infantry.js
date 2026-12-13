@@ -159,7 +159,7 @@ export function animateShader(material,portrait=false){
   material.customProgramCacheKey=()=>portrait?'infantry-cloth-v5':'infantry-pose-v4';
   return material;
 }
-export function createInfantry(scene,ready) {
+export function createInfantry(scene,ready,onFailure) {
   const max=160,pose=new T.Object3D(),color=new T.Color();
   const mats=[],batches=[],frustum=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),1.3);
   let closed=false,quality='auto',readyForFrames=false;
@@ -249,7 +249,11 @@ export function createInfantry(scene,ready) {
       });
       factions[key]=pair;readyForFrames=Boolean(factions.guard&&factions.ally);
       if(readyForFrames){ready();portrait('ally');portrait('guard');}
-    }).catch(err=>console.warn('Infantry unavailable:',key,err.message));
+    }).catch(err=>{
+      if(closed)return;
+      console.warn('Infantry unavailable:',key,err.message);
+      onFailure?.();
+    });
   }
   return {
     get ready(){return readyForFrames;},

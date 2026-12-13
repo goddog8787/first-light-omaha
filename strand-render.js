@@ -307,12 +307,12 @@ export function buildCoast(scene,ready){
   const sandLite=sparseGrid(seabed,false),seaLite=sparseGrid(oceanGeo,true);
   // One filtered sky capture per lighting change. The lower hemisphere
   // represents diffuse sand bounce. No reflection pass in the frame loop.
-  let probe=null,probeNight=null,probeFailed=false;
+  let probe=null,probeNight=null,probeSize=0,probeFailed=false;
   function releaseProbe(){
-    scene.environment=null;probe?.dispose();probe=null;probeNight=null;
+    scene.environment=null;probe?.dispose();probe=null;probeNight=null;probeSize=0;
   }
-  function lightProbe(renderer,night){
-    if(probeFailed||probeNight===night||!cloud.image||!renderer.extensions.has('EXT_color_buffer_float'))return;
+  function lightProbe(renderer,night,size=128){
+    if(probeFailed||(probeNight===night&&probeSize===size)||!cloud.image||!renderer.extensions.has('EXT_color_buffer_float'))return;
     releaseProbe();
     const dome=new T.Scene(),generator=new T.PMREMGenerator(renderer);
     const material=new T.ShaderMaterial({uniforms:shared,side:T.BackSide,
@@ -325,14 +325,14 @@ export function buildCoast(scene,ready){
       }`});
     dome.add(new T.Mesh(sky.geometry,material));
     try{
-      probe=generator.fromScene(dome,0,.1,700,{size:128});
+      probe=generator.fromScene(dome,0,.1,700,{size});
       scene.environment=probe.texture;scene.environmentIntensity=night?.98:.47;
-      probeNight=night;renderer.shadowMap.needsUpdate=true;
+      probeNight=night;probeSize=size;renderer.shadowMap.needsUpdate=true;
     }catch{probeFailed=true;releaseProbe();}
     finally{generator.dispose();material.dispose();}
   }
-  return {lightProbe,detail(lite,ultra){
-    if(!ultra&&probe)releaseProbe();
+  return {lightProbe,detail(lite,ultra,keepProbe=false){
+    if(!keepProbe&&probe)releaseProbe();
     beach.geometry=lite?sandLite:seabed;water.geometry=lite?seaLite:oceanGeo;
     sand.anisotropy=cliff.anisotropy=lite?2:8;
   },update(camera,state){sky.position.copy(camera.position);shared.clock.value=state.time;shared.moonlit.value=state.night?1:0;

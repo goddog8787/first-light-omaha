@@ -44,8 +44,15 @@ export async function loadModel(key){
   const {scene}=await schedule(()=>new GLTFLoader().loadAsync(new URL('./assets/tripo/'+key+'.glb',import.meta.url).href),priority);
   scene.traverse(part=>{
     if(!part.isMesh)return;
-    part.material.side=T.FrontSide;shade(part,key);
-    if(part.material.map)part.material.map.anisotropy=4;
+    const m=part.material;
+    // Dither the vertex-baked ambient term so the soft gradient never bands.
+    m.side=T.FrontSide;m.dithering=true;
+    shade(part,key);
+    // Grazing shots are the selling point: keep the Tripo textures crisp at slope.
+    for(const slot of ['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap']){
+      const tex=m[slot];
+      if(tex){tex.anisotropy=8;if(tex.minFilter!==T.LinearMipmapLinearFilter)tex.minFilter=T.LinearMipmapLinearFilter;}
+    }
   });
   return scene;
 }

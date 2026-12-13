@@ -1,11 +1,15 @@
 import {stand,travel,clear,free} from './footpaths.js';
 import {quayGuard} from './convoy.js';
+import {structures} from './harbor-layout.js';
+export const bunkers=structures.filter(a=>a.kind==='casemate');
+export const bunkerStart=24;
 // Fictional cast positions in the playable set. Heights are sampled at runtime.
 export const posts=[
   [-15,15],[-11,21.25],[.75,17.3],[7.2,21.3],[14,19.5],[-19,23],
   [-15,29],[-7,27],[.1,28.6],[8.8,31.3],[14.7,31],[20.4,34],
   [-10.2,40],[-3.2,39],[4.3,39.5],[12.4,41.2],[17.3,44],[21.4,46.2],
-  [11,6],[30,3],[13.4,11],[10.8,3],[28.5,6],[13,14]
+  [11,6],[30,3],[13.4,11],[10.8,3],[28.5,6],[13,14],
+  ...bunkers.map(a=>[a.x,a.z-a.d/2-.45])
 ];
 // Each actor has a short, obstacle-checked strip. Restrict the whole strip,
 // not just the end poses, to keep the silhouettes out of the scenery.
@@ -32,14 +36,16 @@ function patrol(s,i,t){
 }
 export function soldier(s,i,height){
   const [,pz]=posts[i],down=s.defeated[i];
-  const reinforcement=i>=18;
-  const present=!reinforcement||quayGuard(s,i);
+  const bunker=bunkers[i-bunkerStart];
+  const reinforcement=i>=18&&!bunker;
+  const present=bunker?!Number.isFinite(s.retreatAt)&&!Number.isFinite(down):!reinforcement||quayGuard(s,i);
   const end=!reinforcement&&Number.isFinite(s.retreatAt)?s.retreatAt:Infinity;
   const age=Math.max(0,s.time-end-i*.045),route=Number.isFinite(down)?0:Math.min(1,age/3.6);
-  const origin=patrol(s,i,Math.min(s.time,down,end+i*.045));
-  const pos=route?travel(s,400+i,origin,{x:origin.x+(i%2?4:-3),z:pz+9},route):origin;
+  const origin=bunker?{x:bunker.x,z:pz,gait:0,lean:0}:patrol(s,i,Math.min(s.time,down,end+i*.045));
+  const pos=route&&!bunker?travel(s,400+i,origin,{x:origin.x+(i%2?4:-3),z:pz+9},route):origin;
   const {x,z}=pos;
-  const y=height(x,z),firing=Math.max(0,1-(s.time-s.firedAt[i])/.42);
+  const y=bunker?height(bunker.x,bunker.z)+bunker.h*.745-1.17:height(x,z);
+  const firing=Math.max(0,1-(s.time-s.firedAt[i])/.42);
   const hiding=s.quietUntil[i]>s.time;
   const ready=s.windup?.id===i&&!hiding&&!Number.isFinite(down)?smooth(Math.min(1,(s.time-s.windup.start)/.22)):0;
   const left=s.quietUntil[i]-s.time;
@@ -49,7 +55,7 @@ export function soldier(s,i,height){
   const fall=progress*progress*(3-2*progress);
   const recoil=Math.sin(progress*Math.PI);
   return {x,y,z,yaw:Number.isFinite(down)?(s.restYaw?.[i]??i*2.4):age>0?(pos.yaw??0):Math.atan2(s.x-x,s.z-z),
-    pace:route>0?.93:fall?0:origin.gait,ready,crouch,lean:origin.lean,
+    bunker:!!bunker,pace:route>0?.93:fall?0:origin.gait,ready,crouch,lean:origin.lean,
     firing,brace:hiding?.85:.24+.34*ready,fall,recoil,visible:(present||s.time-down<2.1)&&route<1,active:present&&!Number.isFinite(down)&&!hiding&&age===0};
 }
 // Slab intersection of a finite segment and an axis-aligned piece of scenery.

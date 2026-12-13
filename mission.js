@@ -5,10 +5,10 @@ export {ground,beachSurface} from './terrain.js';
 import {flotsam} from './littoral.js';
 import {posts,soldier,intersectsBox,mixPoint,bunkers,bunkerStart} from './battlefield.js';
 import {crossingSeconds,fleet,passengerEye,boatPose,seats,squadSize} from './crossing.js';
-import {sectors,deckHeight,gateZ,pier,structures} from './harbor-layout.js';
+import {sectors,deckHeight,gateZ,pier,structures,extent,wire,wirePanels,constrainWire} from './harbor-layout.js';
 
 export const boatSeconds = crossingSeconds;
-export const extent = {x:32,back:-29,front:48};
+export {extent};
 const clamp = (x,a,b)=>Math.min(b,Math.max(a,x));
 export function walkingSurface(x,z) { return deckHeight(x,z)??beachSurface(x,z); }
 export function createMission(veteran=false) {
@@ -45,11 +45,12 @@ const solidCover=structures.map(p=>({...p,y:beachSurface(p.x,p.z)+p.h/2}));
 const strandCover=flotsam.filter(p=>p.kind==='Block'||p.kind==='Debris'||p.kind==='Steel').map(p=>({
   x:p.x,z:p.z,y:beachSurface(p.x,p.z)+p.scale*.56,w:p.scale*1.12,h:p.scale*1.12,d:p.scale*1.12
 }));
-const wire={x:3.6,z:32,w:14,h:1.4,d:.36,y:beachSurface(3.6,32)+.7};
+const wireCover=wirePanels.map(({x,z,width,opens})=>({x,z,w:width,h:1.4,d:.36,y:beachSurface(x,z)+.7,opens}));
 export function clearPath(s,a,b){
   if(solidCover.some(p=>intersectsBox(a,b,p)))return false;
   if(strandCover.some(p=>intersectsBox(a,b,p)))return false;
-  if(!Number.isFinite(s.gateAt)&&intersectsBox(a,b,wire))return false;
+  if(Math.min(a.z,b.z)<=wire.z+.18&&Math.max(a.z,b.z)>=wire.z-.18&&
+     wireCover.some(p=>(!p.opens||!Number.isFinite(s.gateAt))&&intersectsBox(a,b,p)))return false;
   if(s.physics?.obstructed?.(a,b))return false;
   for(let i=1;i<12;i++){
     const p=mixPoint(a,b,i/12);
@@ -226,14 +227,15 @@ function battle(s,input,events){
   while(s.projectiles.length&&s.time-s.projectiles[0].at>1.3)s.projectiles.shift();
 }
 function movePlayer(s,dx,dz,dt,jump) {
-  const x=clamp(s.x+dx,-extent.x,extent.x),z=clamp(s.z+dz,extent.back,extent.front);
-  const blocked=!Number.isFinite(s.gateAt)&&Math.abs(x-wire.x)<wire.w/2+.25&&Math.abs(z-wire.z)<.44;
-  if(s.physics) s.physics.move(s,blocked?0:x-s.x,blocked?0:z-s.z,dt,jump);
+  const next={x:clamp(s.x+dx,-extent.x,extent.x),z:clamp(s.z+dz,extent.back,extent.front)};
+  constrainWire(s,next);
+  const {x,z}=next;
+  if(s.physics) s.physics.move(s,x-s.x,z-s.z,dt,jump);
   else{
     const here=walkingSurface(s.x,s.z),target=walkingSurface(x,z);
     const gateClosed=s.time-s.gateAt<=.8&&Math.abs(x-pier.x)<pier.width/2+.2&&Math.abs(z-gateZ)<.38;
     const solid=structures.some(p=>Math.abs(x-p.x)<p.w/2+.22&&Math.abs(z-p.z)<p.d/2+.22);
-    if(!blocked&&target-here<.36&&!gateClosed&&!solid){s.x=x;s.z=z;}
+    if(target-here<.36&&!gateClosed&&!solid){s.x=x;s.z=z;}
     if(jump&&s.grounded)s.jumpSpeed=4.8;
     s.jumpSpeed-=12*dt;s.jumpHeight=Math.max(0,s.jumpHeight+s.jumpSpeed*dt);
     s.grounded=s.jumpHeight===0;if(s.grounded)s.jumpSpeed=0;

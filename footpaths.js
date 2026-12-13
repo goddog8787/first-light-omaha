@@ -1,6 +1,6 @@
 // Shared by the WebGL and Canvas actors. Enlarge solid footprints to include
 // shoulders, swinging arms, parapet caps and the curved edge of the sandbags.
-import {structures} from './harbor-layout.js';
+import {structures,wire,wireSections} from './harbor-layout.js';
 import {crates} from './beach-props.js';
 import {flotsam} from './littoral.js';
 const boxes=structures.map(({x,z,w,d,kind})=>{
@@ -18,6 +18,9 @@ for(const {x,z} of crates){
   boxes.push({left:x-.9,right:x+.9,near:z-.9,far:z+.9});
 }
 boxes.push({left:16.46,right:23.54,near:-1,far:19.32});
+for(const {from,to,opens} of wireSections){
+  if(!opens)boxes.push({left:from-.6,right:to+.6,near:wire.z-.92,far:wire.z+.92});
+}
 const inside=(x,z,b)=>x>b.left&&x<b.right&&z>b.near&&z<b.far;
 export const free=(x,z)=>!boxes.some(b=>inside(x,z,b));
 const corners=[];

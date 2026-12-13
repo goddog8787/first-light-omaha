@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 import {setDressing} from './tripo-models.js';
 import {mergeGeometries} from './vendor/addons/utils/BufferGeometryUtils.js';
-import {pier,gateZ,structures,sandbagRows,mooringPosts,deckHeight} from './harbor-layout.js';
+import {pier,gateZ,structures,sandbagRows,mooringPosts,deckHeight,wirePanels,wireSections,wire} from './harbor-layout.js';
 import {beachSurface} from './mission.js';
 import {ease} from './crossing.js';
 
@@ -334,19 +334,21 @@ export function createHarbor(scene) {
     const m=new T.Mesh(geom,mat);m.castShadow=m.receiveShadow=true;parent.add(m);
   }
   rollers.forEach(g=>g.dispose());round.dispose();ball.dispose();capBag.dispose();
-  const wire=new T.Group();scene.add(wire);
-  for(let j=0;j<7;j++){
-    const x=3.6+(j-3)*2.05,z=32;
-    const pts=Array.from({length:97},(_,k)=>{
-      const angle=k*Math.PI/12,wx=x+(k/96-.5)*2.05;
-      return coord(wx,beachSurface(wx,z)+.68+Math.sin(angle)*.43,z+Math.cos(angle)*.38);
-    });
-    const g=new T.BufferGeometry().setFromPoints(pts);
-    wire.add(new T.Line(g,new T.LineBasicMaterial({color:0x464439})));
+  const opening=new T.Group();scene.add(opening);
+  for(const opens of [false,true]){
+    const parent=opens?opening:scene,proxy=new T.Group();parent.add(proxy);
+    for(const section of wireSections){
+      if(section.opens!==opens)continue;
+      const length=section.to-section.from,steps=Math.ceil(length*2)*24;
+      const pts=Array.from({length:steps+1},(_,k)=>{
+        const angle=k*Math.PI/12,x=section.from+length*k/steps;
+        return coord(x,beachSurface(x,wire.z)+.68+Math.sin(angle)*.43,wire.z+Math.cos(angle)*wire.depth/2);
+      });
+      const g=new T.BufferGeometry().setFromPoints(pts);
+      proxy.add(new T.Line(g,new T.LineBasicMaterial({color:0x464439})));
+    }
+    dressing.place('wire',wirePanels.filter(p=>p.opens===opens),proxy,parent);
   }
-  const wireProxy=new T.Group();wireProxy.add(...wire.children.slice());wire.add(wireProxy);
-  const wireSlots=Array.from({length:5},(_,i)=>({x:3.6+(i-2)*2.79,z:32,width:2.88,height:1.28,depth:.73}));
-  dressing.place('wire',wireSlots,wireProxy,wire);
   dressing.place('bags',bagSlots,bagProxy);
   for(const p of structures){
     const key={wreck:'tank',car:'car',mortar:'mortar'}[p.kind];if(!key)continue;
@@ -405,7 +407,7 @@ export function createHarbor(scene) {
       }
       grainGeo.attributes.position.needsUpdate=true;grainGeo.attributes.radius.needsUpdate=true;
     }
-    wire.position.y=-1.6*raised;
+    opening.position.y=-1.6*ease((s.time-s.gateAt)/.35);
     const flying=s.projectiles.concat(s.coverFire).filter(p=>s.time-p.at<=p.duration);
     bursts.forEach((m,i)=>{
       const p=flying[i],age=p?s.time-p.at:1;

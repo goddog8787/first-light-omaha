@@ -9,6 +9,39 @@ export const sectors = {
   head: {x: 8.4, z: 43.8, radius: 3.6, seconds: 12, label: 'headName'}
 };
 export const sectorOrder = ['wall', 'gate', 'head'];
+export const extent={x:32,back:-29,front:48};
+// Extend beyond both the player limits and the wider squad staging area.
+const end=extent.x+12,left=sectors.gate.x-7,right=sectors.gate.x+7;
+export const wire={z:32,left,right,depth:.73,height:1.28};
+export const wireSections=[
+  {from:-end,to:left,opens:false},
+  {from:right,to:end,opens:false},
+  {from:left,to:right,opens:true}
+];
+export const wirePanels=wireSections.flatMap(({from,to,opens})=>{
+  const count=Math.round((to-from)/2.8),width=(to-from)/count;
+  return Array.from({length:count},(_,i)=>({x:from+(i+.5)*width,z:wire.z,
+    width:width+.08,height:wire.height,depth:wire.depth,opens}));
+});
+
+// Clip only the component entering the fence, even if one step spans its depth.
+export function constrainWire(s,next){
+  // Match the physics body's single precision at both contact faces.
+  const pad=.29,near=Math.fround(wire.z-wire.depth/2-pad),far=Math.fround(wire.z+wire.depth/2+pad);
+  if(Math.max(s.z,next.z)<=near||Math.min(s.z,next.z)>=far)return;
+  const lo=left+pad,hi=right-pad;
+  if(s.z>near&&s.z<far){
+    if(Number.isFinite(s.gateAt))next.x=Math.max(lo,Math.min(hi,next.x));
+    else next.z=s.z<wire.z?near:far;
+    return;
+  }
+  if(Number.isFinite(s.gateAt)&&next.x>=lo&&next.x<=hi){
+    const edge=s.z<=near?near:far;
+    const entry=s.x+(next.x-s.x)*(edge-s.z)/(next.z-s.z);
+    if(entry>=lo&&entry<=hi)return;
+  }
+  next.z=s.z<=near?near:far;
+}
 export function deckHeight(x,z) {
   if (z < pier.head || z > pier.land) return null;
   const half = (z < pier.throat ? pier.headWidth : pier.width) / 2;

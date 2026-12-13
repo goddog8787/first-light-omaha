@@ -1,4 +1,4 @@
-import {pier,structures,mooringPosts,gateZ,deckHeight} from './harbor-layout.js';
+import {pier,structures,mooringPosts,gateZ,deckHeight,wire,wireSections} from './harbor-layout.js';
 import {ground,beachSurface,project} from './mission.js';
 import {ease} from './crossing.js';
 import {defenders} from './garrison.js';
@@ -65,9 +65,17 @@ export function appendHarbor(camera,state,w,h,draw,box){
     }
     face([[poleX,y,poleZ-.02],[poleX-1,y+.01,poleZ+.09],[poleX-1,y-.59,poleZ+.09],[poleX,y-.62,poleZ-.02]],'#405665');
   }
-  if(lift<2)for(let k=0;k<86;k++){
-    const coil=i=>{const x=-3.5+i*.165;return [x,beachSurface(x,32)+.69+.43*Math.sin(i*1.7)-lift,32+.38*Math.cos(i*1.7)];};
-    line(coil(k),coil(k+1),.025,'#515048');
+  for(const {from,to,opens} of wireSections){
+    const drop=opens?1.6*ease((state.time-state.gateAt)/.35):0;
+    if(drop>=1.6)continue;
+    const steps=Math.ceil((to-from)/.165);
+    let prev;
+    for(let i=0;i<=steps;i++){
+      const x=from+(to-from)*i/steps;
+      const point=[x,beachSurface(x,wire.z)+.68+.43*Math.sin(i*1.7)-drop,wire.z+wire.depth/2*Math.cos(i*1.7)];
+      if(prev)line(prev,point,.025,'#515048');
+      prev=point;
+    }
   }
   defenders(state).forEach((a,i)=>{
     if(!a.visible)return;

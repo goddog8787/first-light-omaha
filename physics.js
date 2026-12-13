@@ -1,7 +1,7 @@
 import {addFlotation} from './flotation.js';
 import RAPIER from './vendor/rapier/rapier.mjs';
 import {beachSurface,walkingSurface} from './mission.js';
-import {pier,mooringPosts,gateZ,structures} from './harbor-layout.js';
+import {pier,mooringPosts,gateZ,structures,constrainWire} from './harbor-layout.js';
 import {crates} from './beach-props.js';
 
 import {flotsam} from './littoral.js';
@@ -106,7 +106,10 @@ export async function createPhysics(){
       const start=body.translation();
       controller.computeColliderMovement(collider,{x:dx,y:fall*dt,z:dz});
       const delta=controller.computedMovement();
-      body.setNextKinematicTranslation({x:start.x+delta.x,y:start.y+delta.y,z:start.z+delta.z});
+      const destination={x:start.x+delta.x,y:start.y+delta.y,z:start.z+delta.z};
+      // The controller can add lateral drift on slopes. Clamp before committing the body.
+      constrainWire(state,destination);
+      body.setNextKinematicTranslation(destination);
       world.step();
       const next=body.translation();
       state.x=next.x;

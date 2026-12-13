@@ -57,9 +57,14 @@ export function soldier(s,i,height){
   const firing=Math.max(0,1-(s.time-s.firedAt[i])/.42);
   const hiding=s.quietUntil[i]>s.time;
   const ready=s.windup?.id===i&&!hiding&&!Number.isFinite(down)?smooth(Math.min(1,(s.time-s.windup.start)/.22)):0;
+  // The windup is cleared in the same tick as the event. Hold the raised
+  // pose across that transition, then ease back into the carrying pose.
+  const elapsed=s.time-s.firedAt[i];
+  const raised=hiding||Number.isFinite(down)||age>0?0:Math.max(ready,
+    1-smooth(Math.max(0,Math.min(1,(elapsed-.36)/.34))));
   const left=s.quietUntil[i]-s.time;
   const hide=hiding?smooth(Math.min(1,left*4,Math.max(0,((s.veteran?1.23:1.9)-left)*7))):0;
-  const crouch=hide*.69+(.10+.11*(1+Math.cos(s.time*1.7+i*2.3)))*(1-ready)*(1-hide)*(1-origin.gait);
+  const crouch=hide*.69+(.10+.11*(1+Math.cos(s.time*1.7+i*2.3)))*(1-raised)*(1-hide)*(1-origin.gait);
   const progress=Number.isFinite(down)?Math.min(1,Math.max(0,(s.time-down)/(.53+.056*(i%4)))):0;
   const fall=progress*progress*(3-2*progress);
   const recoil=Math.sin(progress*Math.PI);
@@ -71,7 +76,7 @@ export function soldier(s,i,height){
   }
   return {x,y,z,strip,yaw:Number.isFinite(down)?(s.restYaw?.[i]??i*2.4):age>0?(pos.yaw??0):facing,
     bunker:!!bunker,pace:route>0?.93:fall?0:origin.gait,ready,crouch,lean:origin.lean,
-    firing,brace:hiding?.85:.24+.34*ready,fall,recoil,visible:(present||s.time-down<2.1)&&route<1,active:present&&!Number.isFinite(down)&&!hiding&&age===0};
+    firing,raised,brace:hiding?.85:.24+.34*raised,fall,recoil,visible:(present||s.time-down<2.1)&&route<1,active:present&&!Number.isFinite(down)&&!hiding&&age===0};
 }
 // Slab intersection of a finite segment and an axis-aligned piece of scenery.
 export function intersectsBox(a,b,box){

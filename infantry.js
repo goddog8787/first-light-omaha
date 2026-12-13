@@ -3,6 +3,53 @@ import * as T from './vendor/three.module.min.js';
 import {beachSurface} from './terrain.js';
 import {loadModel,discard} from './tripo-models.js';
 
+// Bind the unrigged guard scan once per LOD, before instancing. Both hands
+// and the carried prop share landmarks in model space, independent of scale.
+const palmA=[-.052,.773,.184],palmB=[-.052,.773,.354];
+function bindGuard(g,weights){
+  const {position,normal}=g.attributes;
+  const smooth=T.MathUtils.smoothstep;
+  const v=new T.Vector3(),p=new T.Vector3(),q=new T.Vector3(),n=new T.Vector3();
+  const V=(...xyz)=>new T.Vector3(...xyz);
+  function segment(start,end,toStart,toEnd){
+    const axis=end.clone().sub(start),dest=toEnd.clone().sub(toStart);
+    const ratio=dest.length()/axis.length()-1;
+    const rot=new T.Quaternion().setFromUnitVectors(axis.normalize(),dest.normalize());
+    return {rot,move(a){
+      a.sub(start);a.addScaledVector(axis,a.dot(axis)*ratio);
+      return a.applyQuaternion(rot).add(toStart);
+    }};
+  }
+  for(const sign of [-1,1]){
+    const left=sign<0;
+    const shoulder=left?V(-.156,.764,-.038):V(.156,.764,.048);
+    const elbow=left?V(-.213,.628,-.091):V(.212,.625,.057);
+    const palm=left?V(-.221,.48,.006):V(.172,.502,.188);
+    const joint=left?V(-.19,.627,.059):V(.105,.636,.218);
+    const upper=segment(shoulder,elbow,shoulder,joint);
+    const lower=segment(elbow,palm,joint,left?V(...palmA):V(...palmB));
+    for(let i=0;i<position.count;i++){
+      v.fromBufferAttribute(position,i);
+      const {x,y,z}=v;
+      if(x*sign<=0||y>.83||y<.38)continue;
+      const fore=1-smooth(y,.575,.675);
+      const border=left?.123+.044*fore:.111+.025*fore-.036*smooth(z,.10,.155);
+      const mask=smooth(x*sign,border-.016,border+.019)*(1-smooth(y,.756,.821))
+        *smooth(y,.385,.448)*(left?smooth(z,-.19,-.14):smooth(z,-.05,.018));
+      if(!mask)continue;
+      upper.move(p.copy(v));lower.move(q.copy(v));
+      v.lerp(p.lerp(q,fore),mask);
+      position.setXYZ(i,v.x,v.y,v.z);
+      n.fromBufferAttribute(normal,i);
+      p.copy(n).applyQuaternion(upper.rot);q.copy(n).applyQuaternion(lower.rot);
+      n.lerp(p.lerp(q,fore),mask).normalize();
+      normal.setXYZ(i,n.x,n.y,n.z);
+      weights[i]=mask;
+    }
+  }
+  g.computeBoundingSphere();
+}
+
 const deformation=`
 // Share a single attribute slot on devices limited to 16 vertex attributes.
 attribute vec3 actionPose;
@@ -17,7 +64,7 @@ attribute vec4 bootPlant;
 attribute vec4 posture;
 mat2 bend(float a) { float c=cos(a),s=sin(a);return mat2(c,s,-s,c); }
 vec3 poseInfantry(vec3 v, bool normalOnly){
-  float lowPose=actionPose.x,firingPose=actionPose.y,aimingPose=actionPose.z;
+  float lowPose=actionPose.x,firingPose=actionPose.y,aimingPose=sleeve<0.?actionPose.z:0.;
   if(!normalOnly){
     kitTone=kit;
     localVertex=position;
@@ -48,28 +95,20 @@ vec3 poseInfantry(vec3 v, bool normalOnly){
   v.yz=knee+bend((2.*posture.x+push*.74)*shin)*(v.yz-knee);
   vec2 hip=normalOnly?vec2(0.):vec2(.48,0.);
   v.yz=hip+bend((legStride*.60-posture.x-push*.31)*leg)*(v.yz-hip);
-  // Rotate each forearm around its own elbow. The mesh and shadow
-  // pass share these weights, including the full-detail hands.
-  if(hand>0.){
-    bool left=position.x<0.;
-    vec2 elbow=normalOnly?vec2(0.):(left?vec2(.65,-.09):vec2(.64,.035));
-    v.yz=elbow+bend(hand*(left?-.72:-.52))*(v.yz-elbow);
-    if(!normalOnly)v.x+=hand*(left?.064:-.069);
-    arm=mix(arm,1.,hand);
-  }
   if(sleeve<0.){
     float reach=smoothstep(.022,.108,position.z)*smoothstep(.49,.66,position.y)*(1.-smoothstep(.784,.826,position.y));
     vec2 anchor=normalOnly?vec2(0.):vec2(.738,-.005);
     v.yz=anchor+bend(kit.y*.33*reach+.08*reach)*(v.yz-anchor);
   }
   vec2 shoulder=normalOnly?vec2(0.):vec2(.76,0.);
-  v.yz=shoulder+bend(arm*(-stride*.09*(1.-aimingPose)-.16*firingPose-.47*aimingPose))*(v.yz-shoulder);
-  float top=smoothstep(.47,.71,position.y);
+  float swing=sleeve<0.?arm*(-stride*.09*(1.-aimingPose)-.16*firingPose-.47*aimingPose):hand*actionPose.z;
+  v.yz=shoulder+bend(swing)*(v.yz-shoulder);
+  float top=max(hand,smoothstep(.47,.71,position.y));
   vec2 waist=normalOnly?vec2(0.):vec2(.49,0.);
   v.yz=waist+bend(.38*movement.z*top)*(v.yz-waist);
   v.xz=bend(posture.z*top)*v.xz;
   if(!normalOnly)v.y+=posture.y+posture.w*top;
-  float neck=smoothstep(.785,.816,position.y);
+  float neck=smoothstep(.785,.816,position.y)*(1.-hand);
   vec2 collar=normalOnly?vec2(0.):vec2(.818,.013);
   float nod=(sleeve<0.?-.21:-.065)+.027*sin(movement.x*.38);
   v.yz=collar+bend(nod*neck)*(v.yz-collar);
@@ -167,7 +206,7 @@ export function animateShader(material,portrait=false){
       diffuseColor.rgb*=1.+fabric*weave;
     `);
   };
-  material.customProgramCacheKey=()=>portrait?'infantry-cloth-v5':'infantry-pose-v4';
+  material.customProgramCacheKey=()=>portrait?'infantry-cloth-v6':'infantry-pose-v5';
   return material;
 }
 export function createInfantry(scene,ready,onFailure) {
@@ -201,13 +240,7 @@ export function createInfantry(scene,ready,onFailure) {
   function batch(key,name,part){
     const g=part.geometry,material=animateShader(part.material,name==='Portrait');mats.push(material);
     const pos=g.attributes.position,weights=new Float32Array(pos.count);
-    const smooth=T.MathUtils.smoothstep;
-    for(let j=0;j<pos.count;j++){
-      const x=pos.getX(j),y=pos.getY(j),z=pos.getZ(j);
-      const side=x>0?smooth(x,.084,.127):smooth(-x,.115,.164);
-      const front=x<0?smooth(z,-.125,-.038):smooth(z,.085,.137);
-      weights[j]=key==='ally'?-1:side*(1-smooth(y,.56,.704))*front;
-    }
+    if(key==='guard')bindGuard(g,weights);else weights.fill(-1);
     g.setAttribute('sleeve',new T.BufferAttribute(weights,1));
     for(const [attr,n] of [['proximity',1],['kit',4],['actionPose',3],['movement',4],['posture',4],['bootPlant',4]]){
       g.setAttribute(attr,new T.InstancedBufferAttribute(new Float32Array(max*n),n).setUsage(T.DynamicDrawUsage));
@@ -323,7 +356,9 @@ export function createInfantry(scene,ready,onFailure) {
       }else boots.setXYZW(i,0,0,0,0);
       pose.position.set(-x,y,z);pose.rotation.set(pitch,-yaw,roll,'YXZ');
       const dye=.5+.49*Math.sin(seed*9.89-1.44);
-      m.geometry.attributes.actionPose.setXYZ(i,low,firing,aim);
+      // Counter the torso bend so the prop stays level through the action.
+      const angle=german?.56*(1-aim)-.38*brace-.055*firing:aim;
+      m.geometry.attributes.actionPose.setXYZ(i,low,firing,angle);
       m.geometry.attributes.kit.setXYZW(i,german?0:.21*Math.sin(1.63*seed+.7),
         german?.78:dye,german?1:(seed+Math.floor(seed/5))%3,.104*Math.cos(seed*12.95));
       pose.scale.set(height*width,height,height);pose.updateMatrix();
@@ -332,16 +367,16 @@ export function createInfantry(scene,ready,onFailure) {
       // pelvis comes down. Compute once for each instance, including its shadow.
       const flex=.98*crouch*(1-.82*pace);
       const sink=.48*(Math.cos(flex)-1);
-      const twist=.13*pace*Math.sin(phase)+.27*head+.032*breath;
+      const twist=(.13*pace*Math.sin(phase)+.27*head+.032*breath)*(german?1-aim:1);
       const rise=.005*breath;
       m.geometry.attributes.posture.setXYZW(i,flex,sink,twist,rise);
       // Fit the prop between two hand landmarks on this faction's actual mesh.
-      handA.set(german?-.151:.023,german?.590:.766,german?.096:.060);
-      handB.set(german?.105:-.114,german?.612:.764,german?.225:.147);
+      if(german){handA.fromArray(palmA);handB.fromArray(palmB);}
+      else{handA.set(.023,.766,.060);handB.set(-.114,.764,.147);}
       for(const hand of [handA,handB]){
         const arm=german?1:T.MathUtils.smoothstep(Math.abs(hand.x),.09,.18)*T.MathUtils.smoothstep(hand.y,.4,.58)*(1-T.MathUtils.smoothstep(hand.y,.74,.84));
-        const swing=arm*(-Math.sin(phase)*pace*Math.sign(hand.x)*.09*(1-aim)-.16*firing-.47*aim);
-        const top=T.MathUtils.smoothstep(hand.y,.47,.71);
+        const swing=german?angle:arm*(-Math.sin(phase)*pace*Math.sign(hand.x)*.09*(1-aim)-.16*firing-.47*aim);
+        const top=german?1:T.MathUtils.smoothstep(hand.y,.47,.71);
         if(!german){
           const dip=(.33*dye+.08)*T.MathUtils.smoothstep(hand.z,.022,.108);
           const dy=hand.y-.738,dz=hand.z+.005;

@@ -89,11 +89,14 @@ export function appendHarbor(camera,state,w,h,draw,box){
     }
     box(x,y+q*1.02,z,.48,.70*q,.30,'#56615c');
     box(x,y+q*1.52,z,.32,.27*q,.31,'#555c55');
+    const c=Math.cos(a.yaw),sn=Math.sin(a.yaw),carry=1-a.raised;
+    const point=(d,h)=>[x+sn*d,y+q*(h-carry*d*.46),z+c*d];
+    if(!a.bunker)line(point(.13,1.27),point(1.04,1.27),.075,'#3e3830');
     for(const side of [-1,1]){
       const boot=side<0?feet?.left:feet?.right;
       const end=boot?[boot.x+side*.16,beachSurface(boot.x+side*.16,boot.z)+.08+boot.lift,boot.z]:[x+side*.16,y+.08,z+side*step*.35];
       line([x+side*.14,y+q*.78,z],end,.16,'#505851');
-      line([x+side*.21,y+q*1.24,z],[x+side*.18,y+q*(.93+.20*a.ready+a.firing*.27),z-.22],.13,'#62695e');
+      line([x-c*side*.21,y+q*1.24,z+sn*side*.21],point(side<0?.32:.58,1.25),.13,'#62695e');
     }
   });
   for(const p of state.projectiles.concat(state.coverFire)){

@@ -1,3 +1,5 @@
+import {effects} from './squadron.js';
+import {horizon} from './airspace.js';
 import {sceneBeats} from './strand-beats.js';
 import * as T from './vendor/three.module.min.js';
 import {splashes,waveHeight} from './crossing.js';
@@ -35,7 +37,8 @@ const clods=Array.from({length:122},(_,i)=>{
 // One pooled, camera-facing batch for spray, wind-bent smoke, embers and dust.
 export function createWeather(scene,cloud){
   const grit=gritMap();
-  const capacity=780,geo=new T.InstancedBufferGeometry(),quad=new T.PlaneGeometry(1,1);
+  const accents=effects(scene);
+  const capacity=1800,geo=new T.InstancedBufferGeometry(),quad=new T.PlaneGeometry(1,1);
   geo.index=quad.index;geo.setAttribute('position',quad.attributes.position);
   const attr=(name,n)=>{
     const a=new T.InstancedBufferAttribute(new Float32Array(n*capacity),n).setUsage(T.DynamicDrawUsage);
@@ -84,7 +87,7 @@ export function createWeather(scene,cloud){
   });
   const batch=new T.Mesh(geo,mat);batch.name='Sea spray & shoreline atmosphere';
   batch.frustumCulled=false;batch.renderOrder=3;scene.add(batch);
-  let n=0,lite=false;
+  let n=0,lite=false,ultra=false;
   function puff(x,y,z,w,h,a,r,g,b,opacity,kind=0){
     if(n>=capacity||opacity<.007)return;
     loc.setXYZW(n,-x,y,z,w);form.setXYZ(n,h,a,kind);tint.setXYZW(n,r,g,b,opacity);n++;
@@ -98,7 +101,8 @@ export function createWeather(scene,cloud){
   }
   function update(s){
     n=0;const t=s.time,night=s.night,dim=night?.59:1,calm=s.reducedMotion;
-    const count=lite?9:15;
+    accents.update(s,lite,ultra);
+    const count=lite?9:ultra?21:15;
     for(let j=0;j<plumes.length;j++){
       const [x,z,h,size]=plumes[j],y=ground(x,z)+h;
       const speed=.088+.005*j;
@@ -210,9 +214,43 @@ export function createWeather(scene,cloud){
           .11+.16*u,.19+.23*u,.49*side,foam*.88,foam*.95,foam,.71*strength,4.8+i*.1);
       }
     }
+    // Warm windborne embers and low, wind-sheared wash. Keep the centre readable.
+    const h=horizon(t);
+    if(h.age>=0&&h.age<1.94&&s.phase!=='won'){
+      const a=h.age,y=ground(h.x,h.z)+4;
+      if(!calm&&a<.34)puff(h.x,y,h.z,12,8,0,1,.62,.23,.78*Math.exp(-a*11),1);
+      puff(h.x+a,y+1.8*a,h.z,3+4*a,3+3*a,.18,.32*dim,.30*dim,.28*dim,.44*(1-a/1.94),3.3);
+    }
+    if(!lite){
+      for(const [x,z,height] of plumes){
+        if((s.x-x)**2+(s.z-z)**2>65*65)continue;
+        const bed=ground(x,z)+height;
+        for(let i=0;i<(ultra?38:16);i++){
+          const v=hash(i+61),u=frac(t*(.36+.34*v)+hash(i+9));
+          const spread=(hash(i+71)-.5)*2.11;
+          const hot=(1-u)*(.63+.35*Math.sin(t*7+i));
+          puff(x+spread+3*u*u+.36*Math.sin(9*u+i),bed+.22+u*(1.25+4.1*v),z+.91*Math.sin(i*2.4+u),
+            .026+.047*v,.13+.12*v,-.24-u,1,.46+.37*v,.096,hot,2);
+        }
+      }
+      for(let i=0;i<(ultra?20:9);i++){
+        const u=frac(t*.116+hash(i+145)),x=hash(i+33)*108-54+u*8,z=-16+hash(i)*15+u*3;
+        puff(x,waveHeight(x,z,t)+.27,z,4+u*8,.7+u*1.2,.06,.78*dim,.85*dim,.88*dim,.155*Math.sin(u*3.14),3.1+hash(i));
+      }
+      for(const b of sceneBeats(s).live){
+        if(b.age>1.5)continue;
+        const a=b.age,r=b.size*(.48+5*Math.sqrt(a)),fade=(1-a/1.5)**2;
+        for(let i=0;i<(ultra?60:28);i++){
+          const angle=i*2.39996,x=b.x+r*Math.cos(angle),z=b.z+r*Math.sin(angle);
+          const y=b.water?waveHeight(x,z,t):ground(x,z);
+          const c=b.water?.94:.54;
+          puff(x,y+.11,z,.48+r*.13,.16+.39*a,.07*Math.sin(i),c*dim,c*(b.water?1.02:.82)*dim,c*(b.water?1.05:.65)*dim,fade*(b.water?.76:.48),3.72+i*.02);
+        }
+      }
+    }
     steps.length=0;
     geo.instanceCount=n;
     for(const a of [loc,form,tint])a.needsUpdate=true;
   }
-  return {update,stepSpray,quality:q=>lite=q==='fast',dispose(){scene.remove(batch);geo.dispose();grit.dispose();mat.dispose();}};
+  return {update,stepSpray,quality:q=>{lite=q==='fast';ultra=q==='ultra';},dispose(){accents.dispose();scene.remove(batch);geo.dispose();grit.dispose();mat.dispose();}};
 }

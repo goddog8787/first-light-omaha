@@ -7,6 +7,7 @@ export function shoreVisibility(scene){
   function add(mesh){
     if(!mesh.isInstancedMesh||!mesh.userData.shoreRadius)return;
     const matrices=mesh.instanceMatrix.array.slice(),colors=mesh.instanceColor?.array.slice();
+    mesh.userData.originalSlots=matrices;
     const previous=new Int32Array(mesh.count).fill(-1);
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     mesh.instanceColor?.setUsage(T.DynamicDrawUsage);
@@ -27,7 +28,10 @@ export function shoreVisibility(scene){
       for(let i=0;i<previous.length;i++){
         const off=16*i;
         sphere.center.fromArray(matrices,off+12);
-        if(sphere.center.distanceToSquared(camera.position)>range*range||!frustum.intersectsSphere(sphere))continue;
+        const d2=sphere.center.distanceToSquared(camera.position);
+        const {nearBand,farBand}=mesh.userData;
+        if(nearBand&&d2>=nearBand.radius**2||farBand&&d2<farBand.radius**2)continue;
+        if(d2>range*range||!frustum.intersectsSphere(sphere))continue;
         if(previous[kept]!==i){
           matrix.fromArray(matrices,off).toArray(dest,16*kept);
           if(colors)for(let k=0;k<3;k++)mesh.instanceColor.array[3*kept+k]=colors[3*i+k];

@@ -36,8 +36,25 @@ The existing ten in-world models, including their extra mesh levels, share a 117
 
 ## Character close-ups
 
-High and Ultra start from the supplied 50,000-triangle Tripo exports for each soldier. Curved edge refinement concentrates the extra 30,000 triangles around the face, helmet and hands. This smooths the silhouettes while preserving the original UVs. The two meshes share a separate 90,682-byte ambient occlusion bake. Ultra streams 4096 × 4096 base colour over the 2K fallback. High limits these meshes to three visible characters per side, Ultra to five. Fast and Auto skip the new mesh and texture downloads on startup.
+High and Ultra start from the supplied 50,000-triangle Tripo exports for each soldier. Curved edge refinement concentrates the extra 30,000 triangles around the face, helmet and hands. This smooths the silhouettes while preserving the original UVs. The two meshes share a separate 90,682-byte ambient occlusion bake. Ultra streams 4096 × 4096 base colour over the 2K fallback. High limits these meshes to four visible characters per side, Ultra to eight. Fast and Auto skip the new mesh and texture downloads on startup.
 
 The animation and shadow passes use the same forearm weights. The comparison views use the game shader with a fixed studio camera and lights. The boat image shows the WebGL scene with the HUD hidden.
 
 [Previous models](media/troops-old.jpg) · [Updated models](media/troops-new.jpg) · [Face detail](media/troops-faces.jpg) · [On board](media/troops-boat.jpg)
+
+
+## Close scenery
+
+High and Ultra stream seven sets of source geometry and material maps after the initial GLBs. The boat's fixed bow polygons are removed to leave the opening clear for the animated ramp. Each surface carries 24-ray baked vertex occlusion. The original meshes remain available for distant instances, Fast mode and browsers without gzip stream decoding. Auto requests only the higher-detail wreck and car geometry. The short URL parameter `?quality=ultra` previews Ultra for this visit.
+
+| Scene object | Close triangles | Base colour | ORM |
+| --- | ---: | ---: | ---: |
+| Landing craft hull | 10,277 | 2048 | 768 |
+| Tank wreck | 49,792 | 2048 | 768 |
+| Damaged car | 48,858 | 2048 | 768 |
+| Sandbag wall | 14,016 | 1536 | 768 |
+| Steel obstacle | 14,230 | 1536 | 768 |
+| Concrete block | 14,350 | 1536 | 768 |
+| Wire | 14,060 | 1536 | 768 |
+
+The aircraft and particle effects are procedural. The game's shared clock synchronizes each flyover with a stereo engine pass. Run `node tests/surfaces.mjs` to verify the packed index buffers, bow clearance and texture containers.

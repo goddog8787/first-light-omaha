@@ -15,7 +15,7 @@ export function createMission(veteran=false) {
   return {
     veteran,leadLock:0,leadReplied:false,delivered:0,convoy:null,expired:false,ammo:8,reloadUntil:0,jumpHeight:0,jumpSpeed:0,grounded:true,aim:0,supplied:false,flareAt:-Infinity,flareCharge:false,
     phase:'boat',waypoint:0,time:0,x:.98,z:fleet[0].start-2.33,health:100,control:0,secured:0,
-    nextVolley:25,volley:0,hits:[],lastHit:-10,recover:0,regroups:0,checkpoint:{x:.2,z:-8},
+    nextVolley:25,volley:0,windup:null,lastGuard:-Infinity,guardPhase:null,pressure:0,anchor:null,hits:[],lastHit:-10,recover:0,regroups:0,checkpoint:{x:.2,z:-8},
     shake:0,move:0,flashAt:-10,shots:0,allyShots:0,allyKills:0,nextSupport:24,coverFire:[],
     quietUntil:posts.map(()=>0), firedAt:posts.map(()=>-20), defeated:posts.map(()=>Infinity),
     restYaw:[], projectiles:[], breachAt:Infinity,answerAt:-10,retreatAt:Infinity,wallAt:Infinity,gateAt:Infinity,celebrate:0
@@ -96,26 +96,70 @@ function support(s,events){
     return;
   }
 }
-const volleyGap=s=>(s.phase==='wall'?1.05:s.phase==='gate'?.88:s.phase==='head'?.78:.98)*(s.veteran?.84:1);
+// Keep a single readable wind-up. Resolve it against the world again when
+// the animation completes, so the player can interrupt or move out of sight.
+function guardTurn(s,target,events){
+  if(s.time<s.nextVolley)return;
+  const hard=s.veteran;
+  if(!s.windup){
+    let choice=-1,best=-Infinity;
+    for(let id=0;id<posts.length;id++){
+      if(s.firedAt[id]+(hard?1.7:2.4)>s.time||s.defeated[id]<=s.time)continue;
+      const a=soldier(s,id,beachSurface);
+      if(!a.active)continue;
+      const origin=originOf(a),d=Math.hypot(origin.x-s.x,origin.z-s.z);
+      if(d>55)continue;
+      const fresh=Math.min(1,(s.time-s.firedAt[id])/6);
+      const score=1.45*fresh-d*.042+.68*Math.sin(4.73*id+s.volley*2.35);
+      if(score>best&&clearPath(s,origin,target)){choice=id;best=score;}
+    }
+    if(choice<0){s.nextVolley=s.time+.27;return;}
+    s.windup={id:choice,start:s.time,phase:s.phase};
+    s.nextVolley=s.time+(hard?.28:.42);
+    return;
+  }
+  const {id,phase}=s.windup;
+  s.windup=null;
+  const a=soldier(s,id,beachSurface),origin=originOf(a);
+  if(phase!==s.phase||!a.active||!clearPath(s,origin,target)){
+    s.nextVolley=s.time+.28;return;
+  }
+  // Pressure ramps up only across consecutive visible turns. A fresh
+  // encounter always starts with a warning, including after a regroup.
+  const turn=s.volley++,before=s.pressure;
+  if(s.time-s.lastGuard>3.6||phase!==s.guardPhase){
+    s.pressure=0;s.guardPhase=phase;
+    s.anchor={x:s.x,z:s.z};
+  }else{
+    const held=Math.hypot(s.x-s.anchor.x,s.z-s.anchor.z)<1.35;
+    if(!held)s.anchor={x:s.x,z:s.z};
+    s.pressure+=(hard?.53:.42)+(held?.12:0);
+  }
+  const wide=s.pressure<1;
+  if(!wide)s.pressure-=1;
+  const beat=.5+.5*Math.cos(turn*2.28+id*.49);
+  s.nextVolley=s.time+(hard?.63:.87)+.32*beat+(s.phase==='wall'?.08:0);
+  const end={...target};
+  if(wide){
+    // Offset across the screen-space silhouette, even for a side-on
+    // approach. A wall blocking both sides must not grant extra pressure.
+    const dx=target.x-origin.x,dz=target.z-origin.z;
+    const offset=(turn%2?1:-1)*(1.18+.76*beat)/Math.max(.01,Math.hypot(dx,dz));
+    for(const sign of [1,-1]){
+      end.x=target.x+sign*dz*offset;end.z=target.z-sign*dx*offset;
+      if(clearPath(s,origin,end))break;
+      if(sign===-1){s.pressure=before;s.nextVolley=s.time+.26;return;}
+    }
+  }
+  const duration=.21+Math.hypot(origin.x-end.x,origin.z-end.z)*.008;
+  s.projectiles.push({id,origin,end,at:s.time,duration,processed:false});
+  s.lastGuard=s.firedAt[id]=s.time;
+  events.push('enemyFire');
+}
 function battle(s,input,events){
   const target=bodyPoint(s);
   support(s,events);
-  if(s.time>=s.nextVolley){
-    const turn=s.volley++;
-    s.nextVolley=s.time+(turn%3===1?.23:volleyGap(s)+.32*(1+Math.sin(turn*1.39)));
-    for(let j=0;j<posts.length;j++){
-      const id=(turn*7+j)%posts.length,a=soldier(s,id,beachSurface);
-      if(!a.active)continue;
-      const origin=originOf(a);
-      if(Math.hypot(origin.x-s.x,origin.z-s.z)>55||!clearPath(s,origin,target))continue;
-      const miss=turn%3!==1,spread=miss?(turn%2?1:-1)*(1.5+.9*Math.cos(turn)):0;
-      const end={...target,x:target.x+spread,z:target.z+(miss?.65:0)};
-      if(!clearPath(s,origin,end))continue;
-      const duration=.21+Math.hypot(origin.x-end.x,origin.z-end.z)*.008;
-      s.projectiles.push({id,origin,end,at:s.time,duration,processed:false});
-      s.firedAt[id]=s.time;events.push('enemyFire');break;
-    }
-  }
+  guardTurn(s,target,events);
   for(const p of s.projectiles){
     if(p.processed)continue;
     const u=Math.min(1,(s.time-p.at)/p.duration),from=mixPoint(p.origin,p.end,p.progress??0),to=mixPoint(p.origin,p.end,u);
@@ -127,7 +171,7 @@ function battle(s,input,events){
     const amount=Math.min(s.health,input.steady?7:14);
     s.lastHit=s.time;s.health=Math.max(0,s.health-amount);s.shake=input.steady?.2:.37;
     s.hits.push({at:s.time,origin:p.origin,source:p.id,x:s.x,z:s.z,amount});events.push('incoming');
-    if(s.health===0){s.recover=2.35;s.regroups++;s.projectiles.length=s.coverFire.length=0;events.push('regroup');break;}
+    if(s.health===0){s.windup=null;s.lastGuard=-Infinity;s.recover=2.35;s.regroups++;s.projectiles.length=s.coverFire.length=0;events.push('regroup');break;}
   }
   while(s.projectiles.length&&s.time-s.projectiles[0].at>1.3)s.projectiles.shift();
 }
@@ -225,7 +269,7 @@ export function step(s,dt,input) {
       target=i;nearest=d;
     }
     if(target>=0){s.restYaw[target]=soldier(s,target,beachSurface).yaw;s.defeated[target]=s.time;s.answerAt=s.time;}
-    else if(nearMiss>=0)s.quietUntil[nearMiss]=s.time+1.9;
+    else if(nearMiss>=0)s.quietUntil[nearMiss]=s.time+(s.veteran?1.23:1.9);
   }
   battle(s,input,events);
   if(s.recover)return events;

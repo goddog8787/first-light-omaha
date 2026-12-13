@@ -1,3 +1,4 @@
+import {surfaceDetail} from './surface.js';
 import {gpuFilm} from './gpu-film.js';
 import {createFilm} from './film.js';
 import {pacing} from './pacing.js';
@@ -73,6 +74,7 @@ export function createBeach(container,onLoss){
   const canvas=renderer.domElement;container.append(canvas);
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();onLoss();});
   const scene=new T.Scene();
+  const surfaces=scene.userData.surfaces=surfaceDetail(scene);
   scene.background=new T.Color(0x9ba9a1);scene.fog=new T.FogExp2(0xbac6c8,.0044);
   const ambient=new T.HemisphereLight(0xdceaff,0x7b746a,1.35);scene.add(ambient);
   const sun=new T.DirectionalLight(0xffe9c9,2.05);
@@ -109,6 +111,7 @@ export function createBeach(container,onLoss){
     const reduced=currentQuality==='fast'||(currentQuality==='auto'&&pace.level>=2);
     if(lite===reduced)return;
     canvas.style.filter=reduced?"saturate(.67) contrast(1.09)":"";
+    surfaces.choose(reduced?'fast':currentQuality);
     lite=reduced;coast.detail(lite,currentQuality==='ultra');harbor.detail(currentQuality==='ultra');
     flotilla.setQuality(lite?'fast':currentQuality);
     renderer.shadowMap.needsUpdate=true;
@@ -170,7 +173,7 @@ export function createBeach(container,onLoss){
     }
     view.lookAt(-x-Math.sin(camera.yaw)*q,y+Math.sin(camera.pitch+(camera.deckPitch??0)),z+Math.cos(camera.yaw)*q);
     view.rotateZ(camera.roll??0);
-    flotilla.update(view,state);visibility.update(view,lite);
+    flotilla.update(view,state);surfaces.update(view);visibility.update(view,lite);
     harbor.update(state);carried.update(state,camera.quiet);
     updateCases(state);
     const nextX=Math.round(x/3)*3,nextZ=Math.round(z/3)*3+4;
@@ -201,7 +204,7 @@ export function createBeach(container,onLoss){
     });
   }
   return {hardware:true,canvas,resize,render,dispose(){
-    fx.dispose();film.dispose();visibility.dispose();flotilla.dispose();harbor.dispose();coast.dispose();delete container.dataset.infantry;delete container.dataset.coast;canvas.remove();sun.shadow.map?.dispose();
+    surfaces.dispose();fx.dispose();film.dispose();visibility.dispose();flotilla.dispose();harbor.dispose();coast.dispose();delete container.dataset.infantry;delete container.dataset.coast;canvas.remove();sun.shadow.map?.dispose();
     release(scene);renderer.dispose();
   }};
 }

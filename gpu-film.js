@@ -1,0 +1,160 @@
+// Three.js owns the world and depth. The resolved sRGB canvas is the only
+// input to this optional WebGPU compositor. Never read pixels through JS.
+import {sceneBeats} from './strand-beats.js';
+
+const glowWGSL=`
+@group(0) @binding(0) var src:texture_2d<f32>;
+@group(0) @binding(1) var dst:texture_storage_2d<rgba8unorm,write>;
+@group(0) @binding(2) var linearSampler:sampler;
+@compute @workgroup_size(8,8)
+fn glow(@builtin(global_invocation_id) id:vec3u){
+  let size=textureDimensions(dst);
+  if(any(id.xy>=size)){return;}
+  let uv=(vec2f(id.xy)+.5)/vec2f(size);
+  var light=vec3f(0.);
+  for(var j=-1;j<=1;j++){
+    for(var i=-1;i<=1;i++){
+      let p=uv+vec2f(f32(i),f32(j))*.65/vec2f(size);
+      let c=textureSampleLevel(src,linearSampler,p,0.).rgb;
+      let y=dot(c,vec3f(.24,.67,.09));
+      let ember=smoothstep(.26,.62,c.r-c.b)*smoothstep(.69,.94,c.r);
+      light+=c*c*max(ember,smoothstep(.74,1.,y));
+    }
+  }
+  textureStore(dst,vec2i(id.xy),vec4f(light/9.,1.));
+}`;
+const filmWGSL=`
+struct Params {size:vec2f,time:f32,night:f32,wet:f32,shock:f32,flash:f32,detail:f32}
+@group(0) @binding(0) var pic:texture_2d<f32>;
+@group(0) @binding(1) var glow:texture_2d<f32>;
+@group(0) @binding(2) var linearSampler:sampler;
+@group(0) @binding(3) var<uniform> p:Params;
+@vertex fn vert(@builtin(vertex_index) index:u32)->@builtin(position) vec4f{
+  let x=f32(index&1u)*4.-1.;
+  let y=f32(index>>1u)*4.-1.;
+  return vec4f(x,y,0.,1.);
+}
+fn noise(v:vec2f)->f32{return fract(52.982*fract(dot(v,vec2f(.06711056,.00583715))));}
+fn readColor(uv:vec2f)->vec3f{return textureSampleLevel(pic,linearSampler,uv,0.).rgb;}
+fn haze(uv:vec2f)->vec3f{return textureSampleLevel(glow,linearSampler,uv,0.).rgb;}
+@fragment fn frag(@builtin(position) pos:vec4f)->@location(0) vec4f{
+  var uv=pos.xy/p.size;
+  let st=uv*2.-1.;
+  let edge=dot(st,st);
+  var glint=0.;
+  if(p.wet>.002 && edge>.09){
+    let s=vec2f(p.size.x/p.size.y,1.)*13.;
+    let v=uv*s+vec2f(0.,-p.time*.39);
+    let cell=floor(v);
+    let seed=noise(cell);
+    var d=fract(v)-.24-.51*vec2f(noise(cell+14.),noise(cell+26.));
+    d.y*=.74;
+    let r=.037+.149*seed*seed;
+    let m=p.wet*smoothstep(.09,.53,edge)*(1.-smoothstep(.70,1.,length(d)/r));
+    uv+=d/s*m*1.74;
+    glint=m*(.38*pow(max(0.,dot(d/r,vec2f(-.52,-.85))),3.)-.055);
+  }
+  var c=readColor(uv);
+  if(p.shock>.017){
+    let push=st*(.00055+.0031*p.shock);
+    c=mix(c,(readColor(uv+push)+readColor(uv-push*.72))*.5,min(.71,p.shock*(.34+edge*.45)));
+  }else if(p.detail>0.){
+    let v=vec2f(.85)/p.size;
+    let mean=(readColor(uv+v)+readColor(uv-v)+readColor(uv+vec2f(-v.x,v.y))+readColor(uv+vec2f(v.x,-v.y)))*.25;
+    c+=clamp((c-mean)*p.detail,vec3f(-.024),vec3f(.024));
+  }
+  let l=dot(c,vec3f(.24,.67,.09));
+  let heat=smoothstep(.19,.58,c.r-c.b)*smoothstep(.62,.99,c.r);
+  c=mix(vec3f(l),c,clamp(.64+.16*p.night-.29*p.shock+.23*heat,.2,1.));
+  c=(c-.38)*mix(1.15,1.055,p.night)+.36;
+  c+=mix(vec3f(.012,.034,.039),vec3f(.030,.020,-.012),smoothstep(.12,.76,l));
+  c+=p.night*vec3f(.012,.022,.033)+glint+p.flash*vec3f(.135,.101,.058);
+  let t=vec2f(6.)/p.size;
+  let bloom=(haze(uv)*2.+haze(uv+t)+haze(uv-t)+haze(uv+vec2f(-t.x,t.y))+haze(uv+vec2f(t.x,-t.y)))/6.;
+  c+=bloom*(1.-clamp(c,vec3f(0.),vec3f(1.)))*(.33+.27*p.night);
+  c*=1.-smoothstep(.1,2.12,edge)*(.34-.11*p.night+.15*p.shock);
+  c+=(noise(pos.xy+floor(p.time*22.)*vec2f(3.87,17.18))-.5)*(.032+.014*p.shock);
+  return vec4f(max(c,vec3f(.013,.019,.021)),1.);
+}`;
+
+export function gpuFilm(container,source){
+  const out=document.createElement('canvas');
+  out.style.pointerEvents='none';
+  const params=new Float32Array(8);
+  let device,ctx,compute,render,sampler,buffer,input,light,groupA,groupB;
+  let started=false,closed=false,ready=false,active=false;
+  function hide(){
+    if(active){out.remove();active=false;}
+    delete container.dataset.postfx;
+  }
+  function stop(error){
+    if(closed)return;
+    closed=true;ready=false;hide();
+    if(error)console.warn('WebGPU compositor unavailable',error.message);
+    ctx?.unconfigure();device?.destroy();
+  }
+  async function start(){
+    const adapter=await navigator.gpu.requestAdapter();
+    if(!adapter||closed)return;
+    if(adapter.info?.isFallbackAdapter||adapter.info?.architecture==='swiftshader'||adapter.isFallbackAdapter)return;
+    const dev=await adapter.requestDevice();
+    if(closed){dev.destroy();return;}
+    device=dev;
+    dev.lost.then(info=>stop(info));
+    dev.addEventListener('uncapturederror',e=>stop(e.error));
+    ctx=out.getContext('webgpu');
+    if(!ctx)return stop();
+    const format=navigator.gpu.getPreferredCanvasFormat();
+    ctx.configure({device,format,alphaMode:'opaque'});
+    const module=dev.createShaderModule({code:filmWGSL});
+    [compute,render]=await Promise.all([
+      dev.createComputePipelineAsync({layout:'auto',compute:{module:dev.createShaderModule({code:glowWGSL}),entryPoint:'glow'}}),
+      dev.createRenderPipelineAsync({layout:'auto',vertex:{module,entryPoint:'vert'},fragment:{module,entryPoint:'frag',targets:[{format}]}})
+    ]);
+    if(closed)return;
+    sampler=dev.createSampler({minFilter:'linear',magFilter:'linear'});
+    buffer=dev.createBuffer({size:32,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+    ready=true;
+  }
+  function allocate(w,h){
+    if(w>device.limits.maxTextureDimension2D||h>device.limits.maxTextureDimension2D)throw Error('Display too large');
+    input?.destroy();light?.destroy();
+    out.width=w;out.height=h;
+    const U=GPUTextureUsage;
+    input=device.createTexture({size:[w,h],format:'rgba8unorm',usage:U.COPY_DST|U.TEXTURE_BINDING|U.RENDER_ATTACHMENT});
+    light=device.createTexture({size:[Math.ceil(w/4),Math.ceil(h/4)],format:'rgba8unorm',usage:U.STORAGE_BINDING|U.TEXTURE_BINDING});
+    const bind=(pipeline,resources)=>device.createBindGroup({layout:pipeline.getBindGroupLayout(0),entries:resources.map((resource,binding)=>({resource,binding}))});
+    const textures=[input.createView(),light.createView(),sampler];
+    groupA=bind(compute,textures);groupB=bind(render,[...textures,{buffer}]);
+  }
+  return {dispose:stop,draw(s,lite,quality){
+    if(closed)return false;
+    if(lite){
+      hide();
+      if(input){input.destroy();light.destroy();input=light=groupA=groupB=null;out.width=out.height=1;}
+      return false;
+    }
+    if(!started){
+      started=true;
+      if(navigator.gpu&&new URLSearchParams(location.search).get('gpu')!=='off')start().catch(stop);
+    }
+    if(!ready)return false;
+    try{
+      const {width:w,height:h}=source;
+      if(!input||w!==out.width||h!==out.height)allocate(w,h);
+      const b=sceneBeats(s),calm=s.reducedMotion;
+      params.set([w,h,calm?0:s.time,+!!s.night,calm?0:b.wet,calm?0:b.shock,calm?0:b.flash,quality==='auto'?0:.21]);
+      const q=device.queue;
+      q.writeBuffer(buffer,0,params);
+      q.copyExternalImageToTexture({source},{texture:input},[w,h]);
+      const encoder=device.createCommandEncoder();
+      const a=encoder.beginComputePass();
+      a.setPipeline(compute);a.setBindGroup(0,groupA);a.dispatchWorkgroups(Math.ceil(w/32),Math.ceil(h/32));a.end();
+      const f=encoder.beginRenderPass({colorAttachments:[{view:ctx.getCurrentTexture().createView(),loadOp:'clear',storeOp:'store'}]});
+      f.setPipeline(render);f.setBindGroup(0,groupB);f.draw(3);f.end();
+      q.submit([encoder.finish()]);
+      if(!active){container.append(out);container.dataset.postfx='webgpu';active=true;}
+      return true;
+    }catch(error){stop(error);return false;}
+  }};
+}

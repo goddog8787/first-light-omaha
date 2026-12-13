@@ -522,7 +522,7 @@ function updateHud(){
   ui.frameMeter.hidden=!options.meter;
   if(options.meter){
     const meter=ui.viewport.dataset;
-    const label=renderer?.hardware?(Number(meter.fps)>0?meter.fps+' FPS':'… FPS')+'  ·  '+meter.resolution:'Canvas';
+    const label=renderer?.hardware?(Number(meter.fps)>0?meter.fps+' FPS':'… FPS')+'  ·  '+meter.resolution+(meter.postfx==='webgpu'?'  ·  GL2+WebGPU':'  ·  GL2'):'Canvas';
     if(ui.frameMeter.textContent!==label)ui.frameMeter.textContent=label;
   }
   ui.clock.textContent=time(s.time);ui.nerve.style.width=s.health+'%';ui.nerve.dataset.low=String(s.health<40);

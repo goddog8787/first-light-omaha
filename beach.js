@@ -1,3 +1,4 @@
+import {gpuFilm} from './gpu-film.js';
 import {createFilm} from './film.js';
 import {pacing} from './pacing.js';
 import {shoreVisibility} from './visibility.js';
@@ -101,7 +102,7 @@ export function createBeach(container,onLoss){
     dispatch:{group:pouch,proxy,size:[.63,.51,.57]},
   }).catch(()=>{});
   const visibility=shoreVisibility(scene);
-  const pace=pacing(),film=createFilm(renderer);
+  const pace=pacing(),film=createFilm(renderer),fx=gpuFilm(container,canvas);
   let currentQuality='',baseRatio=1,currentRatio=1,reportAt=0;
   let lite=null;
   function selectDetail(){
@@ -184,7 +185,7 @@ export function createBeach(container,onLoss){
       renderer.shadowMap.needsUpdate=true;
     }
     renderer.render(scene,view);
-    film.draw(state,lite);
+    if(!fx.draw(state,lite,currentQuality))film.draw(state,lite);
   }
   const sunOffset=new T.Vector3(...sunDirection).multiplyScalar(45);
   function release(root){
@@ -200,7 +201,7 @@ export function createBeach(container,onLoss){
     });
   }
   return {hardware:true,canvas,resize,render,dispose(){
-    film.dispose();visibility.dispose();flotilla.dispose();harbor.dispose();coast.dispose();delete container.dataset.infantry;delete container.dataset.coast;canvas.remove();sun.shadow.map?.dispose();
+    fx.dispose();film.dispose();visibility.dispose();flotilla.dispose();harbor.dispose();coast.dispose();delete container.dataset.infantry;delete container.dataset.coast;canvas.remove();sun.shadow.map?.dispose();
     release(scene);renderer.dispose();
   }};
 }

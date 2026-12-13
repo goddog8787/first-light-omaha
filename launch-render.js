@@ -1,4 +1,5 @@
 import {createWeather} from './weather.js';
+import {steps} from './footing.js';
 import * as T from './vendor/three.module.min.js';
 import {mergeGeometries} from './vendor/addons/utils/BufferGeometryUtils.js';
 import {deckY,hinge,rampLength,rampAngle,lampPulse,fleet,boatPose,crewIdentity,passengers,passengerPose,passengerFoot,deckPoint,collapseTime,ease} from './crossing.js';
@@ -254,15 +255,18 @@ export function createLaunches(scene,ready,onFailure){
     });
     silhouettes.visible=!infantry.ready;silhouettes.count=0;
     defenders(state).forEach((a,i)=>{
-      if(silhouettes.visible&&a.visible){
+      if(!a.visible)return;
+      const feet=a.strip?steps(a):null;
+      const y=!a.bunker&&scene.userData.guardFloor?scene.userData.guardFloor(a.x,a.z):a.y;
+      if(silhouettes.visible){
         const n=silhouettes.count++,angle=Math.atan2(camera.position.x+a.x,camera.position.z-a.z);
         const frame=(Math.round((angle+a.yaw)*8/Math.PI)+32)%16;
         silhouettes.geometry.attributes.portrait.setXYZW(n,frame%4*.25,(3-Math.floor(frame/4))*.25,.25,.25);
-        o.position.set(-a.x,a.y,a.z);o.rotation.set(0,angle,a.fall*1.35,'YXZ');
-        o.scale.set(.84,1.67,1);o.updateMatrix();silhouettes.setMatrixAt(n,o.matrix);
+        o.position.set(-a.x,y,a.z);o.rotation.set(0,angle,a.fall*1.35,'YXZ');
+        o.scale.set(.84,1.67+.22*((feet?.left.lift||0)+(feet?.right.lift||0)),1);o.updateMatrix();silhouettes.setMatrixAt(n,o.matrix);
       }
-      if(a.visible)infantry.add(camera,a.x,a.y,a.z,a.yaw,a.fall*(i%2?1.38:-1.36)+(1-a.fall)*a.lean,.08-.09*a.ready-.12*a.firing-.29*a.recoil,1.67+.065*Math.sin(i*7.7),time*(6.4+.7*Math.sin(i*1.4))+i,a.pace,a.brace*(1-a.fall),
-        (1-a.fall)*.15*Math.sin(time*1.23+i),170+i,true,a.firing,0,.47*a.recoil+(1-a.fall)*a.crouch,(1-a.fall)*Math.sin(time*1.91+i));
+      infantry.add(camera,a.x,y,a.z,a.yaw,a.fall*(i%2?1.38:-1.36)+(1-a.fall)*a.lean,.08-.09*a.ready-.12*a.firing-.29*a.recoil,1.67+.065*Math.sin(i*7.7),feet?.phase??(time*(6.4+.7*Math.sin(i*1.4))+i),a.pace,a.brace*(1-a.fall),
+        (1-a.fall)*.15*Math.sin(time*1.23+i),170+i,true,a.firing,0,.47*a.recoil+(1-a.fall)*a.crouch,(1-a.fall)*Math.sin(time*1.91+i),0,0,feet);
     });
     if(silhouettes.visible){silhouettes.instanceMatrix.needsUpdate=true;silhouettes.geometry.attributes.portrait.needsUpdate=true;}
     infantry.end();wakes.end();

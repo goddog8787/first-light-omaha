@@ -1,3 +1,4 @@
+import {plant} from './footing.js';
 import * as T from './vendor/three.module.min.js';
 import {beachSurface} from './terrain.js';
 import {loadModel,discard} from './tripo-models.js';
@@ -11,6 +12,7 @@ varying vec3 localVertex;
 attribute float sleeve;
 
 attribute vec4 movement;
+attribute vec4 bootPlant;
 // Flexion, pelvis offset, shoulder rotation and chest rise in mesh space.
 attribute vec4 posture;
 mat2 bend(float a) { float c=cos(a),s=sin(a);return mat2(c,s,-s,c); }
@@ -38,13 +40,14 @@ vec3 poseInfantry(vec3 v, bool normalOnly){
   float arm=smoothstep(.09,.18,abs(position.x))*smoothstep(.40,.58,position.y)*(1.-smoothstep(.74,.84,position.y));
   float side=mix(-1.,1.,smoothstep(-.035,.035,position.x));
   float stride=sin(movement.x)*movement.y*side;
+  float legStride=bootPlant.x>0.?0.:stride;
   float heel=sleeve<0.?-.151:mix(-.132,.074,step(0.,side));
   vec2 knee=normalOnly?vec2(0.):vec2(.24,heel*.5);
   float shin=leg*(1.-smoothstep(.18,.295,position.y));
-  float push=max(0.,-cos(movement.x)*movement.y*side);
+  float push=bootPlant.x>0.?0.:max(0.,-cos(movement.x)*movement.y*side);
   v.yz=knee+bend((2.*posture.x+push*.74)*shin)*(v.yz-knee);
   vec2 hip=normalOnly?vec2(0.):vec2(.48,0.);
-  v.yz=hip+bend((stride*.60-posture.x-push*.31)*leg)*(v.yz-hip);
+  v.yz=hip+bend((legStride*.60-posture.x-push*.31)*leg)*(v.yz-hip);
   // Rotate each forearm around its own elbow. The mesh and shadow
   // pass share these weights, including the full-detail hands.
   if(hand>0.){
@@ -76,7 +79,7 @@ vec3 poseInfantry(vec3 v, bool normalOnly){
   // off-centre ankles, so rotating at the model origin alone lifts the boots.
   if(position.y<.17){
     float ankle=1.-smoothstep(.053,.17,position.y);
-    float thigh=stride*.60-posture.x-push*.31;
+    float thigh=legStride*.60-posture.x-push*.31;
     float calf=thigh+2.*posture.x+push*.74;
     if(normalOnly)v.yz=bend(-calf*ankle)*v.yz;
     else{
@@ -92,6 +95,14 @@ vec3 poseInfantry(vec3 v, bool normalOnly){
       float legWeight=1.-smoothstep(.10,.52,position.y);
       v.z+=lowPose*legWeight*(.134-.47*heel);
     }
+  }
+  if(bootPlant.x>0. && position.y<.46 && !normalOnly){
+    vec2 foot=position.x<0.?bootPlant.xy:bootPlant.zw;
+    vec2 d=vec2(floor(foot.x/4096.),mod(foot.x,4096.))/2047.-1.;
+    float sole=1.-smoothstep(.085,.46,position.y);
+    v+=sole*vec3(d.x,foot.y,d.y);
+    // Keep crouch flexion at the knees, never in the boot itself.
+    v=mix(position+vec3(d.x,foot.y,d.y),v,smoothstep(.085,.19,position.y));
   }
   return v;
 }`;
@@ -183,7 +194,7 @@ export function createInfantry(scene,ready,onFailure) {
     vertexShader:`varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 v;void main(){gl_FragColor=vec4(.035,.026,.018,.62*pow(max(0.,1.-dot(v,v)),2.));}`,
     transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
-  }),max);
+  }),max*2);
   const foot=new T.Object3D();shade.count=0;shade.frustumCulled=false;scene.add(shade);
   const portraits={},requested=new Set(),variants={},maps={};
   const detailed=()=>quality==='ultra'||quality==='high';
@@ -198,7 +209,7 @@ export function createInfantry(scene,ready,onFailure) {
       weights[j]=key==='ally'?-1:side*(1-smooth(y,.56,.704))*front;
     }
     g.setAttribute('sleeve',new T.BufferAttribute(weights,1));
-    for(const [attr,n] of [['proximity',1],['kit',4],['actionPose',3],['movement',4],['posture',4]]){
+    for(const [attr,n] of [['proximity',1],['kit',4],['actionPose',3],['movement',4],['posture',4],['bootPlant',4]]){
       g.setAttribute(attr,new T.InstancedBufferAttribute(new Float32Array(max*n),n).setUsage(T.DynamicDrawUsage));
     }
     const mesh=new T.InstancedMesh(g,material,max);mesh.count=0;
@@ -264,7 +275,7 @@ export function createInfantry(scene,ready,onFailure) {
       shade.count=0;for(const m of batches)m.count=0;
       for(const m of equipment)m.count=0;
     },
-    add(camera,x,y,z,yaw,roll,pitch,height,phase,pace,brace,head,seed,german=false,firing=0,aboard=0,crouch=0,breath=0,low=0,aim=0){
+    add(camera,x,y,z,yaw,roll,pitch,height,phase,pace,brace,head,seed,german=false,firing=0,aboard=0,crouch=0,breath=0,low=0,aim=0,feet=null){
       if(!readyForFrames)return;
       const distance=(camera.position.x+x)**2+(camera.position.z-z)**2;
       // The ramp is too narrow for steering. Exclude the whole ally batch
@@ -283,7 +294,20 @@ export function createInfantry(scene,ready,onFailure) {
         brace*=1-low;pace*=1-low;crouch=(1-low)*Math.min(1,crouch+low*1.75);
         head*=1-low*.58;
       }
-      if(distance<625&&z>0){
+      const width=.978+.067*Math.sin(seed*40);
+      if(feet&&distance<8100){
+        // Anchor contact darkening to each sole, including distant patrols.
+        const floor=scene.userData.guardFloor||beachSurface;
+        const c=Math.cos(yaw),s=Math.sin(yaw),w=height*width;
+        for(let j=0;j<2;j++){
+          const f=j?feet.right:feet.left,bx=(j?.073:-.11)*w,bz=(j?.074:-.132)*height;
+          const fx=f.x-bx*c+bz*s,fz=f.z+bx*s+bz*c;
+          foot.position.set(-fx,floor(fx,fz)+.019,fz);
+          foot.rotation.y=-yaw;
+          foot.scale.set(.60-f.lift,1,.84-f.lift);
+          foot.updateMatrix();shade.setMatrixAt(shade.count++,foot.matrix);
+        }
+      }else if(distance<625&&z>0){
         const offset=.145-.88*low;
         foot.position.set(-x+Math.sin(yaw)*offset,low?beachSurface(x-offset*Math.sin(yaw),z-offset*Math.cos(yaw))+.034:y+.034,z-Math.cos(yaw)*offset);foot.rotation.y=-yaw;
         foot.scale.set(1.16+pace*.19,1,1.18+pace*.61+1.59*low);foot.updateMatrix();
@@ -292,8 +316,12 @@ export function createInfantry(scene,ready,onFailure) {
       const limit=(quality==='ultra'?19:quality==='high'?15.5:quality==='fast'?5.2:11)*(camera.fov<54?1.48:1);
       const key=german?'guard':'ally',portraitLimit=quality==='ultra'?10:quality==='high'?6:3.5;
       const m=quality!=='fast'&&distance<portraitLimit**2&&portraits[key]&&portraits[key].count<(quality==='ultra'?8:quality==='high'?4:4)?portraits[key]:factions[key][distance<limit*limit?0:1],i=m.count++;
+      const boots=m.geometry.attributes.bootPlant;
+      if(feet){
+        plant(boots,i,feet,x,y,z,yaw,height,width,scene.userData.guardFloor||beachSurface);
+        pitch=roll=0;
+      }else boots.setXYZW(i,0,0,0,0);
       pose.position.set(-x,y,z);pose.rotation.set(pitch,-yaw,roll,'YXZ');
-      const width=.978+.067*Math.sin(seed*40);
       const dye=.5+.49*Math.sin(seed*9.89-1.44);
       m.geometry.attributes.actionPose.setXYZ(i,low,firing,aim);
       m.geometry.attributes.kit.setXYZW(i,german?0:.21*Math.sin(1.63*seed+.7),
@@ -349,6 +377,7 @@ export function createInfantry(scene,ready,onFailure) {
     end(){shade.instanceMatrix.needsUpdate=true;for(const m of equipment){m.instanceMatrix.needsUpdate=true;m.geometry.attributes.proximity.needsUpdate=true;}
       for(const m of batches){
       m.geometry.attributes.proximity.needsUpdate=true;
+      m.geometry.attributes.bootPlant.needsUpdate=true;
       m.geometry.attributes.actionPose.needsUpdate=true;m.geometry.attributes.kit.needsUpdate=true;m.geometry.attributes.posture.needsUpdate=true;m.instanceMatrix.needsUpdate=true;m.geometry.attributes.movement.needsUpdate=true;
       if(m.instanceColor)m.instanceColor.needsUpdate=true;
     }},

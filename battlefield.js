@@ -1,3 +1,4 @@
+import {crossingSeconds} from './crossing.js';
 import {stand,travel,clear,free} from './footpaths.js';
 import {quayGuard} from './convoy.js';
 import {structures} from './harbor-layout.js';
@@ -27,11 +28,19 @@ const lanes=posts.map(([x,z],i)=>{
 const smooth=t=>t*t*(3-2*t);
 function patrol(s,i,t){
   const {home,ends,period}=lanes[i];
-  const u=(t*(s.veteran?1.21:1)/period+i*.6180339)%1;
+  // Ease into normal patrol speed over the final four seconds afloat.
+  // The original clock, positions and difficulty resume exactly at landing.
+  const remaining=Math.max(0,crossingSeconds-t);
+  t+=.58*(remaining<4?remaining*remaining/8:remaining-2);
+  const rate=(s.veteran?1.21:1)/period;
+  const u=(t*rate+i*.6180339)%1;
   const side=u<.5?0:1,v=(u*2)%1;
   const edge=ends[side],r=Math.min(1,Math.min(v,1-v)*2.9);
-  const k=smooth(r),dx=edge.x-home.x,dz=edge.z-home.z;
-  return {x:home.x+k*dx,z:home.z+k*dz,
+  // Pick a shorter reach per complete outing. Changing reach mid-step
+  // would drag the planted foot as the boat approaches the beach.
+  const reach=t+(1-v)/(2*rate)<crossingSeconds?.72:1;
+  const k=smooth(r),dx=(edge.x-home.x)*reach,dz=(edge.z-home.z)*reach;
+  return {x:home.x+k*dx,z:home.z+k*dz,strip:{dx,dz,k,home},
     gait:4*r*(1-r)*Math.min(.82,Math.hypot(dx,dz)*.54),lean:Math.sign(dx)*Math.sin(v*6.283)*.16};
 }
 export function soldier(s,i,height){
@@ -54,7 +63,13 @@ export function soldier(s,i,height){
   const progress=Number.isFinite(down)?Math.min(1,Math.max(0,(s.time-down)/(.53+.056*(i%4)))):0;
   const fall=progress*progress*(3-2*progress);
   const recoil=Math.sin(progress*Math.PI);
-  return {x,y,z,yaw:Number.isFinite(down)?(s.restYaw?.[i]??i*2.4):age>0?(pos.yaw??0):Math.atan2(s.x-x,s.z-z),
+  const strip=!bunker&&!Number.isFinite(down)&&age===0?origin.strip:null;
+  let facing=Math.atan2(s.x-x,s.z-z);
+  if(strip&&s.time<crossingSeconds){
+    const angle=Math.atan2(-strip.home.x,-14-strip.home.z)-facing;
+    facing+=Math.atan2(Math.sin(angle),Math.cos(angle))*smooth(Math.min(1,(crossingSeconds-s.time)/3));
+  }
+  return {x,y,z,strip,yaw:Number.isFinite(down)?(s.restYaw?.[i]??i*2.4):age>0?(pos.yaw??0):facing,
     bunker:!!bunker,pace:route>0?.93:fall?0:origin.gait,ready,crouch,lean:origin.lean,
     firing,brace:hiding?.85:.24+.34*ready,fall,recoil,visible:(present||s.time-down<2.1)&&route<1,active:present&&!Number.isFinite(down)&&!hiding&&age===0};
 }

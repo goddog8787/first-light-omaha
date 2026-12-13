@@ -1,6 +1,7 @@
 import {schedule} from './jobs.js';
 import {createSpray} from './spray.js';
 import {surfaceGLSL} from './swell.js';
+import {terrainSampler} from './footing.js';
 import * as T from './vendor/three.module.min.js';
 import {setDressing} from './tripo-models.js';
 import {passages,vessel} from './convoy.js';
@@ -68,6 +69,21 @@ export function sparseGrid(source,water){
   return reduced;
 }
 
+export function beachGrid(){
+  const seabed=new T.PlaneGeometry(840,260,210,100);
+  seabed.rotateX(-Math.PI/2);
+  const pos=seabed.attributes.position;
+  for(let i=0;i<pos.count;i++){
+    const u=pos.getX(i)/420,v=(pos.getZ(i)+130)/260;
+    // Concentrate terrain samples where the player can walk.
+    const x=Math.sign(u)*(Math.abs(u)*62+358*Math.abs(u)**4);
+    const z=v<.16?-77+v*350:v<.82?-21+(v-.16)*121.21:59+(v-.82)*688.9;
+    pos.setXYZ(i,x,beachSurface(-x,z),z);
+  }
+  seabed.computeVertexNormals();
+  return seabed;
+}
+
 export function buildCoast(scene,ready){
   const cloud=imageMap('dawn.webp',true,true),sand=imageMap('strand.webp',true);
   const noise=imageMap('ripple.webp'),cliff=imageMap('bluff.webp',true,true);
@@ -86,17 +102,7 @@ export function buildCoast(scene,ready){
     }`}));
   sky.renderOrder=3;scene.add(sky);
 
-  const seabed=new T.PlaneGeometry(840,260,210,100);
-  seabed.rotateX(-Math.PI/2);
-  const pos=seabed.attributes.position;
-  for(let i=0;i<pos.count;i++){
-    const u=pos.getX(i)/420,v=(pos.getZ(i)+130)/260;
-    // Concentrate terrain samples where the player can walk.
-    const x=Math.sign(u)*(Math.abs(u)*62+358*Math.abs(u)**4);
-    const z=v<.16?-77+v*350:v<.82?-21+(v-.16)*121.21:59+(v-.82)*688.9;
-    pos.setXYZ(i,x,beachSurface(-x,z),z);
-  }
-  seabed.computeVertexNormals();
+  const seabed=beachGrid();
   const landMat=new T.MeshStandardMaterial({color:0xffffff,map:sand,roughness:.88});
   landMat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,shared);
@@ -305,6 +311,9 @@ export function buildCoast(scene,ready){
     if(alive)ready();
   }).catch(()=>{if(alive)ready();});
   const sandLite=sparseGrid(seabed,false),seaLite=sparseGrid(oceanGeo,true);
+  const width=seabed.parameters.widthSegments+1;
+  const floor=terrainSampler(seabed,width),liteFloor=terrainSampler(sandLite,width);
+  scene.userData.guardFloor=floor;
   // One filtered sky capture per lighting change. The lower hemisphere
   // represents diffuse sand bounce. No reflection pass in the frame loop.
   let probe=null,probeNight=null,probeSize=0,probeFailed=false;
@@ -333,6 +342,7 @@ export function buildCoast(scene,ready){
   }
   return {lightProbe,detail(lite,ultra,keepProbe=false){
     if(!keepProbe&&probe)releaseProbe();
+    scene.userData.guardFloor=lite?liteFloor:floor;
     beach.geometry=lite?sandLite:seabed;water.geometry=lite?seaLite:oceanGeo;
     sand.anisotropy=cliff.anisotropy=lite?2:8;
   },update(camera,state){sky.position.copy(camera.position);shared.clock.value=state.time;shared.moonlit.value=state.night?1:0;
@@ -353,6 +363,7 @@ export function buildCoast(scene,ready){
       shared.launches.value[craft.id].set(-p.x,p.z,-Math.sin(p.yaw),Math.cos(p.yaw));
     }},
     dispose(){
+      delete scene.userData.guardFloor;
       releaseProbe();
       (beach.geometry===seabed?sandLite:seabed).dispose();
       (water.geometry===oceanGeo?seaLite:oceanGeo).dispose();

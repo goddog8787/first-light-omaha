@@ -260,8 +260,8 @@ export function createLaunches(scene,ready){
         o.position.set(-a.x,a.y,a.z);o.rotation.set(0,angle,a.fall*1.35,'YXZ');
         o.scale.set(.84,1.67,1);o.updateMatrix();silhouettes.setMatrixAt(n,o.matrix);
       }
-      if(a.visible)infantry.add(camera,a.x,a.y,a.z,a.yaw,a.fall*(i%2?1.38:-1.36),.08-.12*a.firing-.29*a.recoil,1.67+.065*Math.sin(i*7.7),time*(6.4+.7*Math.sin(i*1.4))+i,a.pace,a.brace*(1-a.fall),
-        (1-a.fall)*.15*Math.sin(time*1.23+i),170+i,true,a.firing,0,.47*a.recoil+(1-a.fall)*(.12+.44*a.brace),(1-a.fall)*Math.sin(time*1.91+i));
+      if(a.visible)infantry.add(camera,a.x,a.y,a.z,a.yaw,a.fall*(i%2?1.38:-1.36)+(1-a.fall)*a.lean,.08-.09*a.ready-.12*a.firing-.29*a.recoil,1.67+.065*Math.sin(i*7.7),time*(6.4+.7*Math.sin(i*1.4))+i,a.pace,a.brace*(1-a.fall),
+        (1-a.fall)*.15*Math.sin(time*1.23+i),170+i,true,a.firing,0,.47*a.recoil+(1-a.fall)*a.crouch,(1-a.fall)*Math.sin(time*1.91+i));
     });
     if(silhouettes.visible){silhouettes.instanceMatrix.needsUpdate=true;silhouettes.geometry.attributes.portrait.needsUpdate=true;}
     infantry.end();wakes.end();

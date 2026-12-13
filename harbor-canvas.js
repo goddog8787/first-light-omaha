@@ -71,13 +71,13 @@ export function appendHarbor(camera,state,w,h,draw,box){
   }
   defenders(state).forEach((a,i)=>{
     if(!a.visible)return;
-    const q=1-a.fall*.76,y=a.y,step=Math.sin(state.time*7+i)*a.pace;
+    const q=(1-a.fall*.76)*(1-.24*a.crouch),y=a.y,step=Math.sin(state.time*7+i)*a.pace;
     const x=a.x+a.fall*.4,z=a.z;
     box(x,y+q*1.02,z,.48,.70*q,.30,'#56615c');
     box(x,y+q*1.52,z,.32,.27*q,.31,'#555c55');
     for(const side of [-1,1]){
       line([x+side*.14,y+q*.78,z],[x+side*.16,y+.08,z+side*step*.35],.16,'#505851');
-      line([x+side*.21,y+q*1.24,z],[x+side*.18,y+q*(.93+a.firing*.27),z-.22],.13,'#62695e');
+      line([x+side*.21,y+q*1.24,z],[x+side*.18,y+q*(.93+.20*a.ready+a.firing*.27),z-.22],.13,'#62695e');
     }
   });
   for(const p of state.projectiles){

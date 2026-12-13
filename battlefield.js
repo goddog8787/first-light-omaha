@@ -1,4 +1,4 @@
-import {stand,travel} from './footpaths.js';
+import {stand,travel,clear,free} from './footpaths.js';
 import {quayGuard} from './convoy.js';
 // Fictional cast positions in the playable set. Heights are sampled at runtime.
 export const posts=[
@@ -7,24 +7,50 @@ export const posts=[
   [-10.2,40],[-3.2,39],[4.3,39.5],[12.4,41.2],[17.3,44],[21.4,46.2],
   [11,6],[30,3],[13.4,11],[10.8,3],[28.5,6],[13,14]
 ];
+// Each actor has a short, obstacle-checked strip. Restrict the whole strip,
+// not just the end poses, to keep the silhouettes out of the scenery.
+const lanes=posts.map(([x,z],i)=>{
+  const home=stand(x,z);
+  const ends=[-1,1].map(side=>{
+    for(const d of [1.42,1.04,.71,.4])for(const dz of [.33,-.26,0]){
+      const p={x:home.x+side*d,z:home.z+dz*d};
+      if(free(p.x,p.z)&&clear(home,p))return p;
+    }
+    return home;
+  });
+  return {home,ends,period:3.75+1.85*(.5+.5*Math.sin(i*13.7))};
+});
+const smooth=t=>t*t*(3-2*t);
+function patrol(s,i,t){
+  const {home,ends,period}=lanes[i];
+  const u=(t*(s.veteran?1.21:1)/period+i*.6180339)%1;
+  const side=u<.5?0:1,v=(u*2)%1;
+  const edge=ends[side],r=Math.min(1,Math.min(v,1-v)*2.9);
+  const k=smooth(r),dx=edge.x-home.x,dz=edge.z-home.z;
+  return {x:home.x+k*dx,z:home.z+k*dz,
+    gait:4*r*(1-r)*Math.min(.82,Math.hypot(dx,dz)*.54),lean:Math.sign(dx)*Math.sin(v*6.283)*.16};
+}
 export function soldier(s,i,height){
-  const [px,pz]=posts[i],down=s.defeated[i];
+  const [,pz]=posts[i],down=s.defeated[i];
   const reinforcement=i>=18;
   const present=!reinforcement||quayGuard(s,i);
   const end=!reinforcement&&Number.isFinite(s.retreatAt)?s.retreatAt:Infinity;
   const age=Math.max(0,s.time-end-i*.045),route=Number.isFinite(down)?0:Math.min(1,age/3.6);
-  const shift=Math.sin(Math.min(s.time,down,end+i*.045)*.78+i*2)*.82;
-  const origin={x:px+shift,z:pz};
-  const pos=route?travel(s,400+i,origin,{x:origin.x+(i%2?4:-3),z:pz+9},route):stand(origin.x,origin.z);
+  const origin=patrol(s,i,Math.min(s.time,down,end+i*.045));
+  const pos=route?travel(s,400+i,origin,{x:origin.x+(i%2?4:-3),z:pz+9},route):origin;
   const {x,z}=pos;
   const y=height(x,z),firing=Math.max(0,1-(s.time-s.firedAt[i])/.42);
   const hiding=s.quietUntil[i]>s.time;
+  const ready=s.windup?.id===i&&!hiding&&!Number.isFinite(down)?smooth(Math.min(1,(s.time-s.windup.start)/.22)):0;
+  const left=s.quietUntil[i]-s.time;
+  const hide=hiding?smooth(Math.min(1,left*4,Math.max(0,((s.veteran?1.23:1.9)-left)*7))):0;
+  const crouch=hide*.69+(.10+.11*(1+Math.cos(s.time*1.7+i*2.3)))*(1-ready)*(1-hide)*(1-origin.gait);
   const progress=Number.isFinite(down)?Math.min(1,Math.max(0,(s.time-down)/(.53+.056*(i%4)))):0;
   const fall=progress*progress*(3-2*progress);
   const recoil=Math.sin(progress*Math.PI);
   return {x,y,z,yaw:Number.isFinite(down)?(s.restYaw?.[i]??i*2.4):age>0?(pos.yaw??0):Math.atan2(s.x-x,s.z-z),
-    pace:route>0?.93:hiding||fall?0:Math.abs(Math.cos(s.time*.78+i*2))*.36,
-    firing,brace:hiding?.85:.22,fall,recoil,visible:(present||s.time-down<2.1)&&route<1,active:present&&!Number.isFinite(down)&&!hiding&&age===0};
+    pace:route>0?.93:fall?0:origin.gait,ready,crouch,lean:origin.lean,
+    firing,brace:hiding?.85:.24+.34*ready,fall,recoil,visible:(present||s.time-down<2.1)&&route<1,active:present&&!Number.isFinite(down)&&!hiding&&age===0};
 }
 // Slab intersection of a finite segment and an axis-aligned piece of scenery.
 export function intersectsBox(a,b,box){

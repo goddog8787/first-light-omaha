@@ -1,4 +1,4 @@
-import {plume} from './glints.js';
+import {plume,surfaceCloud} from './glints.js';
 import * as T from './vendor/three.module.min.js';
 import {setDressing} from './tripo-models.js';
 import {mergeGeometries} from './vendor/addons/utils/BufferGeometryUtils.js';
@@ -354,8 +354,8 @@ export function createHarbor(scene) {
     const turn=key!=='mortar';
     dressing.place(key,[{x:p.x,z:p.z,width:turn?p.d:p.w,depth:turn?p.w:p.d,height:p.h,yaw:turn?Math.PI/2:0}],key==='tank'?tankProxy:null);
   }
+  const contactCloud=surfaceCloud(scene);
   const bursts=Array.from({length:10},()=>plume(scene));
-  const impact=plume(scene);
   const trace=new T.BufferGeometry(),lines=new Float32Array(bursts.length*6);
   trace.setAttribute('position',new T.BufferAttribute(lines,3).setUsage(T.DynamicDrawUsage));
   const streak=new T.LineSegments(trace,new T.LineBasicMaterial({color:0xffdda7,transparent:true,opacity:.78,depthWrite:false}));
@@ -389,19 +389,23 @@ export function createHarbor(scene) {
       cloth.needsUpdate=true;flagGeo.computeVertexNormals();
     }
     const freshHit=s.hits.at(-1);
-    const hit=Number.isFinite(s.gateAt)&&s.time-s.gateAt<1.15?{at:s.gateAt,x:3.6,z:32,source:1}:freshHit,age=hit?s.time-hit.at:9;
-    debris.visible=!!hit&&age>=0&&age<1.15;
+    contactCloud(s);
+    const mark=s.scenery;
+    const latest=mark&&mark.at>(freshHit?.at??-1)?mark:freshHit;
+    const hit=Number.isFinite(s.gateAt)&&s.time-s.gateAt<1.15?{at:s.gateAt,x:3.6,z:32,source:1}:latest;
+    const age=hit?s.time-hit.at:9,local=!!hit?.material,life=local?.52:1.15;
+    debris.visible=!!hit&&age>=0&&age<life&&!(local&&s.reducedMotion);
     if(debris.visible){
-      const deck=deckHeight(hit.x,hit.z),sea=deck==null&&hit.z<1;
-      const floor=deck??(sea?.11:beachSurface(hit.x,hit.z));
-      dustMat.uniforms.tint.value.set(sea?'#c4d8db':deck!=null?'#af9983':'#a39a82');
-      dustMat.uniforms.alpha.value=(1-age/1.15)*(sea?.82:.62);
+      const deck=deckHeight(hit.x,hit.z),sea=local?hit.material==='water':deck==null&&hit.z<1;
+      const floor=local?hit.y:deck??(sea?.11:beachSurface(hit.x,hit.z));
+      dustMat.uniforms.tint.value.set(sea?'#c4d8db':hit.material==='stone'?'#aaa69e':deck!=null?'#af9983':'#a39a82');
+      dustMat.uniforms.alpha.value=(1-age/life)*(sea?.82:.62);
       for(let i=0;i<24;i++){
-        const a=i*2.399+hit.source,spread=age*(.28+(i%5)*.17);
+        const a=i*2.399+hit.source,spread=age*(.28+(i%5)*.17)*(local?.71:1);
         drops[i*3]=-hit.x+Math.cos(a)*spread;
-        drops[i*3+1]=floor+Math.max(0,age*(2.5+i%6*.54)-3.85*age*age);
+        drops[i*3+1]=floor+Math.max(0,age*(2.5+i%6*.54)*(local?(sea?.73:.42):1)-3.85*age*age);
         drops[i*3+2]=hit.z+Math.sin(a)*spread;
-        sizes[i]=(sea?17:29)*(1+age*.75)*(1+(i%3)*.32);
+        sizes[i]=(local?(sea?13:16):sea?17:29)*(1+age*.75)*(1+(i%3)*.32);
       }
       grainGeo.attributes.position.needsUpdate=true;grainGeo.attributes.radius.needsUpdate=true;
     }
@@ -412,8 +416,6 @@ export function createHarbor(scene) {
       draw(p?s.time-p.at:1,-(o?.x??0),o?.y,o?.z,p?.burst?1.34:.84,p?.at,s.reducedMotion,
         p?.k!=null?0xffce78:0xff994d);
     });
-    const contact=s.lastImpact;
-    impact(contact?s.time-contact.at:1,-(contact?.x??0),contact?.y,contact?.z,.31,s.shots,s.reducedMotion,0xffdfaf);
     const flying=recent.filter(p=>s.time-p.at<=p.duration);
     streak.visible=flying.length>0;
     trace.setDrawRange(0,Math.min(bursts.length,flying.length)*2);

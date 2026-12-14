@@ -11,7 +11,7 @@ export function crossingAudio(ctx,noise){
   const ringing=ctx.createOscillator(),ringVolume=ctx.createGain();
   ringing.frequency.value=1920;ringVolume.gain.value=0;
   ringing.connect(ringVolume).connect(master);ringing.start();
-  let foot=0,breath=0,lastCue=-1;
+  let foot=0,breath=0,lastCue=-1,landAt=-10;
   // Air, gravel, water and distant rumble. Reuse the noise buffer throughout.
   function texture(when,pan,duration,f0,f1,volume,width=.64,attack=.008){
     const source=ctx.createBufferSource(),bp=ctx.createBiquadFilter(),env=ctx.createGain();
@@ -140,20 +140,32 @@ export function crossingAudio(ctx,noise){
       ring(now,.06,[[90,.56,.21],[161,.41,.117],[337,.37,.06]]);
       texture(now,0,1.1,730,79,.56);
     }
-    const speed=scene.grounded&&!onBoat?scene.move:0;
-    const wading=scene.z<0&&scene.phase==='wall';
-    const prev=foot;
-    foot+=dt*speed*(wading?2.42:scene.aim>0.4?2.08:3.15);
-    if(Math.floor(foot)!==Math.floor(prev)){
-      const side=Math.floor(foot)%2?.17:-.17;
-      const timber=scene.phase==='convoy';
-      texture(now,side,.24,timber?210:142,78,.41);
-      texture(now+.029,side,wading?.46:.22,wading?1660:1020,340,wading?.27:.14,.63,.036);
-      if(timber)knock(now,side);
-    }
-    breath+=dt*(.37+.27*speed);
-    if(breath>=1){
-      breath--;
+    const gait=scene.bodyMotion;
+    const speed=gait?.pace??0;
+    if(gait){
+      const n=Math.floor(gait.steps),land=gait.landAt>landAt&&t-gait.landAt<.15;
+      if(land||n>foot){
+        const side=land?0:n%2?.17:-.17,material=gait.surface;
+        const level=land?1+.56*gait.weight:.48+.54*speed;
+        const variation=1+.09*Math.sin(n*4.51+t);
+        texture(now,side,.23,(material==='wood'?212:142)*variation,74,.37*level);
+        if(material==='water'){
+          texture(now+.02,side,.47,1820*variation,360,.31*level,.67,.038);
+          texture(now+.092,-side,.26,2910,900,.108*level);
+        }else if(material==='wood'){
+          knock(now,side);
+          texture(now+.018,side,.16,795*variation,390,.13*level);
+        }else{
+          const sand=material==='sand';
+          texture(now+.026,side,sand?.31:.22,(sand?1270:1860)*variation,390,.19*level,.82,.028);
+        }
+        if(land)texture(now+.035,0,.31,126,54,.46*level);
+      }
+      foot=n;landAt=gait.landAt;
+    }else{foot=0;landAt=-10;}
+    const prevBreath=breath;
+    breath=gait?gait.breath:breath+dt*.31;
+    if(Math.floor(breath)>Math.floor(prevBreath)){
       const level=.041+.047*speed+.038*stunned;
       texture(now,.07,.68,560,1050,level,.98,.17);
       texture(now+.51,-.08,1.01,846,379,level*1.69,.94,.105);
@@ -190,12 +202,19 @@ export function crossingAudio(ctx,noise){
   }
   // Shape one event per visual cue, with distance-dependent brightness,
   // stereo reflections and a short low transient. No fetched audio samples.
-  function report(pan,range,tone,gain){
-    const now=ctx.currentTime,near=1/(1+.032*range);
+  function report(pan,range,tone,gain,place){
+    const now=ctx.currentTime+Math.min(.19,range*.0028),near=1/(1+.032*range);
     const level=gain*(.23+.77*near),tilt=tone*(.58+.42*near);
     texture(now,pan,.091,4750*tilt,540*tilt,level,.51,.002);
     texture(now+.002,pan,.29,530*tilt,81*tilt,level*1.24,.65,.004);
-    texture(now+.054,-pan*.54,.54,1150*tilt,135,level*.31,.57,.02);
+    // Shorter, brighter reflections near the wall. Softer tails on the open shore.
+    const stone=place==='gate'||place==='head',boards=place==='quay'||place==='convoy';
+    const echo=stone?.044:boards?.084:.139;
+    texture(now+echo,-pan*.54,stone?.48:.69,(stone?1760:1120)*tilt,135,level*(stone?.41:.24),.57,.02);
+    if(place){
+      texture(now+echo*1.7,stone?.42:-.33,.84,boards?740:960,144,level*.18,.82,.04);
+      texture(now+.012,.06,.17,225*tilt,60,level*.84,.72,.005);
+    }
     if(range<12){
       ring(now+.008,pan,[[110*tone,.18,.13*level],[174*tone,.13,.06*level]]);
       texture(now+.13,pan*.26,.64,560,126,level*.14,.55,.042);
@@ -269,8 +288,19 @@ export function crossingAudio(ctx,noise){
     },
     emptyChime(){texture(ctx.currentTime+.105,.18,.105,830,360,.105);},
     volley(pan,group=false,d=20){report(pan,d,group?.82:1.08,group?.32:.38);},
-    reply(kit,n){report(.055,0,kit.tone*(1+.035*Math.sin(n*7.1)),.54);},
+    reply(kit,n,place='wall'){report(.055,0,kit.tone*(1+.047*Math.sin(n*7.1)),.59,place);},
     support(pan,d=10){report(pan,d,1.18,.27);},
+    surface({distance,material}){
+      const t=ctx.currentTime+.024+.0048*distance,level=.27/(1+.074*distance);
+      if(material==='water'){
+        texture(t,.03,.45,2180,370,level,.71,.023);
+        texture(t+.071,-.09,.26,3090,890,level*.5);
+      }else{
+        const hard=material==='stone'||material==='wood';
+        texture(t,0,hard?.14:.32,hard?3220:1210,280,level,.63,.006);
+        if(material==='wood')ring(t,.12,[[202,.12,level*.45],[364,.084,level*.24]]);
+      }
+    },
     refill(kit){
       const t=ctx.currentTime;
       texture(t,-.17,.18,1640,480,.083);
@@ -282,7 +312,7 @@ export function crossingAudio(ctx,noise){
       ring(ctx.currentTime+.035,0,[[1480,.39,.19],[2968,.19,.07],[4490,.095,.022]]);
     },
     heartbeat(){for(const d of [0,.17])ring(ctx.currentTime+d,0,[[68,.18,.055],[94,.09,.024]]);},
-    reset(){nextFar=nextSea=nextNear=0;roll=-1;fly.gain.setTargetAtTime(0,ctx.currentTime,.02);last=-1;active=false;lastCue=-1;foot=breath=0;},mute(){active=false;
+    reset(){nextFar=nextSea=nextNear=0;roll=-1;fly.gain.setTargetAtTime(0,ctx.currentTime,.02);last=-1;active=false;lastCue=-1;foot=breath=0;landAt=-10;},mute(){active=false;
       ringVolume.gain.setTargetAtTime(0,ctx.currentTime,.014);mix.gain.setTargetAtTime(0,ctx.currentTime,.035);},
     unmute(){active=true;mix.gain.setTargetAtTime(.75,ctx.currentTime,.09);},
     update(t,onBoat,scene,beats,yaw){

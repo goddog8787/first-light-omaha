@@ -1,4 +1,4 @@
-import {hitOpacity,recoil} from './feedback.js';
+import {hitOpacity,recoil,bodyMotion,scenery} from './feedback.js';
 import {armory} from './armory.js';
 import {primeOpening} from './opening.js';
 import {sceneBeats} from './strand-beats.js';
@@ -689,10 +689,18 @@ function frame(now){
     const shots=state.shots;
     input.yaw=camera.yaw;input.pitch=camera.pitch;
     events.push(...step(state,dt/steps,input));
+    if(state.shots!==shots){
+      const contact=scenery(state,input.yaw,input.pitch);
+      if(contact){
+        state.scenery=contact;
+        if(options.sound)soundscape?.surface(contact);
+      }
+    }
     recoil(state,camera,dt/steps,state.shots!==shots,options.motion);
     input.fire=holding;input.jump=input.reload=input.flare=false;
   }
   if(steps)firePress=jumpPress=reloadPress=flarePress=false;
+  bodyMotion(state,camera,dt);
   state.night=options.night;camera.fov=63-21*state.aim;
   if(state.phase==='boat')introBeat();
   const undertow=state.time>=27.82&&state.time-dt<27.82;
@@ -715,7 +723,7 @@ function frame(now){
       if(cue&&options.sound)soundscape?.volley(Math.sin(hitAngle(cue.origin,state.x,state.z,camera.yaw)),mg,Math.hypot(cue.origin.x-state.x,cue.origin.z-state.z));
       continue;
     }
-    if(event==='returnFire'){statsAt=0;if(options.sound)soundscape?.reply(state.kit,state.shots);continue;}
+    if(event==='returnFire'){statsAt=0;if(options.sound)soundscape?.reply(state.kit,state.shots,state.phase);continue;}
     if(event==='refillStart'){if(options.sound)soundscape?.refill(state.kit);continue;}
     if(event==='bodyHit'||event==='finishHit')continue;
     if(event==='headHit'){if(options.sound)soundscape?.ding();continue;}
@@ -730,6 +738,8 @@ function frame(now){
   }
   if(state.time>noticeUntil&&ui.spoken.textContent)ui.spoken.textContent='';
   const shake=options.motion?0:state.shake;
+  const gait=state.bodyMotion,phase=(gait?.steps??0)*Math.PI;
+  const walk=(gait?.pace??0)*(1-.66*state.aim);
   const boat=state.phase==='boat';camera.quiet=options.motion;state.reducedMotion=options.motion;
   if(boat){
     const eye=passengerEye(state,options.motion,input.steady);
@@ -737,7 +747,7 @@ function frame(now){
   }else{
     camera.x=state.x;camera.z=state.z;camera.roll=0;camera.deckPitch=0;
     camera.y=(state.physicalY??walkingSurface(state.x,state.z))+1.66+
-      (options.motion?0:Math.sin(state.time*8.6)*state.move*.018+Math.cos(state.time*31)*shake*.07);
+      (options.motion?0:-Math.cos(2*phase)*walk*.023-.107*(gait?.dip??0)+Math.cos(state.time*31)*shake*.07);
   }
   if(state.phase==='won'&&!input.x&&!input.z&&!options.motion){
     const flag=state.convoy?vessel(state):{x:11.5,z:46},k=1-Math.exp(-dt*1.65);
@@ -752,10 +762,9 @@ function frame(now){
     camera.y-=dip*.56;
     camera.roll+=hold*(beats.kick*.034+dip*.041);
     camera.deckPitch+=hold*(beats.kick*.037-dip*.071);
-    if(!boat){
-      const moving=state.move*(state.grounded?1:0);
-      camera.roll+=.009*hold*moving*Math.sin(t*9.75);
-      camera.deckPitch+=.005*hold*moving*Math.sin(t*19.5);
+    if(gait){
+      camera.roll+=hold*(.011*walk*Math.sin(phase)-.018*gait.lean)+(state.recoil?.roll??0);
+      camera.deckPitch+=hold*(.005*walk*Math.sin(phase*2)-.022*gait.dip);
     }
   }
   if(options.sound)soundscape?.update(state.time,boat,state,beats,camera.yaw);

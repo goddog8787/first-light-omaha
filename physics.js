@@ -74,6 +74,10 @@ export async function createPhysics(){
   const poses=crates.map(p=>({...p,rotation:{x:0,y:0,z:0,w:1}}));
 
   return {
+    sceneDistance(origin,direction,limit){
+      const ray=new RAPIER.Ray(origin,direction);
+      return world.castRay(ray,limit,true,undefined,undefined,collider,body)?.timeOfImpact??Infinity;
+    },
     obstructed(a,b){
       const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,len=Math.hypot(dx,dy,dz);
       if(len<.06)return false;

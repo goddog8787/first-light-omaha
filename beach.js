@@ -92,7 +92,7 @@ export function createBeach(container,onLoss){
   scene.add(sun,sun.target);
   const flare=new T.PointLight(0xffc785,0,44,1.4);
   const spark=new T.Mesh(new T.SphereGeometry(.18,12,8),new T.MeshBasicMaterial({color:0xffedc3}));
-  flare.visible=false;flare.add(spark);scene.add(flare);
+  spark.visible=false;flare.add(spark);scene.add(flare);
   const view=new T.PerspectiveCamera(63,1,.095,500);
   const coast=buildCoast(scene,()=>{
     container.dataset.coast='strand';renderer.shadowMap.needsUpdate=true;
@@ -169,8 +169,10 @@ export function createBeach(container,onLoss){
     }
 
     const age=state.time-state.flareAt;
-    flare.visible=age>=0&&age<7;
-    if(flare.visible){
+    // Keep one fixed light count so repeated flashes never trigger shader relinking.
+    spark.visible=age>=0&&age<7;
+    if(spark.visible){
+      flare.color.setHex(0xffc785);flare.distance=44;
       flare.position.set(-state.flareX+age*.24,4+Math.min(1,age*2)*8-age*.41,state.flareZ);
       flare.intensity=140*(1-age/7);
     }
@@ -199,6 +201,15 @@ export function createBeach(container,onLoss){
     }
     view.lookAt(-x-Math.sin(camera.yaw)*q,y+Math.sin(camera.pitch+(camera.deckPitch??0)),z+Math.cos(camera.yaw)*q);
     view.rotateZ(camera.roll??0);
+    if(!spark.visible){
+      const elapsed=state.time-state.flashAt;
+      flare.intensity=0;
+      if(!camera.quiet&&elapsed>=0&&elapsed<.105&&!state.recover){
+        flare.color.setHex(state.kit.color);flare.distance=3.6;
+        view.localToWorld(flare.position.set(.16*(1-state.aim),-.11,-1.18));
+        flare.intensity=(night?1.65:1.12)*Math.exp(-elapsed*33);
+      }
+    }
     flotilla.update(view,state);surfaces.update(view);visibility.update(view,lite);
     harbor.update(state);carried.update(state,camera.quiet);
     updateCases(state);

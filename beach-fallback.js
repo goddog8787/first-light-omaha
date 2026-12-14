@@ -1,3 +1,4 @@
+import {handMotion} from './feedback.js';
 import {vessel,passages,activeLamp,buoys,reel} from './convoy.js';
 import {appendLaunches} from './launch-canvas.js';
 import {canvasCoast} from './strand-canvas.js';
@@ -72,6 +73,13 @@ export function createCanvas(container){
       cloud(-15.35+u*u*5,1.6+9*u,10,1+u*3,1.4+u*3,'32,37,42',.85*(1-u*u));
     }
     cloud(-15.35,1.9,9.4,1,1.38,'255,122,36',.95);
+    const mark=state.scenery;
+    if(mark&&!cam.quiet&&state.time-mark.at<.52){
+      const u=(state.time-mark.at)/.52,water=mark.material==='water';
+      const lift=(water?.39:.18)*Math.sin(u*Math.PI);
+      cloud(mark.x+u*.11,mark.y+lift,mark.z,.08+.2*u,.09+lift,
+        water?'220,235,238':mark.material==='stone'?'175,169,161':'172,151,117',.69*(1-u));
+    }
     if(state.phase==='boat')for(const {at,x,z} of splashes){
       const age=state.time-at;
       if(age<=0||age>1.8)continue;
@@ -98,10 +106,11 @@ export function createCanvas(container){
     for(const f of draw){if(f.paint)f.paint(c);else shape(f.p,tint(f.color,f.light,f.d));}
     if(['wall','gate','head','quay','convoy'].includes(state.phase)&&!state.recover&&prop.naturalWidth){
       const k=state.kit,age=state.time-state.flashAt;
-      const rise=cam.quiet?0:Math.max(0,1-age/.14)*h*.018*k.kick;
-      const x=w/2+h*(.195-.16*state.aim),y=h*.475-rise+(state.reloadUntil?h*.09:0);
+      const {kick,load,adjust,sway,bob}=handMotion(state,cam.quiet);
+      const x=w/2+h*(.195-.16*state.aim+sway-.03*load+.02*adjust);
+      const y=h*(.475-kick*.045+.15*load-.036*adjust-bob);
       c.save();c.filter=k.id==='swift'?'hue-rotate(48deg)':k.id==='frost'?'grayscale(.8) brightness(1.15)':'none';
-      c.drawImage(prop,x,y,h*.805*k.length,h*.525);c.restore();
+      c.translate(x,y);c.rotate(load*.23-.04*kick);c.drawImage(prop,0,0,h*.805*k.length,h*.525);c.restore();
       if(age<.32)canvasFlash(c,x+h*.012,y+h*.19,h*.084*k.length,age,state.shots,'#'+k.color.toString(16).padStart(6,'0'),cam.quiet);
     }
     if(state.night){c.fillStyle=state.time-state.flareAt<7?'rgba(24,33,50,.29)':'rgba(17,29,59,.56)';c.fillRect(0,0,w,h);}

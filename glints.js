@@ -62,17 +62,17 @@ export function plume(parent,close=false){
     const active=age>=0&&age<.46;
     flash.visible=active&&age<.112;
     core.visible=flash.visible&&!quiet&&age<.064;
-    mist.visible=active&&age>.02&&!quiet;
+    mist.visible=!close&&active&&age>.02&&!quiet;
     dust.visible=active&&age<.177&&!quiet;
     if(bloom)bloom.visible=flash.visible&&!quiet;
     if(!active)return;
     const rotation=seed*2.41;
-    const radius=scale*(.99+.12*Math.sin(seed*7.24));
+    const radius=scale*(.92+.16*Math.sin(seed*7.24));
     if(flash.visible){
       const k=age/.112,d=radius*(.85+.39*Math.sin(k*Math.PI))*(quiet?.52:1);
       flash.position.set(x,y,z);flash.scale.set(d*(1.4+.4*aim),d*1.15,1);
       flash.material.color.setHex(color);flash.material.rotation=rotation+k*.45;
-      flash.material.opacity=(1-k*k)*(quiet?.42:1)*(1-.43*aim);
+      flash.material.opacity=(1-k**1.35)*(quiet?.42:1)*(1-.43*aim);
       core.position.copy(flash.position);core.scale.setScalar(.7*d);
       core.material.rotation=-rotation;
       core.material.opacity=Math.max(0,1-age/.064)*(1-.5*aim);
@@ -86,7 +86,7 @@ export function plume(parent,close=false){
       dust.position.set(x,y-radius*.19*u*u,z);
       dust.scale.set(d*(1.2+.27*aim),d*(1-.33*aim),1);dust.material.rotation=rotation;
       dust.material.color.setHex(color).lerp(core.material.color,.36);
-      dust.material.opacity=(1-u)**1.15;
+      dust.material.opacity=(1-u)**1.62;
     }
     if(mist.visible){
       const u=(age-.02)/.44;
@@ -94,5 +94,60 @@ export function plume(parent,close=false){
       mist.scale.setScalar(radius*(.53+u*.97));mist.material.rotation=seed+.66*u;
       mist.material.opacity=.42*Math.sin(Math.PI*Math.sqrt(u))*(1-u);
     }
+  };
+}
+
+// Store each first-person puff in the scene once. A quick turn leaves
+// earlier puffs behind, and successive shots can overlap without popping.
+export function driftingSmoke(scene){
+  const {haze}=textures??=makeTextures();
+  const pool=Array.from({length:5},()=>{
+    const sprite=new T.Sprite(new T.SpriteMaterial({map:haze,transparent:true,depthWrite:false,color:0xc7c7bf}));
+    scene.add(sprite);sprite.visible=false;
+    return {sprite,base:new T.Vector3(),at:-10,scale:0,seed:0};
+  });
+  let last=-1,sequence=0;
+  return (s,source,tip,height,scale,quiet)=>{
+    if(s.time<last||quiet||s.recover||!s.shots){
+      for(const p of pool){p.at=-10;p.sprite.visible=false;}
+    }
+    last=s.time;
+    if(!quiet&&source.visible&&s.shots&&s.time-s.flashAt<.18&&sequence!==s.shots){
+      const p=pool[s.shots%pool.length];
+      p.base.set(0,height,tip-.095);
+      source.localToWorld(p.base);
+      p.at=s.flashAt;p.scale=scale;p.seed=s.shots;
+    }
+    sequence=s.shots;
+    for(const {sprite,base,at,scale:r,seed} of pool){
+      const u=(s.time-at)/.74;
+      sprite.visible=!quiet&&u>0&&u<1;
+      if(!sprite.visible)continue;
+      sprite.position.copy(base);
+      sprite.position.x+=u*(.21+.053*Math.sin(seed));
+      sprite.position.y+=.23*u+.06*Math.sin(u*2.6);
+      const d=r*(.41+1.58*Math.sqrt(u));
+      sprite.scale.set(d*(1+.42*u),d,1);
+      sprite.material.rotation=seed*3.1+u*.83;
+      sprite.material.opacity=(s.night?.17:.31)*Math.sin(Math.PI*Math.sqrt(u))*(1-u);
+    }
+  };
+}
+
+export function surfaceCloud(scene){
+  const {haze}=textures??=makeTextures();
+  const puff=new T.Sprite(new T.SpriteMaterial({map:haze,transparent:true,depthWrite:false}));
+  scene.add(puff);puff.visible=false;
+  return s=>{
+    const mark=s.scenery,u=mark?(s.time-mark.at)/.56:1;
+    puff.visible=u>=0&&u<1&&!s.reducedMotion;
+    if(!puff.visible)return;
+    const wet=mark.material==='water',rise=Math.sin(Math.sqrt(u)*Math.PI);
+    const h=wet?.09+.66*rise:.14+.39*Math.sqrt(u);
+    puff.position.set(-mark.x+u*.11,mark.y+h*.43,mark.z);
+    puff.scale.set(.16+u*.54,h,1);
+    puff.material.rotation=wet?-.12:mark.source+u;
+    puff.material.color.setHex(wet?0xe7f3f9:mark.material==='stone'?0xbdbab5:0xbfa481);
+    puff.material.opacity=(1-u)*.78;
   };
 }

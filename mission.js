@@ -62,7 +62,7 @@ export function clearPath(s,a,b){
   return true;
 }
 const bodyPoint=s=>({x:s.x,y:(s.physicalY??walkingSurface(s.x,s.z))+1.23,z:s.z});
-export function originOf(a){return {x:a.x+Math.sin(a.yaw)*.42,y:a.y+1.24,z:a.z+Math.cos(a.yaw)*.42};}
+export function originOf(a){return a.bunker?{x:a.x,y:a.y+1.24,z:a.z+.12}:{x:a.x+Math.sin(a.yaw)*.42,y:a.y+1.24,z:a.z+Math.cos(a.yaw)*.42};}
 // Only the simulation awards support hits. Both renderers read the same short history.
 function damage(s,id,a,head){
   if(Number.isFinite(s.defeated[id]))return false;
@@ -91,6 +91,7 @@ export function pickGuard(s,eye,yaw,pitch){
     if(Number.isFinite(s.defeated[i]))continue;
     const a=soldier(s,i,beachSurface);
     if(!a.visible)continue;
+    if(a.bunker&&(a.z-eye.z<=.2||Math.abs(eye.x-a.x)>(a.z-eye.z)*1.75))continue;
     const dx=a.x-eye.x,dz=a.drawZ-eye.z,d=dx*sin+dz*cos;
     if(d<.05||d>=nearest)continue;
     const offset=Math.abs(dx*cos-dz*sin);
@@ -234,6 +235,10 @@ function guardTurn(s,target,events){
   s.lastGuard=s.firedAt[id]=s.time;
   events.push('enemyFire');
 }
+export function inBunkerArc(a,pt){
+  const dz=a.z-pt.z;
+  return dz>1.2&&Math.abs(pt.x-a.x)<=dz*1.65;
+}
 function bunkerTurn(s,target,events){
   if(!['wall','gate','head'].includes(s.phase)||s.time<s.nextBurst)return;
   if(!s.burst){
@@ -251,19 +256,19 @@ function bunkerTurn(s,target,events){
           const p=squadAdvance(s,Math.floor(key/seats),key%seats);
           if(!p||p.z>=a.z||p.low>.55)continue;
           const point={x:p.x,y:p.y+1.04,z:p.z};
-          if(clearPath(s,origin,point)){k=key;end=point;break;}
+          if(inBunkerArc(a,point)&&clearPath(s,origin,point)){k=key;end=point;break;}
         }
       }
-      if(k<0&&!clearPath(s,origin,end))continue;
+      if(k<0&&(!inBunkerArc(a,end)||!clearPath(s,origin,end)))continue;
       s.burst={id,k,end,beat:0};s.burstIndex+=n+1;break;
     }
     if(!s.burst)return;
   }
   const b=s.burst,a=soldier(s,b.id,beachSurface),origin=originOf(a);
-  if(!a.active||!clearPath(s,origin,b.end)){s.burst=null;s.nextBurst=s.time+.8;return;}
+  if(!a.active||!inBunkerArc(a,b.end)||!clearPath(s,origin,b.end)){s.burst=null;s.nextBurst=s.time+.8;return;}
   if(!b.beat)events.push('bunkerFire');
   const end={...b.end,x:b.end.x+[-1.25,-.7,0,.85][b.beat]};
-  if(clearPath(s,origin,end)){
+  if(inBunkerArc(a,end)&&clearPath(s,origin,end)){
     if(b.beat)events.push('bunkerEcho');
     s.projectiles.push({id:b.id,origin,end,at:s.time,duration:.28,burst:true,
       casualty:b.k,processed:b.beat!==2});

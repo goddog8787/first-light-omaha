@@ -92,7 +92,7 @@ export function createWeather(scene,cloud){
     if(n>=capacity||opacity<.007)return;
     loc.setXYZW(n,-x,y,z,w);form.setXYZ(n,h,a,kind);tint.setXYZW(n,r,g,b,opacity);n++;
   }
-  const plumes=[[-15.35,10.1,1.26,1],[-22,36,2,.77],[10,50,2.38,.87],[35,23,1.8,.63],[16.4,25.4,1.02,.79],[-37,17,.62,1.12]];
+  const plumes=[[-15.35,10.1,1.26,1],[-22,36,2,.77],[10,50,2.38,.87],[27,39.5,2.0,.70],[16.4,25.4,1.02,.79],[-37,17,.62,1.12]];
   const steps=[];
   function stepSpray(person,index,camera){
     if(person.z>3||person.z< -15||person.pace<.14||person.y>.35||

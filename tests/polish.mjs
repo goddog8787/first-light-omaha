@@ -10,7 +10,7 @@ function aimAt(s,id,head){
   const a=soldier(s,id,beachSurface),zone=hitZones(a,id);
   const y=head==='slit'?zone.split:head?zone.top:zone.split-.28;
   const eye={x:s.x,y:walkingSurface(s.x,s.z)+1.66,z:s.z};
-  const dx=a.x-eye.x,dz=a.z-eye.z;
+  const dx=a.x-eye.x,dz=a.drawZ-eye.z;
   return {eye,yaw:Math.atan2(dx,dz),pitch:Math.atan2(y-eye.y,Math.hypot(dx,dz))};
 }
 
@@ -216,4 +216,31 @@ function aimAt(s,id,head){
   assert.ok(waveRemaining(rush)>=8);
 }
 
-console.log('Polish telemetry, spread dispersion, bunkers/nearMiss, bilingual speechMeta, WebAudio, and Quick Assault passed.');
+// 6. Casemate ridge placement & embrasure firing arc prevent sideways concrete-wall shots
+{
+  const {extent,inBunkerArc}=await import('../mission.js');
+  for(const b of bunkers){
+    assert.ok(b.z>=34,'All bunkers sit on the inland ridge behind beach obstacles: '+JSON.stringify(b));
+    assert.ok(Math.abs(b.x)<=extent.x,'All bunkers stay inside playable map flanks');
+  }
+  const eastId=bunkerStart+2;
+  const s=Object.assign(createMission(true,'dawn'),{
+    phase:'wall',time:45,x:14,z:15,nextSupport:Infinity,nextVolley:Infinity,nextBurst:45,burstIndex:2
+  });
+  const east=soldier(s,eastId,beachSurface);
+  assert.equal(inBunkerArc(east,{x:14,y:1.2,z:15}),true,'Eastern ridge bunker must see beach flank cleanly in front');
+  const q=aimAt(s,eastId,'slit');
+  assert.equal(pickGuard(s,q.eye,q.yaw,q.pitch).target,eastId,'Player can engage relocated eastern bunker cleanly');
+
+  // Flanking beside a bunker's concrete cheek (82 deg sideways) must not trigger bunker bursts
+  const flanker=Object.assign(createMission(true,'dawn'),{
+    phase:'wall',time:45,x:3.5,z:37.5,nextSupport:Infinity,nextVolley:Infinity,nextBurst:45,burstIndex:2
+  });
+  flanker.defeated[bunkerStart]=flanker.defeated[bunkerStart+1]=0;
+  flanker.lost=20;
+  assert.equal(inBunkerArc(east,{x:flanker.x,y:1.5,z:flanker.z}),false,'Side-flank position must be outside casemate arc');
+  for(let i=0;i<30;i++)step(flanker,1/60,idle);
+  assert.equal(flanker.projectiles.length,0,'Casemate must not fire sideways through concrete walls');
+}
+
+console.log('Polish telemetry, spread dispersion, bunkers/nearMiss, bunker arcs, bilingual speechMeta, WebAudio, and Quick Assault passed.');

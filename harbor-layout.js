@@ -65,6 +65,6 @@ export const structures=[
   {x:2.9,z:19.5,w:5.8,d:.85,h:1.1,kind:'wall'},
   {x:28.8,z:12.5,w:5.1,d:5.6,h:3.5,kind:'hut'},
   {x:-22,z:35,w:7.3,d:5.5,h:2.35,kind:'casemate'},
-  {x:38,z:21,w:6.5,d:4.9,h:2.9,kind:'casemate'},
+  {x:27,z:38.5,w:6.5,d:4.9,h:2.9,kind:'casemate'},
   {x:30.8,z:-17.9,w:4.05,d:4.5,h:1.9,kind:'caisson'}
 ];

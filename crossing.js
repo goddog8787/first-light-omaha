@@ -100,17 +100,17 @@ const reactions=actors.map((actor,k)=>{
 export function passengerPose(id,index,t){
   const seat=passengers[index],actor=crewIdentity(id,index),fall=ease((t-collapseTime(id,index))/.67);
   const local=t-actor.delay,phase=t*actor.rate+actor.phase;
-  const tension=ease((local-8.6-id*.17)/.25)*(1-ease((local-13.5-id*.22)/2.8));
+  const tension=ease((local-8.6-id*.17)/.43)*(1-ease((local-13.5-id*.22)/2.8));
   const bend=fall*.95+(1-fall)*(tension*(.09+.09*Math.cos(index))+.036*Math.sin(phase));
   // Release the forward pairs first, leaving a pocket for the player.
   const rear=id===0&&index<6?.53:0;
-  const clear=id>=shoreBoats||Number.isFinite(collapseTime(id,index))?0:Math.max(0,t-20.45-(3.65-seat.z)*.139-id*.10-rear-actor.delay*.31);
-  const distance=Math.min(clear*(1.78+(id===0&&index>=6?.26:0)+.082*(seat.z+1.7)+.064*actor.weight),16-seat.z+3.1*Math.sin(index*2.7));
+  const clear=id>=shoreBoats||Number.isFinite(collapseTime(id,index))?0:Math.max(0,t-20.33-(3.65-seat.z)*.139-id*.10-rear-actor.delay*.31);
+  const distance=Math.min((clear<.24?clear*clear/.48:clear-.12)*(1.78+(id===0&&index>=6?.26:0)+.082*(seat.z+1.7)+.064*actor.weight),16-seat.z+3.1*Math.sin(index*2.7));
   const z=seat.z+fall*.24+distance,off=ease((z-rampEnd)/1.05);
   const gait=distance*(4.15+.65*actor.weight)+actor.phase;
-  const pace=ease(distance/.45)*ease((16-seat.z+3.1*Math.sin(index*2.7)-distance)/.75);
+  const pace=ease(distance/.75)*ease((16-seat.z+3.1*Math.sin(index*2.7)-distance)/.75);
   const walk=Math.sin(gait)*pace;
-  const waiting=(1-fall)*(1-ease(distance/.84)),side=Math.sign(seat.x);
+  const waiting=(1-fall)*(1-ease(distance/1.19)),side=Math.sign(seat.x);
   const sway=Math.sin(phase*.57+actor.phase);
   const cue=reactions[id*seats+index];
   let flinch=0,glance=0,shoulder=0;
@@ -118,9 +118,9 @@ export function passengerPose(id,index,t){
     for(const event of cue.cues){
       const age=t-event.at;
       if(age<0||age>1.65)continue;
-      const shock=event.strength*pulse(age,.135,.21,.51+.49*actor.weight);
+      const shock=event.strength*pulse(age,.245,.32,.64+.49*actor.weight);
       flinch=Math.max(flinch,shock);
-      glance+=event.pan*event.strength*pulse(age-.16,.22,.57,.61);
+      glance+=event.pan*event.strength*pulse(age-.18,.31,.64,.72);
     }
     const check=pulse(t-cue.check,.28,.74,.45);
     const grief=pulse(t-cue.lost,.29,.91,.62);
@@ -130,7 +130,7 @@ export function passengerPose(id,index,t){
     shoulder=(-side*.28*pulse(t-cue.check-.14,.31,.62,.54)+cue.look*.34*grief)*(1-ramp);
     flinch=Math.max(flinch,.46*grief,ramp*(.34+.33*actor.weight));
   }
-  const head=waiting*Math.max(-.93,Math.min(.93,glance+.12*sway))+.055*Math.sin(phase);
+  const head=(1-fall)*(waiting*Math.max(-.93,Math.min(.93,glance+.12*sway))+.055*Math.sin(phase));
   const rest=actor.role===0?.61+.14*sway:actor.role===1?.05:.25+.13*sway;
   const crouch=waiting*Math.min(.94,rest+(.94-rest)*flinch);
   const brace=pace*(.13+.09*actor.weight+.065*Math.cos(gait*2))+waiting*(.07+.42*crouch+.33*flinch+.06*Math.sin(phase));
@@ -153,8 +153,16 @@ export function passengerPose(id,index,t){
 // A continuous raised sole clears the asymmetrical seats in the imported hull.
 export const deckY=.67,hinge=4.44,rampLength=1.28,rampEnd=hinge+rampLength;
 export function rampAngle(id,t){return id<shoreBoats?Math.PI*.5*ease((t-18.4+id*.24)/2.05):0;}
+// The open ramp slopes into the water. Keep its projected length in
+// sync with the walkable surface and both draw paths.
+export const rampDrop=.53;
+export function rampPose(id,t){
+  const k=rampAngle(id,t)*2/Math.PI;
+  return {angle:k*(Math.PI*.5+Math.atan(rampDrop/rampLength)),
+    stretch:1+k*(Math.hypot(rampLength,rampDrop)/rampLength-1)};
+}
 export function passengerFoot(pose,person,beach){
-  const h=deckY+.082*ease((person.z-hinge+.13)/.17);
+  const h=deckY+.082*ease((person.z-hinge+.21)/.26)-rampDrop*clamp01((person.z-hinge)/rampLength);
   if(person.off===0)return h+person.lift;
   const deck=deckPoint(pose,person.x,h,person.z);
   const vertical=Math.max(.75,Math.cos(pose.pitch)*Math.cos(pose.roll));

@@ -1,6 +1,8 @@
+import {structures} from './harbor-layout.js';
+import {flotsam} from './littoral.js';
 import {sceneBeats} from './strand-beats.js';
-import {routeFor,clear,free,giveRoom} from './footpaths.js';
-import {ease,passengerPose,fleet,boatPose,deckPoint,collapseTime,shoreBoats,squadSize,seats} from './crossing.js';
+import {routeFor,nextCorner,clear,free,giveRoom} from './footpaths.js';
+import {ease,passengerPose,passengerFoot,fleet,boatPose,deckPoint,collapseTime,shoreBoats,squadSize,seats} from './crossing.js';
 import {beachSurface} from './terrain.js';
 import {posts,soldier} from './battlefield.js';
 
@@ -34,46 +36,85 @@ function allowed(x,z,stage){
   if(Math.hypot(x-3.6,z-28)<2.4||Math.hypot(x-8.4,z-43.8)<2.6)return false;
   return !posts.some(([a,b])=>Math.abs(a-x)<1.93&&Math.abs(b-z)<1.23);
 }
-// Reserve both ends of a short, unobstructed movement before assigning the next actor.
-function assign(stage,landmark){
-  const used=[];
-  for(const a of cast){
-    const [x,z]=landmark(a),n=a.k+stage*127;
-    let home,other;
-    for(let j=0;j<256;j++){
-      const angle=n*1.23+j*2.39996,d=(.46+noise(n+12)*.21)*Math.sqrt(j+1);
-      const u=x+Math.cos(angle)*d,v=z+Math.sin(angle)*d;
-      if(!allowed(u,v,stage)||used.some(b=>(b.x-u)**2+(b.z-v)**2<2.8))continue;
-      home={x:u,z:v};break;
-    }
-    if(!home)throw Error('No free landing spot for '+n);
-    if(a.i%3!==1)for(let j=0;j<14;j++){
-      const angle=n*3.11+j*2.4,d=1.9+noise(n+33)*2.2;
-      const b={x:home.x+Math.cos(angle)*d,z:home.z+Math.sin(angle)*d};
-      if(!allowed(b.x,b.z,stage)||!clear(home,b)||used.some(c=>sq(c,b)<2.8))continue;
-      other=b;used.push(b);break;
-    }
-    used.push(home);
-    a.stops??=[];a.stops.push({home,other});
+// Generate usable spots from the same objects that block movement.
+// Each landing reserves the spots once per stage, outside the frame loop.
+const shelters=[];
+for(const b of structures){
+  if(!['sandbags','wall','wreck','car','hut','casemate'].includes(b.kind))continue;
+  for(let x=-b.w/2+.28;x<=b.w/2-.24;x+=.54){
+    shelters.push({x:b.x+x,z:b.z-b.d/2-1.99,cover:b.kind});
+  }
+  for(const sign of [-1,1]){
+    shelters.push({x:b.x+sign*(b.w/2+1.56),z:b.z-b.d*.45,cover:b.kind});
   }
 }
-assign(0,({id,i})=>lead[id][Math.floor(i/3)]);
-for(const [j,goals] of [middle,upper,final].entries()){
-  assign(j+1,({id,i,k})=>{
-    const section=Math.floor(i/3);
-    if(id>=4||section===3){
-      const [x,z]=lead[id][section];
-      return [x+(id===5?1:-1)*(j+1),Math.min(27,z+4+j*4)];
+for(const b of flotsam){
+  if(!['Block','Steel','Debris'].includes(b.kind)||Math.abs(b.x)>28)continue;
+  const r=1.37+b.scale*(b.kind==='Debris'?.72:1.1);
+  for(const side of [-1,0,1])shelters.push({x:b.x+side*.86*r,z:b.z-r,cover:b.kind});
+}
+const goals=[null,middle,upper,final];
+const plans=new WeakMap();
+function stops(s,stage){
+  let stages=plans.get(s);
+  if(!stages){stages=[];plans.set(s,stages);}
+  if(stages[stage])return stages[stage];
+  const used=[],out=[],available=shelters.filter(p=>allowed(p.x,p.z,stage));
+  const room=(p,r)=>sq(p,s)>1.8&&!used.some(q=>sq(p,q)<r);
+  for(const a of cast){
+    if(!a.active||s.losses[a.k])continue;
+    const section=Math.floor(a.i/3),n=a.k+stage*127;
+    const [x,z]=stage?goals[stage][(a.id*2+section+stage-1)%8]:lead[a.id][section];
+    let home,other,best=49;
+    for(const p of available){
+      const cost=(p.x-x)**2+(p.z-z)**2+noise(n+p.x)*1.3;
+      if(cost>=best||!room(p,2.04))continue;
+      home=p;best=cost;
     }
-    return goals[(id*2+section+j)%goals.length];
-  });
+    for(let j=0;!home&&j<340;j++){
+      const angle=n*1.23+j*2.39996,d=(.46+noise(n+12)*.21)*Math.sqrt(j+1);
+      const p={x:x+Math.cos(angle)*d,z:z+Math.sin(angle)*d};
+      if(allowed(p.x,p.z,stage)&&room(p,2.18))home=p;
+    }
+    if(!home)throw Error('No free landing spot for '+n);
+    used.push(home);
+    // A second spot must be reachable without cutting through scenery.
+    // Prefer progress into shelter, retaining a short clear alternate path.
+    best=Infinity;
+    function offer(p){
+      const d=sq(home,p);
+      if(d<2.4||d>23||!room(p,1.72)||!clear(home,p))return;
+      const cost=(p.cover?0:6)+Math.abs(d-10)*.21-(p.z-home.z)*.41;
+      if(cost<best){other=p;best=cost;}
+    }
+    for(const p of available)offer(p);
+    if(!other)for(let j=0;j<46;j++){
+      const angle=n*3.11+j*2.4,d=1.64+noise(n+33+j)*2.52;
+      const p={x:home.x+Math.cos(angle)*d,z:home.z+Math.sin(angle)*d};
+      if(allowed(p.x,p.z,stage))offer(p);
+    }
+    // Crowded corners can have no long straight exit. Try a shorter
+    // step along the edge rather than leaving a permanent idle actor.
+    if(!other)for(let j=0;j<108;j++){
+      const angle=n*1.7+j*2.4,d=1.13+(j%5)*.65;
+      const p={x:home.x+Math.cos(angle)*d,z:home.z+Math.sin(angle)*d};
+      if(!allowed(p.x,p.z,stage)||!room(p,1.16)||!clear(home,p))continue;
+      other=p;break;
+    }
+    if(other)used.push(other);
+    out[a.k]={home,other};
+  }
+  // Keep the unused spots available if a partner is lost or the
+  // player's position blocks an upcoming move.
+  out.spare=available.filter(p=>room(p,1.35));
+  return stages[stage]=out;
 }
 function starts(s,a,stage){
-  const delay=a.seed*1.8+Math.floor(a.i/3)*.55;
+  const delay=a.seed*.54+Math.floor(a.i/3)*.48+(a.i%3)*1.52;
   if(!stage)return 28.1+a.seed*1.08+(seats-a.i)*.048;
   if(stage===1)return s.wallAt+delay+a.id*.16;
   if(stage===2)return s.gateAt+.32+delay+a.id*.23;
-  return s.retreatAt+delay*1.54+a.id*.25;
+  return s.retreatAt+delay*1.24+a.id*.25;
 }
 // Keep the handoff to pathfinding on the same diverging track.
 function fanOut(wp,a,r,w){
@@ -94,12 +135,17 @@ function route(s,a,stage){
   if(stage)origin=sample(s,a,stage-1,start);
   else{
     const p=passengerPose(a.id,a.i,start);
-    origin=deckPoint(boatPose(fleet[a.id],start,s),p.x,0,p.z);
+    const hull=boatPose(fleet[a.id],start,s);
+    origin=deckPoint(hull,p.x,passengerFoot(hull,p,beachSurface),p.z);
     fanOut(origin,a,p,start);
   }
-  const path=routeFor(s,700+key,origin,a.stops[stage].home);
+  const {home,other}=stops(s,stage)[a.k];
+  const path=routeFor(s,700+key,origin,home);
   const duration=Math.max(1.2,path.distance/(1.74+a.seed*.65));
-  return paths[key]={start,path,duration};
+  const group=Math.floor(a.k/3),slot=2.35+.48*noise(group+stage*43);
+  const offset=(noise(group+stage*71)*3+a.i%3)*slot;
+  const period=3*slot,first=offset+Math.ceil((start+duration+.24-offset)/period)*period;
+  return paths[key]={start,path,duration,home,other,slot,period,first};
 }
 // Record a local event once. A nearby friend checks the fallen actor,
 // another hesitates, while distant squads continue their own movement.
@@ -120,7 +166,8 @@ export function reactNearby(s,point,who){
 }
 // A short acceleration and braking segment keeps foot cadence tied to distance.
 function sample(s,a,stage,time){
-  const {start,path,duration}=route(s,a,stage);
+  const plan=route(s,a,stage);
+  const {start,path,duration,home,other,slot,period,first}=plan;
   const reaction=s.responses[a.k],lag=reaction?time-reaction.at:-1;
   const startled=lag>0?reaction.strength*ease(lag/.17)*(1-ease((lag-reaction.hold)/.81)):0;
   // Ease the motion clock towards a brief hesitation and recover it slowly.
@@ -128,11 +175,12 @@ function sample(s,a,stage,time){
   const hesitate=lag>0&&time-start>.05?reaction.strength*.34*ease(lag/.58)*
       (1-ease((lag-.72)/2.6))*ease((time-start)/.85):0;
   const age=time-start-hesitate;
-  const {home,other}=a.stops[stage];
+  let cover=home.cover;
   const clock=a.tempo*time+a.seed*65;
   const watch=.72*Math.sin(clock*.27+a.i)+.37*Math.sin(clock*.67)+.28*Math.sin(a.k);
   let x=home.x,z=home.z,yaw=watch,pace=0,walked=path.distance;
   if(age<duration){
+    if(age<duration-.3)cover=null;
     const u=ease(age/duration);
     walked=u*path.distance;
     let d=walked;
@@ -146,16 +194,45 @@ function sample(s,a,stage,time){
       }
       d-=l.size;
     }
-  }else if(other){
-    const period=5.6+6.8*a.seed,elapsed=age-duration;
-    const cycle=Math.floor(elapsed/period),t=elapsed-cycle*period;
-    const from=cycle%2?other:home,to=cycle%2?home:other;
-    const distance=Math.sqrt(sq(from,to)),run=.83+distance*.44;
-    const linger=.42+1.34*noise(a.k*9.8+cycle*3.7+stage);
-    const u=(t-period+run+linger)/run;
+  }else if(other&&time>=first){
+    // The three members share one clock. Switch turns only at a complete
+    // stop so losing a neighbour never teleports the remaining actors.
+    const elapsed=time-first,cycle=Math.floor(elapsed/period),t=elapsed-cycle*period;
+    if(plan.cycle!==cycle){
+      const previous=plan.cycle===cycle-1?plan.to:null;
+      const from=previous??(cycle%2?other:home);
+      let to=from===home?other:home;
+      const spots=stops(s,stage);
+      const blocked=p=>sq(p,s)<2.2||s.losses.some(q=>q&&sq(p,q)<1.2);
+      if(!to.cover||blocked(to)||startled>.25){
+        let best=Infinity;
+        for(const p of spots.spare){
+          const d=sq(from,p);
+          if(d<2||d>21||d>=best||blocked(p)||!clear(from,p))continue;
+          best=d;to=p;
+        }
+        if(best<Infinity)spots.spare=spots.spare.filter(p=>sq(to,p)>=1.35);
+      }
+      if(blocked(to)||sq(from,to)<1){
+        // Find a new resting spot if the old one is now occupied.
+        to=from;
+        for(let j=0;j<80;j++){
+          const angle=a.k*1.7+j*2.4+cycle*.7,d=1.8+noise(a.k*4+j)*1.75;
+          const p={x:from.x+Math.cos(angle)*d,z:from.z+Math.sin(angle)*d};
+          if(blocked(p)||!allowed(p.x,p.z,stage)||!clear(from,p)||
+             spots.some(b=>b&&(sq(b.home,p)<1.04||b.other&&sq(b.other,p)<1.04)))continue;
+          to=p;break;
+        }
+      }
+      Object.assign(plan,{cycle,from,to});
+    }
+    const {from,to}=plan;
+    const distance=Math.sqrt(sq(from,to)),run=Math.min(slot-.21,1+distance*.34);
+    const u=(t-.11-.1*noise(a.k+cycle*3.7+stage))/run;
+    cover=u<.12?from.cover:u>.88?to.cover:null;
     x=mix(from.x,to.x,ease(u));z=mix(from.z,to.z,ease(u));
     walked+=(cycle+ease(u))*distance;
-    pace=u<=0||u>=1?0:Math.sin(u*Math.PI)*.84;
+    pace=u<=0||u>=1||distance<.01?0:Math.sin(u*Math.PI)*.84;
     yaw=turn(watch,Math.atan2(to.x-from.x,to.z-from.z),ease((u+.19)/.32)*ease((1.23-u)/.4));
   }
   const breath=Math.sin(clock*2.08);
@@ -164,16 +241,16 @@ function sample(s,a,stage,time){
     const d=Math.hypot(x-b.x,z-b.z);
     const lag=b.age-.037-.18*a.seed-.009*d;
     if(lag<0||d>20)continue;
-    const urgency=(1-ease((d-4)/16))*ease(lag/.23)*(1-ease((lag-.61)/(1.7+a.seed*1.32)));
+    const urgency=(1-ease((d-4*b.size)/(12+4*b.size)))*ease(lag/.23)*(1-ease((lag-.61)/(1.7+a.seed*1.32)));
     if(urgency>duck){duck=urgency;tilt=Math.sign(x-b.x)*duck;}
   }
   const lower=ease((Math.cos(clock*.79)+.33)*1.28);
   const rest=a.i%3===1?.73+.27*lower:a.i%3===2?.24+.70*lower:.11+.36*lower;
   const pinned=startled*(reaction?.watch ? .63 : 1);
-  const crouch=Math.max(rest,duck,pinned)*(1-pace);
-  const drop=Math.max(a.seed>.48?ease((Math.sin(clock*.34)+.47)*1.75):0,
-      a.k%4===0?0:ease((duck-.2)*1.71));
-  const prone=drop*(1-ease(pace*2.6))*ease((age-duration+.22)/.88);
+  const crouch=Math.max(rest,duck,pinned,cover ? .63+.18*lower : 0)*(1-pace);
+  const drop=Math.max(a.seed>.32?ease((Math.sin(clock*.34)+.47)*1.75):0,
+      a.k%4===0?0:ease((duck-.12)*2.22));
+  const prone=drop*(1-ease(pace*1.78))*ease((age-duration+.22)/.88);
   if(prone>.01)yaw=turn(yaw,(a.seed-.5)*1.42+.065*breath,prone);
   const brace=.16+.42*pace+.51*crouch+.064*breath+.22*duck+.19*startled;
   let head=.19*Math.sin(clock*1.27)+.12*Math.sin(clock*.49);
@@ -184,7 +261,7 @@ function sample(s,a,stage,time){
     yaw+=shift*startled*(reaction.watch?.64:.22)*(1-pace)*ease(lag/.4);
   }
   const phase=walked*(3.65+.53*a.seed)+a.seed*100;
-  return {x,z,yaw,pace,brace,crouch,head,phase,prone,startled,
+  return {x,z,yaw,pace,brace,crouch,head,phase,prone,startled,cover,
     roll:.035*breath*(1-pace)-.145*tilt,firing:0,aim:0};
 }
 
@@ -194,18 +271,23 @@ const cell=(x,z)=>Math.floor(x/2)*256+Math.floor(z/2);
 function fits(map,v,r){
   const center=cell(v.x,v.z);
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
-    for(let q=map.get(center+i*256+j);q;q=q.next)if(sq(v,q)<r*r)return false;
+    for(let q=map.get(center+i*256+j);q;q=q.next)if(!q.released&&sq(v,q)<r*r)return false;
   }
   return true;
 }
 function steer(map,s,wanted,prev,dt,a){
   // Start from the last visible position. Bound lateral motion even during turns.
   let anchor=wanted;
-  if(prev&&dt&&clear(prev,wanted)){
+  let via;
+  if(prev&&dt){
+    if(!clear(prev,wanted)){
+      via=prev.via&&sq(prev,prev.via)>.0004&&clear(prev,prev.via)?prev.via:nextCorner(prev,wanted);
+      wanted={...via,pace:wanted.pace};anchor=wanted;
+    }
     const d=Math.sqrt(sq(prev,wanted)),stride=dt*(3.1+wanted.pace*1.6);
     if(d>stride)anchor=giveRoom(s,mix(prev.x,wanted.x,stride/d),mix(prev.z,wanted.z,stride/d),a.i%2?1:-1);
   }
-  if(fits(map,anchor,.99))return anchor;
+  if(fits(map,anchor,.99))return {...anchor,via};
   let best,score=Infinity;
   for(let ring=1;ring<=6;ring++){
     const radius=ring*.38;
@@ -222,17 +304,57 @@ function steer(map,s,wanted,prev,dt,a){
   if(prev&&dt&&clear(prev,best)){
     const u=Math.min(1,dt*4.7/Math.max(.001,Math.sqrt(sq(prev,best))));
     const step={x:mix(prev.x,best.x,u),z:mix(prev.z,best.z,u)};
-    if(sq(step,s)>=1.44&&fits(map,step,.73))return step;
+    if(sq(step,s)>=1.44&&fits(map,step,.73))return {...step,via};
+  }
+  if(prev&&dt){
+    // Choose a short free step instead of snapping to the next free ring.
+    let safe=null,cost=Infinity;
+    const angle=Math.atan2(best.z-prev.z,best.x-prev.x);
+    for(let j=0;j<16;j++){
+      const theta=angle+(j%2?1:-1)*Math.ceil(j/2)*Math.PI/8;
+      const q={x:prev.x+4.7*dt*Math.cos(theta),z:prev.z+4.7*dt*Math.sin(theta)};
+      const score=sq(q,best);
+      if(score>=cost||!fits(map,q,.705)||sq(q,s)<1.44||!clear(prev,q))continue;
+      safe=q;cost=score;
+    }
+    if(safe)return {...safe,via};
+    if(fits(map,prev,.695))return {x:prev.x,z:prev.z,via};
   }
   return best;
+}
+// Smooth the velocity, not the destination. In particular a neighbour
+// straddling a separation threshold must not reverse a foot each frame.
+function glide(map,s,prev,pos,dt){
+  const blend=1-Math.exp(-dt*12);
+  const length=Math.sqrt(sq(pos,prev));
+  if(length>dt*4.8){
+    const fraction=dt*4.8/length;
+    const q={x:mix(prev.x,pos.x,fraction),z:mix(prev.z,pos.z,fraction),via:pos.via};
+    if(clear(prev,q)&&fits(map,q,.695))pos=q;
+    else if(fits(map,prev,.695))pos={x:prev.x,z:prev.z,via:pos.via};
+  }
+  const dx=pos.x-prev.x,dz=pos.z-prev.z;
+  const vx=mix(prev.vx??dx/dt,dx/dt,blend),vz=mix(prev.vz??dz/dt,dz/dt,blend);
+  const coast={x:prev.x+dt*vx,z:prev.z+dt*vz,via:pos.via};
+  if(fits(map,coast,.716)&&sq(coast,s)>1.44&&clear(prev,coast))return coast;
+  if(fits(map,prev,.716)&&sq(prev,s)>1.44&&dx*vx+dz*vz<0)return {x:prev.x,z:prev.z,via:pos.via};
+  return pos;
 }
 function frame(s){
   let f=frames.get(s);
   if(!f){f={out:[],buckets:new Map()};frames.set(s,f);}
-  if(f.time===s.time&&f.x===s.x&&f.z===s.z&&f.phase===s.phase)return f.out;
+  if(f.time===s.time&&f.x===s.x&&f.z===s.z)return f.out;
   const dt=s.time>f.time&&s.time-f.time<.25?s.time-f.time:0;
-  Object.assign(f,{time:s.time,x:s.x,z:s.z,phase:s.phase});
+  Object.assign(f,{time:s.time,x:s.x,z:s.z});
   const map=f.buckets;map.clear();
+  // Reserve each remaining person's footprint until their turn. A
+  // crowded actor should never have to jump out of the way in one tick.
+  if(dt)for(const a of cast){
+    const p=f.out[a.k];
+    if(!p||s.losses[a.k])continue;
+    const code=cell(p.x,p.z);
+    p.next=map.get(code);map.set(code,p);
+  }
   for(const lost of s.losses){
     if(!lost)continue;
     const code=cell(lost.x,lost.z);
@@ -250,31 +372,58 @@ function frame(s){
     if(s.time<starts(s,a,0)){
       const r=passengerPose(a.id,a.i,s.time);
       if(r.off<1){f.out[a.k]=null;continue;}
-      const wp=deckPoint(boatPose(fleet[a.id],s.time,s),r.x,0,r.z);
+      const hull=boatPose(fleet[a.id],s.time,s);
+      const wp=deckPoint(hull,r.x,passengerFoot(hull,r,beachSurface),r.z);
       const {drift}=fanOut(wp,a,r,s.time);
       const heave=Math.sin(r.gait)*r.pace;
-      wading={x:wp.x,z:wp.z,pace:r.pace,phase:r.gait,head:.22*r.sway+drift*.63,
-        brace:.16+.12*r.pace+.09*heave*heave,crouch:0,yaw:fleet[a.id].yaw+r.turn+drift*.46,roll:.052*heave,firing:0};
+      wading={x:wp.x,z:wp.z,pace:r.pace,phase:r.gait,head:r.head+drift*.63,
+        brace:r.brace+.07*r.pace+.06*heave*heave,crouch:0,yaw:fleet[a.id].yaw+r.turn+drift*.46,roll:.052*heave,firing:0};
     }
     let stage=0;
     while(stage<3&&s.time>=starts(s,a,stage+1))stage++;
     const p=wading??sample(s,a,stage,s.time),prev=f.out[a.k];
+    if(prev&&dt)prev.released=true;
     p.lastDrop=dt?prev?.prone:undefined;
+    if(prev&&dt){
+      p.lastYaw=prev.displayYaw??prev.yaw;p.lastHead=prev.displayHead??prev.head;p.dt=dt;
+    }
     const wanted=giveRoom(s,p.x,p.z,a.i%2?1:-1);
-    const pos=steer(map,s,{...wanted,pace:p.pace},prev,dt,a);
-    p.x=pos.x;p.z=pos.z;p.y=beachSurface(p.x,p.z);
+    const step=steer(map,s,{...wanted,pace:p.pace},prev,dt,a);
+    const pos=prev&&dt?glide(map,s,prev,step,dt):step;
+    p.x=pos.x;p.z=pos.z;p.via=pos.via;p.y=beachSurface(p.x,p.z);
     if(prev&&dt){
       const distance=Math.sqrt(sq(pos,prev));
+      p.vx=(pos.x-prev.x)/dt;p.vz=(pos.z-prev.z)/dt;
       const response=1-Math.exp(-dt*9);
-      p.yaw=turn(prev.yaw,p.yaw,response);
+      const change=turn(prev.yaw,p.yaw,response)-prev.yaw;
+      p.yaw=prev.yaw+Math.max(-dt*5.2,Math.min(dt*5.2,change));
+      p.roll=mix(prev.roll,p.roll,response);
       p.phase=prev.phase+Math.min(4.7*dt,distance)*(3.65+.53*a.seed);
       p.pace=mix(prev.pace,Math.min(1,distance/(dt*2.9)),response);
-      p.head=mix(prev.head,p.head,1-Math.exp(-dt*15));
+      p.head=mix(prev.head,p.head,1-Math.exp(-dt*12));
       p.crouch=mix(prev.crouch,p.crouch,response);
       p.brace=mix(prev.brace,p.brace,response);
     }
     if(a.active){const code=cell(p.x,p.z);p.next=map.get(code);map.set(code,p);}
     f.out[a.k]=p;
+  }
+  // Choose a present companion who is actually moving, even if a
+  // different member is missing. No new animation or timer per pair.
+  for(const a of cast){
+    const p=f.out[a.k];
+    if(!p||s.losses[a.k])continue;
+    const first=a.k-a.i%3;
+    p.moving=p.pace>.24;
+    if(p.moving||p.z<2)continue;
+    for(let j=first;j<first+3;j++){
+      const q=f.out[j];
+      if(j===a.k||!q||s.losses[j]||q.pace<=.24||sq(p,q)>144)continue;
+      p.support=j+1;
+      // A brief glance follows the moving companion, then returns ahead.
+      const look=turn(p.yaw,Math.atan2(q.x-p.x,q.z-p.z),1)-p.yaw;
+      p.glance=Math.max(-.34,Math.min(.34,look))*(1-ease(q.pace))*.55;
+      break;
+    }
   }
   // Check the extended silhouette on both sides of the pelvis. A blocked
   // character stays kneeling instead of lying through a wall or a neighbour.
@@ -298,18 +447,30 @@ function frame(s){
     p.prone=prior+Math.max(-change,Math.min(change,target-prior));
     p.low=ease(p.prone);
   }
+  for(const a of cast){
+    const p=f.out[a.k];
+    if(!p||s.losses[a.k])continue;
+    poseFor(s,a.k,p);
+  }
   return f.out;
+}
+export function advanceSquad(s){
+  if(s.time<21)return;
+  frame(s);
 }
 export function squadAdvance(s,id,i){
   if(s.time<21||id>=shoreBoats)return null;
   const k=id*seats+i,p=frame(s)[k];
   if(s.losses[k])return p;
-  if(!p)return null;
+  return p?poseFor(s,k,p):null;
+}
+function poseFor(s,k,p){
   const shot=s.coverFire.find(f=>f.k===k);
   const cue=s.allyCue?.k===k?s.allyCue:null;
   const abort=s.aborted?.k===k&&s.time-s.aborted.at<.36?s.aborted:null;
   const action=shot??cue??abort;
-  if(!action)return p;
+  if(!action&&p.lastYaw==null&&!p.glance)return p;
+  if(!action)return settle(p,p.yaw,p.head+(p.glance??0));
   const age=s.time-action.at;
   const aim=shot?1-ease((age-.38)/.44):cue?ease((s.time-cue.start)/(cue.at-cue.start)):1-ease(age/.36);
   // Preserve the direction of the initial turn as the walking pose
@@ -318,6 +479,18 @@ export function squadAdvance(s,id,i){
   const yaw=turn(action.heading??p.yaw,desired,1);
   const focus=Math.max(-.73,Math.min(.73,yaw-p.yaw));
   const head=p.head*(1-aim)+(cue?focus*Math.sin(aim*Math.PI):0);
-  return {...p,yaw:mix(p.yaw,yaw,aim),head,aim,firing:shot?1-ease(age/.24):0};
+  return {...settle(p,mix(p.yaw,yaw,aim),head),aim,firing:shot?1-ease(age/.24):0};
+}
+// Limit the final, layered pose, including a cancelled turn. Repeated reads
+// of a frame use the same starting pose, even if the cue changed this tick.
+function settle(p,yaw,head){
+  if(p.lastYaw!=null){
+    const dy=turn(p.lastYaw,yaw,1)-p.lastYaw;
+    yaw=p.lastYaw+Math.max(-8*p.dt,Math.min(8*p.dt,dy));
+    head=p.lastHead+Math.max(-7*p.dt,Math.min(7*p.dt,head-p.lastHead));
+  }
+  p.displayYaw=yaw;p.displayHead=head;
+  if(Math.abs(yaw-p.yaw)<1e-8&&Math.abs(head-p.head)<1e-8)return p;
+  return {...p,yaw,head};
 }
 export function defenders(s){return posts.map((_,i)=>soldier(s,i,beachSurface));}

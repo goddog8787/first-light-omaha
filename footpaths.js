@@ -76,6 +76,8 @@ function plan(start,end){
   for(let i=last;i>=0;i=prev[i])path.unshift(corners[i]);
   return [start,...path];
 }
+// A moving neighbour may push the actor off the planned path.
+export function nextCorner(start,end){return plan(start,end)[1];}
 const paths=new WeakMap();
 export function routeFor(state,key,origin,target){
   let cache=paths.get(state);

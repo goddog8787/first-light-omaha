@@ -1,4 +1,4 @@
-import {deckY,rampAngle,fleet,boatPose,deckPoint,passengers,passengerPose,passengerFoot,collapseTime,ease} from './crossing.js';
+import {deckY,hinge,rampLength,rampPose,fleet,boatPose,deckPoint,passengers,passengerPose,passengerFoot,collapseTime,ease} from './crossing.js';
 import {squadAdvance} from './garrison.js';
 import {project,beachSurface} from './mission.js';
 
@@ -28,7 +28,8 @@ export function appendLaunches(cam,state,w,h,draw){
       const z=-4.53+i*1.1;
       plank([[-1.8,deckY,z],[1.8,deckY,z],[1.8,deckY,z+1.1],[-1.8,deckY,z+1.1]],i%2?'#74614e':'#806d58');
     }
-    const open=rampAngle(boat.id,state.time),rz=4.44+Math.sin(open)*1.28,ry=deckY+Math.cos(open)*1.28;
+    const {angle,stretch}=rampPose(boat.id,state.time);
+    const rz=hinge+Math.sin(angle)*rampLength*stretch,ry=deckY+Math.cos(angle)*rampLength*stretch;
     plank([[-1.7,deckY,4.44],[1.7,deckY,4.44],[1.7,ry,rz],[-1.7,ry,rz]],'#69726c');
     passengers.forEach((seat,i)=>{
       const occupant=passengerPose(boat.id,i,state.time);

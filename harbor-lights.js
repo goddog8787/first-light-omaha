@@ -57,7 +57,7 @@ export function harborLights(scene,template){
   const cable=mesh(group,box,steel,-18.45,1.705,reel.z,.075,.065,1);
   const boats=passages.map((leg,j)=>{
     const body=new T.Group();group.add(body);const shell=template.clone(true);body.add(shell);
-    const ramp=shell.getObjectByName('ramp');if(ramp)ramp.rotation.x=0;
+    const ramp=shell.getObjectByName('ramp');if(ramp){ramp.rotation.x=0;ramp.scale.y=1;}
     mesh(body,mast,steel,.76,1.9,-2.4,1,2.6,1);
     const lamp=new T.MeshBasicMaterial({color:leg.color});
     const bulb=mesh(body,lens,lamp,.76,3.24,-2.4,.16,.17,.16);

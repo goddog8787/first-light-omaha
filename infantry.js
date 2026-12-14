@@ -248,6 +248,9 @@ export function createInfantry(scene,ready,onFailure) {
     transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
   }),max*2);
   const foot=new T.Object3D();shade.count=0;shade.frustumCulled=false;scene.add(shade);
+  // A small dead band keeps rocking boats from switching a passenger
+  // between portrait and regular geometry on alternating frames.
+  const detailLevel=new Uint8Array(256);
   const portraits={},requested=new Set(),variants={},maps={};
   const detailed=()=>quality==='ultra'||quality==='high';
   function batch(key,name,part){
@@ -372,7 +375,12 @@ export function createInfantry(scene,ready,onFailure) {
       }
       const limit=(quality==='ultra'?19:quality==='high'?15.5:quality==='fast'?5.2:11)*(camera.fov<54?1.48:1);
       const key=german?'guard':'ally',portraitLimit=quality==='ultra'?10:quality==='high'?6:3.5;
-      const m=quality!=='fast'&&distance<portraitLimit**2&&portraits[key]&&portraits[key].count<(quality==='ultra'?8:quality==='high'?4:4)?portraits[key]:factions[key][distance<limit*limit?0:1],i=m.count++;
+      const previous=detailLevel[seed];
+      const hero=quality!=='fast'&&distance<(portraitLimit+(previous===2?.8:0))**2&&
+        portraits[key]&&portraits[key].count<(quality==='ultra'?8:4);
+      const near=distance<(limit+(previous?1.25:0))**2;
+      detailLevel[seed]=hero?2:near?1:0;
+      const m=hero?portraits[key]:factions[key][near?0:1],i=m.count++;
       const boots=m.geometry.attributes.bootPlant;
       if(feet){
         plant(boots,i,feet,x,y,z,yaw,height,width,scene.userData.guardFloor||beachSurface);

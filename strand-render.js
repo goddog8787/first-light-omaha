@@ -192,7 +192,7 @@ export function buildCoast(scene,ready){
           float lateral=side;
           float localX=(lateral-up*tilt.w)*inversesqrt(1.+tilt.w*tilt.w);
           float halfWidth=1.49-.30*smoothstep(4.42,5.65,abs(fore));
-          return abs(localX)<halfWidth&&fore> -4.05&&fore<5.63;
+          return abs(localX)<halfWidth&&fore> -4.05&&fore<4.23;
         }
       return false;
     }

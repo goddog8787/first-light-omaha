@@ -2,7 +2,7 @@ import {createWeather} from './weather.js';
 import {steps} from './footing.js';
 import * as T from './vendor/three.module.min.js';
 import {mergeGeometries} from './vendor/addons/utils/BufferGeometryUtils.js';
-import {deckY,hinge,rampLength,rampAngle,lampPulse,fleet,boatPose,crewIdentity,passengers,passengerPose,passengerFoot,deckPoint,collapseTime,ease} from './crossing.js';
+import {deckY,hinge,rampLength,rampPose,lampPulse,fleet,boatPose,crewIdentity,passengers,passengerPose,passengerFoot,deckPoint,collapseTime,ease} from './crossing.js';
 
 import {surfaceGLSL} from './swell.js';
 import {beachSurface} from './mission.js';
@@ -72,17 +72,40 @@ function hullModel(){
   for(let i=0;i<12;i++)sole.push(box.clone().scale(.242,.054,6.35).translate((i-5.5)*.246,deckY-.027,1.265));
   const boards=new T.Mesh(mergeGeometries(sole),materials[1]);boards.name='Sole';boards.receiveShadow=true;
   model.add(boards);sole.forEach(g=>g.dispose());
-  const sides=[];
-  for(const side of [-1,1]){
-    sides.push(box.clone().scale(.105,.76,6.35).translate(side*1.485,.815,1.265));
-    sides.push(box.clone().scale(.14,.045,6.35).translate(side*1.485,1.21,1.265));
-    for(let j=0;j<7;j++)sides.push(box.clone().scale(.075,.52,.085).translate(side*1.4,.93,j-1.72));
+  // A continuous coaming joins the scanned hull to the working bow.
+  // Batch all the caps, ribs and joints with the two sides.
+  const sides=[],edges=[];
+  function beam(target,x,y,z,w,h,d){
+    target.push(box.clone().scale(w,h,d).translate(x,y,z));
   }
-  const rails=new T.Mesh(mergeGeometries(sides),materials[0]);rails.name='Rails';rails.receiveShadow=rails.castShadow=true;
-  model.add(rails);sides.forEach(g=>g.dispose());
+  for(const side of [-1,1]){
+    beam(sides,side*1.59,.855,1.21,.32,.73,6.46);
+    beam(edges,side*1.59,1.234,1.21,.36,.061,6.48);
+    beam(edges,side*1.732,.59,1.21,.105,.13,6.48);
+    for(let j=0;j<9;j++){
+      const z=j*.776-1.84;
+      for(const x of [1.42,1.758])beam(edges,side*x,.913,z,.052,.62,.061);
+      beam(edges,side*1.79,1.13,z,.029,.034,.034);
+    }
+    beam(edges,side*1.597,.451,4.34,.39,1.56,.23);
+    beam(edges,side*1.55,.28,4.13,.43,1.02,.51);
+  }
+  beam(edges,0,.082,4.28,3.36,1.065,.28);
+  beam(edges,0,.592,4.44,2.99,.136,.137);
+  function rail(parts,material){
+    const mesh=new T.Mesh(mergeGeometries(parts),material);
+    mesh.name='Rails';mesh.receiveShadow=mesh.castShadow=true;
+    model.add(mesh);parts.forEach(g=>g.dispose());
+  }
+  rail(sides,materials[0]);rail(edges,materials[2]);
   const ramp=new T.Group();ramp.position.set(0,deckY,hinge);
   const panel=new T.Mesh(box,materials[0]);panel.scale.set(2.86,rampLength,.16);panel.position.y=rampLength/2;ramp.add(panel);
   const ribs=Array.from({length:5},(_,i)=>box.clone().scale(2.8,.036,.055).translate(0,i*.237+.14,-.093));
+  for(const side of [-1,1]){
+    beam(ribs,side*1.372,.64,0,.097,1.30,.206);
+    beam(ribs,0,.64,side*.086,.088,1.28,.052);
+  }
+  for(const y of [.046,1.24])beam(ribs,0,y,.081,2.80,.077,.043);
   ramp.add(new T.Mesh(mergeGeometries(ribs),materials[2]));ribs.forEach(g=>g.dispose());
   panel.castShadow=panel.receiveShadow=true;model.add(ramp);ramp.name='ramp';
   bolt.dispose();return model;
@@ -189,14 +212,22 @@ export function createLaunches(scene,ready,onFailure){
     if(closed){discard(model);return;}
     const shell=model.getObjectByName('Close'),g=shell.geometry;
     function fit(g){
-    const raw=g.attributes.position;
-    const xyz=new Float32Array(raw.count*3);
-    for(let i=0;i<raw.count;i++){
-      const z=raw.getZ(i);
-      xyz[i*3]=raw.getX(i)*8.65;xyz[i*3+1]=raw.getY(i)*6.15-.80;
-      xyz[i*3+2]=-1.12+z*(z<0?9.3:16.1);
-    }
-    g.setAttribute('position',new T.BufferAttribute(xyz,3));g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();
+      // Both LODs contain remnants of a baked, lowered gate. Clip the
+      // bow at the bulkhead, including long triangles spanning the hinge.
+      const raw=g.attributes.position,xyz=new Float32Array(raw.count*3);
+      const cut=hinge-.10,index=g.index.array,keep=[];
+      for(let i=0;i<raw.count;i++){
+        const z=raw.getZ(i);
+        xyz[i*3]=raw.getX(i)*8.65;xyz[i*3+1]=raw.getY(i)*6.15-.80;
+        xyz[i*3+2]=-1.12+z*(z<0?9.3:16.1);
+      }
+      for(let j=0;j<index.length;j+=3){
+        const a=index[j],b=index[j+1],c=index[j+2];
+        if(Math.min(xyz[3*a+2],xyz[3*b+2],xyz[3*c+2])<cut)keep.push(a,b,c);
+      }
+      for(let j=2;j<xyz.length;j+=3)xyz[j]=Math.min(cut,xyz[j]);
+      g.setIndex(keep);
+      g.setAttribute('position',new T.BufferAttribute(xyz,3));g.computeVertexNormals();g.computeBoundingSphere();g.computeBoundingBox();
     }
     fit(g);
     boats.forEach(b=>{
@@ -223,7 +254,8 @@ export function createLaunches(scene,ready,onFailure){
       const p=boatPose(fleet[id],time,state);
       root.position.set(-p.x,p.y,p.z);
       root.rotation.set(p.pitch,-p.yaw,-p.roll,'YXZ');
-      ramp.rotation.x=rampAngle(id,time);
+      const gate=rampPose(id,time);
+      ramp.rotation.x=gate.angle;ramp.scale.y=gate.stretch;
       crew.visible=!infantry.ready;
       for(let i=0;i<passengers.length;i++){
         const actor=crewIdentity(id,i),local=passengerPose(id,i,time);

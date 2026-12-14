@@ -58,7 +58,7 @@ export function updateLookouts(s,dt,height,canSee,target){
   const beats=sceneBeats(s).live;
   for(let i=0;i<bunkerStart;i++){
     if(Number.isFinite(s.defeated[i])||(i>=18?!quayGuard(s,i):Number.isFinite(s.retreatAt)))continue;
-    const m=s.lookouts[i]??={yaw:sector(i),head:0,seen:-Infinity,next:0,visible:false,
+    const m=s.lookouts[i]??={yaw:sector(i),head:.19*Math.sin(s.time*1.23+i),seen:-Infinity,next:0,visible:false,
       clock:s.time-dt,shock:0,hiding:false,duck:0};
     const hiding=s.quietUntil[i]>s.time;
     const focused=s.windup?.id===i||s.time-s.firedAt[i]<.52;
@@ -79,6 +79,11 @@ export function updateLookouts(s,dt,height,canSee,target){
       shock=Math.max(shock,(1-ease((d-2)/11))*ease(age/.16)*(1-ease((age-.45)/1.1)));
     }
     m.shock=shock;
+    // Remember the raised pose when a scene cue is interrupted.
+    const ready=s.windup?.id===i&&!hiding?ease((s.time-s.windup.start)/.22):0;
+    const follow=hiding?0:1-ease((s.time-s.firedAt[i]-.36)/.34);
+    m.poseAt=s.time;
+    m.raised=Math.max(ready,follow,(m.raised??0)-dt*4.2);
     m.duck=Math.min(1,Math.max(0,m.duck+dt*(hiding?6:-3.6)));
     m.hiding=hiding;
     const age=s.time-m.seen;
@@ -114,8 +119,8 @@ export function soldier(s,i,height){
   // The windup is cleared in the same tick as the event. Hold the raised
   // pose across that transition, then ease back into the carrying pose.
   const elapsed=s.time-s.firedAt[i];
-  const raised=hiding||Number.isFinite(down)||age>0?0:Math.max(ready,
-    1-smooth(Math.max(0,Math.min(1,(elapsed-.36)/.34))));
+  const raised=Number.isFinite(down)?0:(1-stride)*Math.max(mind?mind.raised-4.2*(s.time-mind.poseAt):0,ready,
+    hiding?0:1-ease((elapsed-.36)/.34));
   const hide=mind?ease(mind.duck):Number(hiding);
   const shock=mind?.shock??0;
   const rest=(.10+.11*(1+Math.cos(s.time*1.7+i*2.3)))*(1-origin.gait);
@@ -124,11 +129,8 @@ export function soldier(s,i,height){
   const fall=progress*progress*(3-2*progress);
   const recoil=Math.sin(progress*Math.PI);
   const strip=!bunker&&!Number.isFinite(down)&&age===0?origin.strip:null;
-  let facing=mind?.yaw??Math.atan2(s.x-x,s.z-z);
-  if(strip&&s.time<crossingSeconds){
-    const angle=Math.atan2(-strip.home.x,-14-strip.home.z)-facing;
-    facing+=Math.atan2(Math.sin(angle),Math.cos(angle))*smooth(Math.min(1,(crossingSeconds-s.time)/3));
-  }
+  let facing=mind?.yaw??(bunker?Math.PI:sector(i));
+
   if(route>0)facing+=delta(facing,pos.yaw??0)*stride;
   return {x,y,z,strip,yaw:Number.isFinite(down)?(s.restYaw?.[i]??i*2.4):facing,
     bunker:!!bunker,pace:route>0?.93*stride:fall?0:origin.gait,ready,crouch,lean:origin.lean,

@@ -138,4 +138,44 @@ function aimAt(s,id,head){
   audio.reset();
 }
 
-console.log('Polish telemetry, tracers, bunker/nearMiss cues, bilingual speechMeta, and WebAudio smoke test passed.');
+// 4. Quick Assault (skirmish.js) waves, skipCrossing, live kit swap, scoring, and aim assist
+{
+  const {configureAssault,spawnWave,waveRemaining,skipCrossing,switchKit,scoreAssaultKill,aimAssistDelta}=await import('../skirmish.js');
+  const {defenders}=await import('../garrison.js');
+  const s=configureAssault(createMission(false,'dawn'));
+  assert.equal(s.skirmish,true);
+  assert.equal(s.phase,'wall');
+  assert.equal(s.wave,1);
+  assert.ok(waveRemaining(s)>=8);
+  assert.ok(defenders(s).length>0);
+  assert.equal(switchKit(s,'swift'),true);
+  assert.equal(s.kit.id,'swift');
+  assert.equal(s.ammo,16);
+  assert.equal(switchKit(s),true);
+  assert.equal(s.kit.id,'frost');
+  const k1=scoreAssaultKill(s,{head:true});
+  assert.equal(k1.streak,1);
+  assert.equal(k1.pts,180);
+  const k2=scoreAssaultKill(s,{bunker:true});
+  assert.equal(k2.streak,2);
+  assert.ok(k2.pts>250);
+  spawnWave(s,2);
+  assert.equal(s.wave,2);
+  assert.ok(waveRemaining(s)>=10);
+  const assist=aimAssistDelta(s,{x:s.x,y:walkingSurface(s.x,s.z)+1.66,z:s.z,yaw:0,pitch:0},true);
+  assert.ok(assist.damp>0&&assist.damp<=1);
+
+  const boat=createMission(false,'dawn');
+  assert.equal(skipCrossing(boat),true);
+  assert.equal(boat.phase,'wall');
+  assert.equal(boat.flareCharge,true);
+
+  for(const k of ['playAssault','playCampaign','skipBoat','assaultAct','assaultObjective','assaultWave','assaultCleared','swapWeapon']){
+    assert.notEqual(getText('en',k),k);
+    assert.notEqual(getText('zh',k),k);
+    assert.notEqual(getText('en',k),getText('zh',k));
+  }
+}
+
+console.log('Polish telemetry, tracers, bunker/nearMiss cues, bilingual speechMeta, WebAudio, and Quick Assault passed.');
+

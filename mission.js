@@ -346,7 +346,7 @@ export function step(s,dt,input) {
   if(s.phase==='done')return [];
   s.time+=dt;
   const events=[];
-  if(s.time>=900){
+  if(!s.skirmish&&s.time>=900){
     s.time=900;s.expired=s.phase!=='won';s.phase='done';return ['complete'];
   }
   s.shake=Math.max(0,s.shake-dt*1.18);
@@ -445,6 +445,7 @@ export function step(s,dt,input) {
     return events;
   }
   if(s.phase==='convoy'){advanceConvoy(s,dt,input,events);return events;}
+  if(s.skirmish)return events;
   const current=objective(s);
   if(current&&onObjective(s)&&!current.seconds){
     s.waypoint++;

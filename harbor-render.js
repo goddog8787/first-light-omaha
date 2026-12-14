@@ -199,12 +199,16 @@ export function createHarbor(scene) {
     }
     if(a.kind==='casemate'){
       const front=a.z-a.d*.5,top=y+a.h;
+      // Deep concrete footing prevents downhill corners from ever hovering on sloped dunes.
+      block(mats.stone,a.x,y-.72,a.z,a.w+.26,1.56,a.d+.26);
+      block(mats.stone,a.x,y-.72,front-.38,1.88,1.56,1.08);
       // The aperture is recessed behind two projecting cheeks and a chamfered canopy.
       block(mats.stone,a.x,y+a.h*.30,a.z,a.w,a.h*.60,a.d);
       block(mats.stone,a.x,y+a.h*.77,a.z+.38,a.w-.28,a.h*.45,a.d-.78);
       block(mats.dark,a.x,y+a.h*.745,front+.73,a.w*.76,a.h*.29,.095);
       const sill=y+a.h*.745;
       block(mats.stone,a.x,sill*.5+y*.5-.12,front-.38,1.72,sill-y-.24,.94);
+      block(mats.iron,a.x,y+a.h*.885,front+.06,a.w*.76,.075,.34);
       for(const side of [-1,1]){
         block(mats.stone,a.x+side*a.w*.438,y+a.h*.75,front+.17,a.w*.124,a.h*.34,.9);
         block(mats.side,a.x+side*a.w*.394,y+a.h*.74,front+.041,.32,a.h*.30,.70,0,side*.37);
@@ -223,6 +227,7 @@ export function createHarbor(scene) {
       }
       continue;
     }
+    if(a.kind==='wall')block(mats.stone,a.x,y-.62,a.z,a.w+.1,1.3,a.d+.1);
     block(a.kind==='hut'?mats.blue:mats.stone,a.x,y+a.h/2,a.z,a.w,a.h,a.d);
     if(a.kind==='wall'){
       const count=Math.ceil(a.w/1.3),span=(a.w+.13)/count;
@@ -366,14 +371,22 @@ export function createHarbor(scene) {
   }
   const contactCloud=surfaceCloud(scene),sparksFx=hitSparks(scene),ringFx=breachRing(scene,beachSurface);
   const bursts=Array.from({length:10},()=>plume(scene));
-  const trace=new T.BufferGeometry(),lines=new Float32Array(bursts.length*6);
-  trace.setAttribute('position',new T.BufferAttribute(lines,3).setUsage(T.DynamicDrawUsage));
-  const streak=new T.LineSegments(trace,new T.LineBasicMaterial({color:0xffdda7,transparent:true,opacity:.78,depthWrite:false}));
-  streak.frustumCulled=false;scene.add(streak);
-  const playerTrace=new T.BufferGeometry(),playerLines=new Float32Array(6*6);
-  playerTrace.setAttribute('position',new T.BufferAttribute(playerLines,3).setUsage(T.DynamicDrawUsage));
-  const playerStreak=new T.LineSegments(playerTrace,new T.LineBasicMaterial({color:0xffe6a8,transparent:true,opacity:.92,depthWrite:false}));
-  playerStreak.frustumCulled=false;playerStreak.visible=false;scene.add(playerStreak);
+  // Tapered volumetric 3D tracer beams with strict near-camera clamping (no 1px near-plane line artifacts).
+  const tracerAlphaPx=new Uint8Array(32*4);
+  for(let i=0;i<32;i++){
+    const u=i/31;
+    const a=Math.pow(u,1.65)*(1-Math.max(0,(u-.92)/.08)*.35);
+    const v=Math.round(a*255);
+    tracerAlphaPx.set([v,v,v,255],i*4);
+  }
+  const tracerAlpha=new T.DataTexture(tracerAlphaPx,1,32);
+  tracerAlpha.magFilter=tracerAlpha.minFilter=T.LinearFilter;tracerAlpha.needsUpdate=true;
+  const tracerGeo=new T.CylinderGeometry(.019,.004,1,6,1,true);
+  const tracerMat=new T.MeshBasicMaterial({color:0xffffff,alphaMap:tracerAlpha,transparent:true,opacity:.92,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,side:T.DoubleSide});
+  const tracerPool=new T.InstancedMesh(tracerGeo,tracerMat,18);
+  tracerPool.frustumCulled=false;tracerPool.count=0;tracerPool.renderOrder=3;
+  tracerPool.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(tracerPool);
+  const tObj=new T.Object3D(),tA=new T.Vector3(),tB=new T.Vector3(),tDir=new T.Vector3(),tEye=new T.Vector3(),tCol=new T.Color();
   const grainGeo=new T.BufferGeometry(),drops=new Float32Array(24*3),sizes=new Float32Array(24);
   grainGeo.setAttribute('position',new T.BufferAttribute(drops,3).setUsage(T.DynamicDrawUsage));
   grainGeo.setAttribute('radius',new T.BufferAttribute(sizes,1).setUsage(T.DynamicDrawUsage));
@@ -387,6 +400,22 @@ export function createHarbor(scene) {
     }`
   });
   const debris=new T.Points(grainGeo,dustMat);debris.frustumCulled=false;debris.renderOrder=2;scene.add(debris);
+  function emitTracer(slot,ax,ay,az,bx,by,bz,hex,radiusScale,minEyeDist){
+    tA.set(-ax,ay,az);tB.set(-bx,by,bz);
+    tDir.subVectors(tB,tA);
+    const len=tDir.length();
+    if(len<.18)return slot;
+    // Prevent any tracer endpoint from crossing the camera near-plane and smearing vertically.
+    if(tA.distanceTo(tEye)<minEyeDist||tB.distanceTo(tEye)<minEyeDist)return slot;
+    tDir.multiplyScalar(1/len);
+    tObj.position.copy(tA).add(tB).multiplyScalar(.5);
+    tObj.quaternion.setFromUnitVectors(Y,tDir);
+    tObj.scale.set(radiusScale,len,radiusScale);
+    tObj.updateMatrix();
+    tracerPool.setMatrixAt(slot,tObj.matrix);
+    tracerPool.setColorAt(slot,tCol.setHex(hex));
+    return slot+1;
+  }
   return {detail(ultra){masonry.value=ultra?1:0;},update(s){
     const raised=ease((s.time-s.gateAt)/1.5);
     gate.position.y=D+raised*2.62;
@@ -430,26 +459,32 @@ export function createHarbor(scene) {
       draw(p?s.time-p.at:1,-(o?.x??0),o?.y,o?.z,p?.burst?1.34:.84,p?.at,s.reducedMotion,
         p?.k!=null?0xffce78:0xff994d);
     });
+    tEye.set(-s.x,(s.physicalY??beachSurface(s.x,s.z))+1.66,s.z);
+    let tCount=0;
     const flying=recent.filter(p=>s.time-p.at<=p.duration);
-    streak.visible=flying.length>0;
-    trace.setDrawRange(0,Math.min(bursts.length,flying.length)*2);
-    flying.slice(0,bursts.length).forEach((p,i)=>{
-      const u=(s.time-p.at)/p.duration,from=coord(p.origin.x,p.origin.y,p.origin.z),to=coord(p.end.x,p.end.y,p.end.z);
-      from.clone().lerp(to,Math.max(0,u-(p.k==null?.12:.25))).toArray(lines,i*6);
-      from.lerp(to,u).toArray(lines,i*6+3);
-    });
-    trace.attributes.position.needsUpdate=true;
-
-    const pFlying=(s.playerTracers??[]).filter(p=>s.time-p.at>=0&&s.time-p.at<=p.duration);
-    playerStreak.visible=pFlying.length>0&&!s.reducedMotion;
-    if(playerStreak.visible){
-      playerTrace.setDrawRange(0,Math.min(6,pFlying.length)*2);
-      pFlying.slice(0,6).forEach((p,i)=>{
-        const u=(s.time-p.at)/p.duration,from=coord(p.origin.x,p.origin.y,p.origin.z),to=coord(p.end.x,p.end.y,p.end.z);
-        from.clone().lerp(to,Math.max(0,u-.38)).toArray(playerLines,i*6);
-        from.lerp(to,Math.min(1,u+.12)).toArray(playerLines,i*6+3);
-      });
-      playerTrace.attributes.position.needsUpdate=true;
+    for(let i=0;i<flying.length&&tCount<12;i++){
+      const p=flying[i],u=Math.min(1,(s.time-p.at)/p.duration);
+      const u0=Math.max(0,u-(p.k==null?.14:.26));
+      const ax=p.origin.x+(p.end.x-p.origin.x)*u0,ay=p.origin.y+(p.end.y-p.origin.y)*u0,az=p.origin.z+(p.end.z-p.origin.z)*u0;
+      const bx=p.origin.x+(p.end.x-p.origin.x)*u,by=p.origin.y+(p.end.y-p.origin.y)*u,bz=p.origin.z+(p.end.z-p.origin.z)*u;
+      const color=p.k!=null?0xffd888:p.burst?0xff7a42:0xffb866;
+      tCount=emitTracer(tCount,ax,ay,az,bx,by,bz,color,p.burst?1.45:1.05,2.1);
     }
-  },dispose(){dressing.close();dustMat.dispose();grainGeo.dispose();wood.dispose();oak.dispose();grain.dispose();concrete.dispose();flagTex.dispose();trace.dispose();streak.material.dispose();playerTrace.dispose();playerStreak.material.dispose();}};
+    if(!s.reducedMotion){
+      const pFlying=(s.playerTracers??[]).filter(p=>s.time-p.at>=0&&s.time-p.at<=p.duration);
+      for(let i=0;i<pFlying.length&&tCount<18;i++){
+        const p=pFlying[i],u=Math.min(1,(s.time-p.at)/p.duration);
+        const u0=Math.max(.08,u-.34),u1=Math.min(1,u+.12);
+        const ax=p.origin.x+(p.end.x-p.origin.x)*u0,ay=p.origin.y+(p.end.y-p.origin.y)*u0,az=p.origin.z+(p.end.z-p.origin.z)*u0;
+        const bx=p.origin.x+(p.end.x-p.origin.x)*u1,by=p.origin.y+(p.end.y-p.origin.y)*u1,bz=p.origin.z+(p.end.z-p.origin.z)*u1;
+        tCount=emitTracer(tCount,ax,ay,az,bx,by,bz,p.head?0xfff6cf:0xffe29e,1.15,1.15);
+      }
+    }
+    tracerPool.count=tCount;
+    tracerPool.visible=tCount>0;
+    if(tCount){
+      tracerPool.instanceMatrix.needsUpdate=true;
+      if(tracerPool.instanceColor)tracerPool.instanceColor.needsUpdate=true;
+    }
+  },dispose(){dressing.close();dustMat.dispose();grainGeo.dispose();wood.dispose();oak.dispose();grain.dispose();concrete.dispose();flagTex.dispose();tracerGeo.dispose();tracerMat.dispose();tracerAlpha.dispose();tracerPool.dispose();}};
 }

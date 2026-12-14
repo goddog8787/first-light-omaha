@@ -24,7 +24,7 @@ fn glow(@builtin(global_invocation_id) id:vec3u){
   textureStore(dst,vec2i(id.xy),vec4f(light/9.,1.));
 }`;
 const filmWGSL=`
-struct Params {size:vec2f,time:f32,night:f32,wet:f32,shock:f32,flash:f32,detail:f32}
+struct Params {size:vec2f,time:f32,night:f32,wet:f32,shock:f32,flash:f32,detail:f32,lowPulse:f32,pad0:f32,pad1:f32,pad2:f32}
 @group(0) @binding(0) var pic:texture_2d<f32>;
 @group(0) @binding(1) var glow:texture_2d<f32>;
 @group(0) @binding(2) var linearSampler:sampler;
@@ -67,19 +67,22 @@ fn haze(uv:vec2f)->vec3f{return textureSampleLevel(glow,linearSampler,uv,0.).rgb
   }
   let l=dot(c,vec3f(.24,.67,.09));
   let heat=smoothstep(.19,.58,c.r-c.b)*smoothstep(.62,.99,c.r);
-  c=mix(vec3f(l),c,clamp(.70+.16*p.night-.27*p.shock+.21*heat,.2,1.));
+  c=mix(vec3f(l),c,clamp(.72+.14*p.night-.26*p.shock+.22*heat,.2,1.));
   let key=clamp(c,vec3f(0.),vec3f(1.));
-  c=mix(c,key*key*(3.-2.*key),.148);
+  c=mix(c,key*key*(3.-2.*key),.155);
   let chromaL=dot(c,vec3f(.24,.67,.09));
-  c=mix(vec3f(chromaL),c,1.10);
-  c=(c-.335)*mix(1.13,1.038,p.night)+mix(.35,.363,p.night);
-  c+=mix(vec3f(.012,.034,.039),vec3f(.030,.020,-.012),smoothstep(.12,.76,l));
+  c=mix(vec3f(chromaL),c,1.11);
+  c=(c-.335)*mix(1.14,1.04,p.night)+mix(.35,.363,p.night);
+  c+=mix(vec3f(.012,.034,.039),vec3f(.032,.021,-.011),smoothstep(.12,.76,l));
   c+=p.night*vec3f(.012,.022,.033)+glint+p.flash*vec3f(.135,.101,.058);
   let t=vec2f(6.)/p.size;
   let bloom=(haze(uv)*2.+haze(uv+t)+haze(uv-t)+haze(uv+vec2f(-t.x,t.y))+haze(uv+vec2f(t.x,-t.y)))/6.;
-  c+=bloom*(1.-clamp(c,vec3f(0.),vec3f(1.)))*(.33+.27*p.night);
-  c*=1.-smoothstep(.1,2.12,edge)*(.34-.11*p.night+.15*p.shock);
-  c+=(noise(pos.xy+floor(p.time*22.)*vec2f(3.87,17.18))-.5)*(.032+.014*p.shock);
+  c+=bloom*(1.-clamp(c,vec3f(0.),vec3f(1.)))*(.35+.28*p.night);
+  if(p.lowPulse>.01){
+    c=mix(c,c*vec3f(1.12,.72,.68),smoothstep(.45,1.85,edge)*p.lowPulse*.40);
+  }
+  c*=1.-smoothstep(.1,2.12,edge)*(.32-.11*p.night+.15*p.shock);
+  c+=(noise(pos.xy+floor(p.time*22.)*vec2f(3.87,17.18))-.5)*(.028+.014*p.shock);
   c=min(c*1.012,vec3f(1.));
   return vec4f(max(c,vec3f(.013,.019,.021)),1.);
 }`;
@@ -87,7 +90,7 @@ fn haze(uv:vec2f)->vec3f{return textureSampleLevel(glow,linearSampler,uv,0.).rgb
 export function gpuFilm(container,source){
   const out=document.createElement('canvas');
   out.style.pointerEvents='none';
-  const params=new Float32Array(8);
+  const params=new Float32Array(12);
   let device,ctx,compute,render,sampler,buffer,input,light,groupA,groupB;
   let started=false,closed=false,ready=false,active=false;
   function hide(){
@@ -120,7 +123,7 @@ export function gpuFilm(container,source){
     ]);
     if(closed)return;
     sampler=dev.createSampler({minFilter:'linear',magFilter:'linear'});
-    buffer=dev.createBuffer({size:32,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+    buffer=dev.createBuffer({size:48,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
     ready=true;
   }
   function allocate(w,h){
@@ -150,7 +153,8 @@ export function gpuFilm(container,source){
       const {width:w,height:h}=source;
       if(!input||w!==out.width||h!==out.height)allocate(w,h);
       const b=sceneBeats(s),calm=s.reducedMotion;
-      params.set([w,h,calm?0:s.time,+!!s.night,calm?0:b.wet,calm?0:b.shock,calm?0:b.flash,quality==='auto'?0:.21]);
+      const low=!calm&&s.health>0&&s.health<40?(.5+.5*Math.sin(s.time*5.2))*(1-s.health/40):0;
+      params.set([w,h,calm?0:s.time,+!!s.night,calm?0:b.wet,calm?0:b.shock,calm?0:b.flash,quality==='auto'?.12:.22,low,0,0,0]);
       const q=device.queue;
       q.writeBuffer(buffer,0,params);
       q.copyExternalImageToTexture({source},{texture:input},[w,h]);

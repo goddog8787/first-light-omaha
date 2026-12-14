@@ -106,7 +106,23 @@ guardsRepelled:'Guards repelled',landingCraft:'Landing craft',sectors:'Sectors',
   gradeA:'A · SILVER STAR',
   gradeB:'B · BEACHHEAD CITATION',
   gradeC:'C · SECTOR SECURED',
-  quickModeHint:'Click to switch'
+  quickModeHint:'Click to switch',
+  playAssault:'Quick Assault',
+  playCampaign:'Campaign',
+  skipBoat:'Skip →',
+  assaultAct:'ASSAULT · WAVE {w}',
+  assaultObjective:'Eliminate hostiles · {n} left',
+  assaultWave:'WAVE {w} INCOMING',
+  assaultCleared:'WAVE {w} CLEARED · +HP',
+  assaultTag:'ASSAULT COMPLETE',
+  assaultTitle:'Wave {w} · {score} pts',
+  assaultStory:'Reached Wave {w} with {kills} kills ({headshots} headshots).',
+  assaultBest:'Best {score} pts · Wave {w}',
+  streakToast:'×{n} STREAK · +{pts}',
+  killToast:'+{pts}',
+  swapWeapon:'Kit',
+  kitSwitchHint:'1–3 Swap weapon',
+  livesLeft:'♥ {n}'
 };
 const zh={
   lossReport:'登陸傷亡 {n} 人',rollCall:'「三號艇，報數！」［耳機裡只剩浪聲。］',
@@ -215,7 +231,23 @@ guardsRepelled:'已擊退守軍',landingCraft:'登陸艇',shotsFired:'開火次�
   gradeA:'A · 銀星嘉獎',
   gradeB:'B · 灘頭嘉獎',
   gradeC:'C · 任務完成',
-  quickModeHint:'點擊切換光照／難度'
+  quickModeHint:'點擊切換光照／難度',
+  playAssault:'突擊死鬥',
+  playCampaign:'登陸戰役',
+  skipBoat:'跳過渡海 →',
+  assaultAct:'突擊 · 第 {w} 波',
+  assaultObjective:'殲滅守軍 · 剩餘 {n} 名',
+  assaultWave:'第 {w} 波進攻',
+  assaultCleared:'第 {w} 波清場 · 回復生命',
+  assaultTag:'突擊結束',
+  assaultTitle:'第 {w} 波 · {score} 分',
+  assaultStory:'撐過第 {w} 波，累計擊殺 {kills} 名（爆頭 {headshots} 次）。',
+  assaultBest:'最高紀錄 {score} 分 · 第 {w} 波',
+  streakToast:'×{n} 連殺 · +{pts}',
+  killToast:'+{pts}',
+  swapWeapon:'換槍',
+  kitSwitchHint:'1–3 鍵即時切槍',
+  livesLeft:'♥ {n}'
 };
 const ellisKeys=new Set(['early','boatControls','boatLoss','boatLine','leadReply','ellisSurf','ellisCall','ellisLine']);
 const coxswainKeys=new Set(['boatRampSoon','landing']);

@@ -1,3 +1,4 @@
+import {hitOpacity,recoil} from './feedback.js';
 import {armory} from './armory.js';
 import {primeOpening} from './opening.js';
 import {sceneBeats} from './strand-beats.js';
@@ -253,6 +254,7 @@ function begin(userGesture){
   if(ui.result.open)ui.result.close();
   state?.physics?.dispose();
   for(const arc of ui.hitCompass.children)arc.style.opacity=0;
+  delete ui.focus.dataset.hit;ui.focus.style.removeProperty('--confirm');
   ui.hitCaption.hidden=true;ui.danger.style.opacity=0;heartbeatAt=0;
   // Start transfers before physics initialization, Canvas setup and the first WebGL frame.
   if(!gpuDisabled)warmAssets(true);
@@ -684,7 +686,11 @@ function frame(now){
   input.fire=holding||firePress;
   const steps=Math.ceil(dt/(state.physics?1/45:.045));
   for(let i=0;i<steps;i++){
-    events.push(...step(state,dt/steps,input));input.fire=holding;input.jump=input.reload=input.flare=false;
+    const shots=state.shots;
+    input.yaw=camera.yaw;input.pitch=camera.pitch;
+    events.push(...step(state,dt/steps,input));
+    recoil(state,camera,dt/steps,state.shots!==shots,options.motion);
+    input.fire=holding;input.jump=input.reload=input.flare=false;
   }
   if(steps)firePress=jumpPress=reloadPress=flarePress=false;
   state.night=options.night;camera.fov=63-21*state.aim;
@@ -711,9 +717,8 @@ function frame(now){
     }
     if(event==='returnFire'){statsAt=0;if(options.sound)soundscape?.reply(state.kit,state.shots);continue;}
     if(event==='refillStart'){if(options.sound)soundscape?.refill(state.kit);continue;}
-    if(['bodyHit','finishHit','headHit'].includes(event)){
-      if(options.sound)soundscape?.confirm(event);continue;
-    }
+    if(event==='bodyHit'||event==='finishHit')continue;
+    if(event==='headHit'){if(options.sound)soundscape?.ding();continue;}
     if(event==='emptyChime'){if(options.sound)soundscape?.emptyChime();continue;}
     if(options.sound)soundscape?.signal(event);
     if(event==='gateTaken')wash(.41,.88,290);
@@ -762,18 +767,14 @@ function frame(now){
     if(options.sound)soundscape?.heartbeat();
   }
   ui.danger.style.opacity=String(Math.min(.82,(state.recover?.55:low?.27:0)+state.shake*(options.motion?.22:1.15)));
-  const feedback=state.time-state.answerAt;
   const hit=state.lastImpact;
-  ui.hitRead.hidden=!hit||feedback>=.58;
-  if(!ui.hitRead.hidden){
-    const kind=hit.head?'head':hit.defeated?'finish':'body';
-    const label=(options.language==='zh'?{head:'爆頭',finish:'擊倒',body:'命中 · 1/2'}:{head:'HEADSHOT',finish:'DOWN',body:'HIT · 1/2'})[kind];
-    if(ui.hitRead.textContent!==label)ui.hitRead.textContent=label;
-    ui.hitRead.dataset.kind=kind;
-    ui.hitRead.style.opacity=String(Math.min(1,(.58-feedback)*5));
+  const opacity=hit?hitOpacity(state.time-hit.at+Math.min(.014,dt*.5)):0;
+  if(opacity>0){
+    ui.focus.dataset.hit=hit.head?'head':'body';
+    ui.focus.style.setProperty('--confirm',opacity.toFixed(3));
+  }else if(ui.focus.dataset.hit){
+    delete ui.focus.dataset.hit;ui.focus.style.removeProperty('--confirm');
   }
-  ui.focus.dataset.answered=String(feedback>=0&&feedback<.30);
-  if(feedback<.30)ui.focus.style.setProperty('--confirm',clamp((.30-feedback)/.15,0,1));
   renderer.render(camera,state);marker();damageHud();flareHud();
 }
 requestAnimationFrame(frame);

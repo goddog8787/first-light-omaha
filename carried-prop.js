@@ -138,7 +138,7 @@ export function createCarriedProp(view){
     };
     holder.add(new T.Mesh(mergeGeometries(parts),mat));parts.forEach(g=>g.dispose());
   }
-  const flicker=plume(holder);
+  const flicker=plume(holder,true);
   let lowered=0,current=null,custom=null,tip=0,size=0;
   return {update(state,quiet){
     holder.visible=['wall','gate','head','quay','convoy'].includes(state.phase)&&state.recover===0;
@@ -158,14 +158,14 @@ export function createCarriedProp(view){
     }
     const age=state.time-state.flashAt;
     const jerk=quiet?0:k.kick*(Math.exp(-age*21)-.13*Math.exp(-age*10)*Math.sin(age*32));
-    flicker(age,0,custom?state.skin.glintY:0,tip-.029,size,state.shots,quiet,k.color);
+    flicker(age,0,custom?state.skin.glintY:0,tip-.029,size*(1.22-.32*state.aim),state.shots,quiet,k.color,state.aim);
     const heat=quiet||age>.14?0:Math.exp(-age*32);
-    metal.emissive.setHex(k.color);metal.emissiveIntensity=heat*.36;
-    glove.emissive.setHex(k.color);glove.emissiveIntensity=heat*.065;
+    metal.emissive.setHex(k.color);metal.emissiveIntensity=heat*.54;
+    glove.emissive.setHex(k.color);glove.emissiveIntensity=heat*.093;
     const aim=state.aim??0,load=state.reloadUntil?Math.sin(Math.PI*Math.min(1,(state.reloadUntil-state.time)/k.refill)):0;
     const signaling=state.phase==='convoy'&&state.convoy.task!=='guard'&&!aim&&age>.35;
     lowered=quiet?Number(signaling):lowered+(Number(signaling)-lowered)*.17;
     holder.position.set(.255*(1-aim),-.244-.115*lowered+(custom?.123:frost.visible?.171:.205)*aim-.19*load+(quiet?0:.009*Math.sin(state.time*7)*state.move),-.46+jerk*.039);
-    holder.rotation.set(.075*(1-aim)+jerk*.08,.13*(1-aim),-.06*(1-aim)-load*.46);
+    holder.rotation.set(.075*(1-aim)+jerk*(.086-.042*aim),.13*(1-aim),-.06*(1-aim)-load*.46+jerk*.031*Math.sin(state.shots*2.39));
   }};
 }

@@ -108,7 +108,7 @@
   #hud[data-aim=true] #tips{visibility:hidden}
   #hud[data-touch=false] #spoken{bottom:13%;border:0;background:#0b151baf;max-width:min(68vw,750px);padding:7px 14px;font-weight:500}
   #hud[data-touch=false] #actionPrompt{bottom:24%;width:max-content;max-width:54vw;border:0;background:#0b151adb}
-  #hud[data-aim=false]:not([data-stage=boat]) #focus:not([data-answered=true]):before{content:'';position:absolute;inset:-11px;background:linear-gradient(#fff,#fff) center/2px 100% no-repeat,linear-gradient(#fff,#fff) center/100% 2px no-repeat;mask-image:radial-gradient(circle,transparent 6px,#000 7px);filter:drop-shadow(0 1px 1px #111)}
+  #hud[data-aim=false]:not([data-stage=boat]) #focus:not([data-hit]):before{content:'';position:absolute;inset:-11px;background:linear-gradient(#fff,#fff) center/2px 100% no-repeat,linear-gradient(#fff,#fff) center/100% 2px no-repeat;mask-image:radial-gradient(circle,transparent 6px,#000 7px);filter:drop-shadow(0 1px 1px #111)}
   #marker{background:#0e191ccc;border-left:2px solid var(--gold);padding:4px 7px}
   #marker span{color:var(--gold)}
   #arrival{font-family:var(--display);letter-spacing:.04em}

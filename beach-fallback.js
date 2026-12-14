@@ -1,7 +1,7 @@
 import {vessel,passages,activeLamp,buoys,reel} from './convoy.js';
 import {appendLaunches} from './launch-canvas.js';
 import {canvasCoast} from './strand-canvas.js';
-import {appendHarbor} from './harbor-canvas.js';
+import {appendHarbor,canvasFlash} from './harbor-canvas.js';
 import {crates} from './beach-props.js';
 import {project} from './mission.js';
 import {splashes} from './crossing.js';
@@ -97,17 +97,12 @@ export function createCanvas(container){
     draw.sort((a,b)=>b.d-a.d);
     for(const f of draw){if(f.paint)f.paint(c);else shape(f.p,tint(f.color,f.light,f.d));}
     if(['wall','gate','head','quay','convoy'].includes(state.phase)&&!state.recover&&prop.naturalWidth){
-      const rise=cam.quiet?0:Math.max(0,1-(state.time-state.flashAt)/.14)*h*.018;
-      const k=state.kit;
+      const k=state.kit,age=state.time-state.flashAt;
+      const rise=cam.quiet?0:Math.max(0,1-age/.14)*h*.018*k.kick;
+      const x=w/2+h*(.195-.16*state.aim),y=h*.475-rise+(state.reloadUntil?h*.09:0);
       c.save();c.filter=k.id==='swift'?'hue-rotate(48deg)':k.id==='frost'?'grayscale(.8) brightness(1.15)':'none';
-      c.drawImage(prop,w/2+h*(.195-.16*(state.aim??0)),h*.475+rise+(state.reloadUntil?h*.09:0),h*.805*k.length,h*.525);c.restore();
-      const age=state.time-state.flashAt;
-      if(age<.12){
-        const x=w/2+h*.195*(1-state.aim),y=h*.57,r=h*(cam.quiet?.024:.065)*k.length;
-        const g=c.createRadialGradient(x,y,0,x,y,r);
-        g.addColorStop(0,'#fff9e4');g.addColorStop(.34,'#'+k.color.toString(16).padStart(6,'0')+'aa');g.addColorStop(1,'#ffbc5500');
-        c.save();c.globalAlpha=(1-age/.12)*(cam.quiet?.4:1);c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);c.restore();
-      }
+      c.drawImage(prop,x,y,h*.805*k.length,h*.525);c.restore();
+      if(age<.32)canvasFlash(c,x+h*.012,y+h*.19,h*.084*k.length,age,state.shots,'#'+k.color.toString(16).padStart(6,'0'),cam.quiet);
     }
     if(state.night){c.fillStyle=state.time-state.flareAt<7?'rgba(24,33,50,.29)':'rgba(17,29,59,.56)';c.fillRect(0,0,w,h);}
     if(state.phase==='boat'){

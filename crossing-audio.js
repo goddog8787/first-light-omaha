@@ -267,7 +267,7 @@ export function crossingAudio(ctx,noise){
         }
       }
     },
-    emptyChime(){ring(ctx.currentTime+.096,.18,[[1688,.43,.079],[2448,.52,.063],[3811,.21,.031],[942,.13,.047]]);},
+    emptyChime(){texture(ctx.currentTime+.105,.18,.105,830,360,.105);},
     volley(pan,group=false,d=20){report(pan,d,group?.82:1.08,group?.32:.38);},
     reply(kit,n){report(.055,0,kit.tone*(1+.035*Math.sin(n*7.1)),.54);},
     support(pan,d=10){report(pan,d,1.18,.27);},
@@ -277,10 +277,9 @@ export function crossingAudio(ctx,noise){
       texture(t+.51*kit.refill,.15,.16,2820,910,.108);
       ring(t+.87*kit.refill,.11,[[710*kit.tone,.12,.045],[1640,.095,.023]]);
     },
-    confirm(event){
-      const high=event==='headHit',done=event!=='bodyHit',now=ctx.currentTime;
-      ring(now+.049,0,[[high?1590:done?1040:680,.115,.048]]);
-      if(done)ring(now+.112,0,[[high?2210:1390,.18,.037]]);
+    ding(){
+      // A single bright attack with a short, softer overtone.
+      ring(ctx.currentTime+.035,0,[[1480,.39,.19],[2968,.19,.07],[4490,.095,.022]]);
     },
     heartbeat(){for(const d of [0,.17])ring(ctx.currentTime+d,0,[[68,.18,.055],[94,.09,.024]]);},
     reset(){nextFar=nextSea=nextNear=0;roll=-1;fly.gain.setTargetAtTime(0,ctx.currentTime,.02);last=-1;active=false;lastCue=-1;foot=breath=0;},mute(){active=false;

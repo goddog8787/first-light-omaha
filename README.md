@@ -88,3 +88,11 @@ The title art is a render of the actual scene with a separate camera. The game r
 All three images use the same camera at 58.2 seconds of simulated chapter time. The first two use Auto. The third shows Ultra. The guard on the right previously stood inside the wall. Actors now use a shared corner graph and a margin around solid scenery. Run `node tests/footpaths.mjs` to check the positions of both groups through the crossing, the seawall and the ridge. The test checks character origins against expanded footprints, not every animated vertex.
 
 Select Settings → Graphics → Ultra for higher internal resolution, closer shadow updates, extra material detail and more high-detail characters. The renderer filters the sky for indirect lighting on devices with floating-point color buffers. The maximum pixel budgets are 8,294,400 on desktop and 3,686,400 on touch displays. Actual resolution depends on the viewport, device pixel ratio, GPU limits and frame pacing. Auto remains the default.
+
+## Mobile model streaming
+
+High and Ultra share five compressed opening models in `assets/packed` (3,687,532 bytes combined). Auto uses smaller portraits. The title can prepare the crew, hull and nearest portrait while idle. Data Saver and 2G skip speculative requests. The original GLBs remain available if the local meshopt decoder or a compressed asset fails. No CDN is required.
+
+The nearest characters retain their detailed colour pass. Shadows reuse the animated medium meshes. On touch displays, sustained slow or uneven frames reduce internal resolution in steps and slow down shadow refresh. Sustained recovery restores resolution. High and Ultra keep the selected material and character tiers.
+
+Run `node --test tests/*.mjs` with Node 22.18 or newer. To regenerate the compressed GLBs after replacing a source, install meshoptimizer 0.24.0 in a build workspace and run `node tools/pack-opening.mjs`. The browser decoder and its MIT license are in `vendor/meshopt`. The opening test checks vertex data, triangle winding, images, prefetch reuse, shadows and mobile frame pacing.

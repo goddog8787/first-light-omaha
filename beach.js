@@ -47,7 +47,7 @@ async function loadTripo(slots){
   if(!files.length)return;
   const {GLTFLoader}=await import('./vendor/addons/loaders/GLTFLoader.js');
   const loader=new GLTFLoader();
-  await Promise.allSettled(files.map(async([name,spec])=>{
+  const results=await Promise.allSettled(files.map(async([name,spec])=>{
     const url=new URL(spec.file,location.href);
     if(url.origin!==location.origin||!url.pathname.endsWith('.glb'))return;
     const {scene:model}=await loader.loadAsync(url.href);
@@ -61,8 +61,10 @@ async function loadTripo(slots){
     model.traverse(obj=>{if(obj.isMesh)obj.castShadow=obj.receiveShadow=true;});
     slot.group.add(pose);
     if(slot.proxy)slot.proxy.visible=false;
+    return true;
 
   }));
+  return results.some(r=>r.value);
 }
 export function createBeach(container,onLoss){
   let renderer;
@@ -90,7 +92,7 @@ export function createBeach(container,onLoss){
   scene.add(sun,sun.target);
   const flare=new T.PointLight(0xffc785,0,44,1.4);
   const spark=new T.Mesh(new T.SphereGeometry(.18,12,8),new T.MeshBasicMaterial({color:0xffedc3}));
-  flare.add(spark);scene.add(flare);
+  flare.visible=false;flare.add(spark);scene.add(flare);
   const view=new T.PerspectiveCamera(63,1,.095,500);
   const coast=buildCoast(scene,()=>{
     container.dataset.coast='strand';renderer.shadowMap.needsUpdate=true;
@@ -107,18 +109,18 @@ export function createBeach(container,onLoss){
     boat:flotilla.boatSlot,
     aidCrate:{group:cargo,proxy:crate,size:[.72,.58,.70]},
     dispatch:{group:pouch,proxy,size:[.63,.51,.57]},
-  }).then(()=>{warm=false;warmShaders();}).catch(()=>{});
+  }).then(changed=>{if(changed){warm=false;warmShaders();}}).catch(()=>{});
   const visibility=shoreVisibility(scene);
-  const pace=pacing(),film=createFilm(renderer),fx=gpuFilm(container,canvas);
+  const pace=pacing(matchMedia('(pointer: coarse)').matches),film=createFilm(renderer),fx=gpuFilm(container,canvas);
   let currentQuality='',baseRatio=1,currentRatio=1,reportAt=0;
   let lite=null,warm=false;
-  // Compile every program up front so the first frames never hitch on shader linking.
+  // Pre-link only when the driver supports parallel compilation.
   function warmShaders(){
     if(warm)return;
     warm=true;
     const settle=()=>{renderer.shadowMap.needsUpdate=true;container.dataset.warm='1';};
-    if(renderer.compileAsync)renderer.compileAsync(scene,view).then(settle,settle);
-    else{try{renderer.compile(scene,view);}catch{}settle();}
+    if(renderer.compileAsync&&renderer.extensions.has('KHR_parallel_shader_compile'))renderer.compileAsync(scene,view).then(settle,settle);
+    else settle(); // A synchronous compile would block input and repeat first-render work.
   }
   function selectDetail(){
     const reduced=currentQuality==='fast'||(currentQuality==='auto'&&pace.level>=2);
@@ -208,7 +210,7 @@ export function createBeach(container,onLoss){
       renderer.shadowMap.needsUpdate=true;
     }
     if(state.time>shadowTick||state.time<shadowTick-.36){
-      shadowTick=state.time+(currentQuality==='fast'?.25:pace.level>1?.21:currentQuality==='ultra'?.071:.128);
+      shadowTick=state.time+(currentQuality==='fast'?.25:pace.level>1?.21:pace.level===1?.16:currentQuality==='ultra'?.071:.128);
       renderer.shadowMap.needsUpdate=true;
     }
     renderer.render(scene,view);

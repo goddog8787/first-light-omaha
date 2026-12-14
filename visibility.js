@@ -12,16 +12,16 @@ export function shoreVisibility(scene){
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     mesh.instanceColor?.setUsage(T.DynamicDrawUsage);
     mesh.frustumCulled=false;
-    groups.push({mesh,matrices,colors,previous});
+    groups.push({mesh,matrices,colors,previous,casts:mesh.castShadow});
   }
   scene.children.forEach(add);
   const attached=e=>add(e.child);
   scene.addEventListener('childadded',attached);
   function update(camera,lite=false){
     frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
-    for(const {mesh,matrices,colors,previous} of groups){
+    for(const {mesh,matrices,colors,previous,casts} of groups){
       if(!mesh.visible)continue;
-      let changed=false,kept=0;
+      let changed=false,kept=0,nearest=Infinity;
       const radius=mesh.userData.shoreRadius,range=lite?(mesh.userData.shoreRange?22:72):(mesh.userData.shoreRange??260);
       const dest=mesh.instanceMatrix.array;
       sphere.radius=radius;
@@ -37,9 +37,13 @@ export function shoreVisibility(scene){
           if(colors)for(let k=0;k<3;k++)mesh.instanceColor.array[3*kept+k]=colors[3*i+k];
           previous[kept]=i;changed=true;
         }
-        kept++;
+        nearest=Math.min(nearest,d2);kept++;
       }
       mesh.count=kept;
+      // Batches bypass Three's object culling. Skip entire distant batches
+      // outside the camera-following 44 m shadow square, including a margin
+      // for the snapped centre, height, sun angle and the object extent.
+      if(casts)mesh.castShadow=nearest<(48+radius)**2;
       if(changed){
         mesh.instanceMatrix.needsUpdate=true;
         if(colors)mesh.instanceColor.needsUpdate=true;

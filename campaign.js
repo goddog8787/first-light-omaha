@@ -1,3 +1,4 @@
+import {primeOpening} from './opening.js';
 import {sceneBeats} from './strand-beats.js';
 import {enableLayoutEditor} from './touch-layout.js';
 import {guardsLeft,vessel,passages,activeLamp} from './convoy.js';
@@ -118,7 +119,10 @@ for(const id of Object.keys(defaults)){
     if(id==='quality'&&renderer){
       if(mode==='play')enableGpu();
     }
-    if(id==='quality')savedQuality=options.quality;
+    if(id==='quality'){
+      savedQuality=options.quality;
+      if(mode==='title')warmTitle();
+    }
     if(id==='veteran')savedVeteran=options.veteran;
     try{localStorage.setItem('omaha-settings',JSON.stringify({...options,quality:savedQuality,veteran:savedVeteran}));}catch{}
   });
@@ -202,28 +206,36 @@ function requestLock(){
     promise?.catch(()=>{});
   }catch{}
 }
-// Warm modules only after the title is interactive. Respect connection data saving.
-function warmTitle(){
-  if(mode!=='title'||document.hidden||navigator.connection?.saveData)return;
+// Start the deep Three.js dependency chain in parallel with the opening
+// models. Keep title speculation off metered data-saver and 2G connections.
+function warmAssets(playing){
+  import('./vendor/three.core.min.js').catch(()=>{});
+  import('./vendor/three.module.min.js').catch(()=>{});
+  import('./tripo-models.js').then(m=>{
+    if(!renderer?.hardware&&!gpuDisabled&&(mode==='play'||mode==='title')&&!document.hidden)
+      m.prepareCast(options.quality);
+  }).catch(()=>{});
   import('./beach.js').catch(()=>{});
-  import('./physics.js').then(m=>m.warmPhysics()).catch(()=>{});
-  if(/(^|-)2g/.test(navigator.connection?.effectiveType??''))return;
-  for(const key of ['ally','craft','guard']){
-    const l=document.createElement('link');
-    l.rel='preload';l.as='fetch';l.crossOrigin='anonymous';l.fetchPriority='low';
-    l.href=new URL('./assets/tripo/'+key+'.glb',import.meta.url).href;
-    document.head.append(l);
-  }
+  primeOpening(options.quality,playing);
 }
-if(window.requestIdleCallback)requestIdleCallback(warmTitle,{timeout:1400});else setTimeout(warmTitle,280);
+function warmTitle(){
+  const network=navigator.connection;
+  if(mode!=='title'||document.hidden||network?.saveData||/(^|-)2g/.test(network?.effectiveType??''))return;
+  warmAssets(false);
+  import('./physics.js').then(m=>m.warmPhysics()).catch(()=>{});
+}
+if(window.requestIdleCallback)requestIdleCallback(warmTitle,{timeout:500});else setTimeout(warmTitle,120);
 function enableGpu(){
   if(gpuDisabled||gpuPromise||renderer?.hardware)return;
   gpuPromise=import('./beach.js').then(({createBeach})=>{
     if(!state)return;
       const next=createBeach(ui.viewport,()=>{if(renderer===next){gpuDisabled=true;useCanvas();}});
     if(!next){gpuDisabled=true;return;}
-    next.resize(options.quality);next.render(camera,state);
+    next.resize(options.quality);
+    // The animation loop renders the first frame after pending model
+    // callbacks. Avoid drawing an extra synchronous proxy frame here.
     renderer.dispose();renderer=next;
+    if(mode!=='play')next.render(camera,state);
     ui.viewport.dataset.renderer='webgl2';
   }).catch(()=>{gpuDisabled=true;}).finally(()=>{gpuPromise=null;});
 }
@@ -239,6 +251,8 @@ function begin(userGesture){
   state?.physics?.dispose();
   for(const arc of ui.hitCompass.children)arc.style.opacity=0;
   ui.hitCaption.hidden=true;ui.danger.style.opacity=0;heartbeatAt=0;
+  // Start transfers before physics initialization, Canvas setup and the first WebGL frame.
+  if(!gpuDisabled)warmAssets(true);
   gesture=userGesture;state=createMission(options.veteran);before=performance.now();openingBeat=-1;statsAt=0;
   const mission=state;
   ui.viewport.dataset.physics='loading';

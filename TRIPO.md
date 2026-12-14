@@ -18,7 +18,7 @@ The original coastal FBX also provides details in assets/strand-props.glb. The C
 
 The previous [build](https://github.com/goddog8787/relay-zero-nightport/tree/d0da009a39404e07412e99f6a2254398e6fb8114) already had the initial landing, ridge, settings, Tripo assets and Rapier integration. This revision adds the playable harbour sequence, opening signal, Veteran rules, high-detail character meshes, animated convoy, water reflections and end-of-run challenges. This is a revision comparison. The competition entry should also disclose any earlier foundation and its original creation date.
 
-The character meshes were rebuilt from the supplied Tripo exports. Auto and High stream the detailed models after the main infantry loads. Up to four or six close-up instances per side can be displayed, respectively. Fast uses the two lighter tiers. The WebGL renderer reuses the hull and cargo geometry, and the signal and arrival logic also works in Canvas. The standing and moving poses use procedural deformation. Boat guidance uses authored curves, and the foam and reflected lights are shader effects.
+The character meshes were rebuilt from the supplied Tripo exports. Auto, High and Ultra can start loading the nearest detailed model at the title. Auto and High display up to four close-up instances per side. Ultra displays up to eight. Fast uses the two lighter tiers. The WebGL renderer reuses the hull and cargo geometry, and the signal and arrival logic also works in Canvas. The standing and moving poses use procedural deformation. Boat guidance uses authored curves, and the foam and reflected lights are shader effects.
 
 [Compare the previous soldier mesh with the new close-up model](media/crew-comparison.webp)
 

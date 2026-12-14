@@ -1,3 +1,4 @@
+import {take,modelPath,getDecoder} from './opening.js';
 import {schedule} from './jobs.js';
 import * as T from './vendor/three.module.min.js';
 import {GLTFLoader} from './vendor/addons/loaders/GLTFLoader.js';
@@ -39,9 +40,51 @@ function shade(part,key){
   });
 }
 
-export async function loadModel(key){
-  const priority=({ally:0,guard:0,craft:0,'ally-detail':1,'guard-detail':3,'ally-portrait':1,steel:1,'guard-portrait':3})[key]??2;
-  const {scene}=await schedule(()=>new GLTFLoader().loadAsync(new URL('./assets/tripo/'+key+'.glb',import.meta.url).href),priority);
+const transfers=new Map();
+function modelBytes(file,priority){
+  if(!transfers.has(file)){
+    transfers.set(file,take(file,priority<2?'high':'low').finally(()=>transfers.delete(file)));
+  }
+  return transfers.get(file);
+}
+// Decode the opening cast while the title is idle. Hand ownership to the
+// first scene only. A failed speculative decode is retried on demand.
+const prepared=new Map();
+export function prepareCast(q){
+  const keys=['ally','guard','craft'];
+  if(q!=='fast')keys.push(q==='auto'?'ally-portrait':'ally-detail');
+  for(const [key,job] of prepared){
+    if(keys.includes(key))continue;
+    prepared.delete(key);job.then(discard,()=>{});
+  }
+  for(const key of keys){
+    if(prepared.has(key))continue;
+    const job=decodeModel(key);
+    prepared.set(key,job);
+    job.catch(()=>{if(prepared.get(key)===job)prepared.delete(key);});
+  }
+}
+export function loadModel(key){
+  const job=prepared.get(key);
+  prepared.delete(key);
+  return job?job.catch(()=>decodeModel(key)):decodeModel(key);
+}
+async function decodeModel(key){
+  const priority=({ally:0,guard:0,craft:0,'ally-detail':1,'guard-detail':2,'ally-portrait':1,steel:1,'guard-portrait':3})[key]??2;
+  const path=modelPath(key);
+  // Network waits don't occupy any of the three decode slots. Share bytes
+  // for concurrent requests (e.g. two wire groups), never mutable scenes.
+  async function parse(file,compressed){
+    const [data,decoder]=await Promise.all([modelBytes(file,priority),compressed?getDecoder():null]);
+    if(compressed&&!decoder)throw Error('No mesh decoder');
+    return schedule(()=>new GLTFLoader().setMeshoptDecoder(decoder).parseAsync(data,''),priority);
+  }
+  let gltf;
+  if(path.startsWith('packed/')){
+    try{gltf=await parse(path,true);}
+    catch{gltf=await parse('tripo/'+key+'.glb',false);}
+  }else gltf=await parse(path,false);
+  const {scene}=gltf;
   scene.traverse(part=>{
     if(!part.isMesh)return;
     const m=part.material;

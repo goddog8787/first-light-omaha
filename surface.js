@@ -1,13 +1,14 @@
 import * as T from './vendor/three.module.min.js';
+import {take} from './opening.js';
 import {schedule} from './jobs.js';
 
 // Quantized positions, UV seams, split normals and 24-ray baked visibility
 // from the source meshes. Keep the original material and collision envelope.
 export async function fullMesh(key){
+  const bytes=await take('surface/'+key+'.bin',key==='craft'?'high':'low');
   return schedule(async()=>{
-    const response=await fetch(new URL('./assets/surface/'+key+'.bin',import.meta.url));
-    if(!response.ok)throw Error('No surface for '+key);
-    const buffer=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const buffer=await new Response(stream).arrayBuffer();
     const [n,m]=new Uint32Array(buffer,0,2);
     if(n>65535||8+n*14+m*2!==buffer.byteLength)throw Error('Invalid surface '+key);
     const view=new DataView(buffer),xyz=new Float32Array(n*3),uv=new Uint16Array(n*2);
@@ -29,15 +30,17 @@ export async function fullMesh(key){
     g.setAttribute('color',new T.BufferAttribute(rgb,3,true));
     g.computeBoundingBox();g.computeBoundingSphere();
     return g;
-  },4);
+  },key==='craft'?1:4);
 }
 
 // Surface maps share the same UVs as the lower resolution GLB. The sRGB
 // colour and linear ORM maps use different samplers and colour spaces.
 async function finish(key){
-  const response=await fetch(new URL('./assets/surface/'+key+'.pbr',import.meta.url));
-  if(!response.ok)throw Error('Missing maps: '+key);
-  const data=await response.arrayBuffer(),n=new DataView(data).getUint32(0,true);
+  const data=await take('surface/'+key+'.pbr',key==='craft'?'high':'low');
+  return schedule(()=>decodeMaps(data),key==='craft'?1:5);
+}
+async function decodeMaps(data){
+  const n=new DataView(data).getUint32(0,true);
   const decode=async(bytes,color)=>{
     const bitmap=await createImageBitmap(new Blob([bytes],{type:'image/webp'}),{colorSpaceConversion:'none'});
     const tex=new T.Texture(bitmap);
@@ -46,8 +49,8 @@ async function finish(key){
     tex.addEventListener('dispose',()=>bitmap.close());
     return tex;
   };
-  const map=await decode(data.slice(4,n+4),true);
-  try{return {map,orm:await decode(data.slice(n+4),false)};}
+  const map=await decode(new Uint8Array(data,4,n),true);
+  try{return {map,orm:await decode(new Uint8Array(data,n+4),false)};}
   catch(error){map.dispose();throw error;}
 }
 
@@ -58,7 +61,7 @@ export function surfaceDetail(scene){
     const rich=quality==='ultra'||quality==='high';
     if(!entry.maps&&rich&&!entry.pending&&globalThis.createImageBitmap){
       entry.pending=true;
-      schedule(()=>finish(entry.key),5).then(maps=>{
+      finish(entry.key).then(maps=>{
         if(closed){maps.map.dispose();maps.orm.dispose();return;}
         entry.maps=maps;paint(entry);
       }).catch(e=>console.warn('Using base colour',e.message));

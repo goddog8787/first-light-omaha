@@ -209,6 +209,19 @@ export function animateShader(material,portrait=false){
   material.customProgramCacheKey=()=>portrait?'infantry-cloth-v6':'infantry-pose-v5';
   return material;
 }
+const poseAttributes=['proximity','kit','actionPose','movement','posture','bootPlant'];
+export function appendShadows(close,hero){
+  const n=close.userData.extraShadows=Math.min(hero?.count??0,close.instanceMatrix.count-close.count);
+  if(!n)return;
+  function copy(dst,src){
+    dst.array.set(src.array.subarray(0,n*src.itemSize),close.count*dst.itemSize);
+  }
+  copy(close.instanceMatrix,hero.instanceMatrix);
+  for(const key of poseAttributes){
+    copy(close.geometry.attributes[key],hero.geometry.attributes[key]);
+  }
+}
+
 export function createInfantry(scene,ready,onFailure) {
   const max=160,pose=new T.Object3D(),color=new T.Color();
   const mats=[],batches=[],frustum=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),1.3);
@@ -247,8 +260,25 @@ export function createInfantry(scene,ready,onFailure) {
     }
     const mesh=new T.InstancedMesh(g,material,max);mesh.count=0;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.name=key+' '+name;mesh.frustumCulled=false;
-    mesh.receiveShadow=true;mesh.castShadow=name!=='Distant';mesh.customDepthMaterial=depth;
+    mesh.receiveShadow=true;mesh.castShadow=name==='Close';mesh.customDepthMaterial=depth;
+    if(mesh.castShadow){
+      mesh.onBeforeShadow=()=>{mesh.count+=mesh.userData.extraShadows||0;};
+      mesh.onAfterShadow=()=>{mesh.count-=mesh.userData.extraShadows||0;};
+    }
     scene.add(mesh);batches.push(mesh);return mesh;
+  }
+  function ultraMap(key){
+    const id=key+'4k';
+    if(requested.has(id))return;
+    requested.add(id);
+    const url=new URL('./assets/tripo/'+key+'-4k.webp',import.meta.url);
+    new T.TextureLoader().load(url.href,tex=>{
+      if(closed){tex.dispose();return;}
+      tex.flipY=false;tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
+      maps[key]=tex;
+      const hero=variants[key+'-detail'];
+      if(quality==='ultra'&&hero)hero.material.map=tex;
+    },undefined,()=>requested.delete(id));
   }
   function portrait(key){
     if(quality==='fast'||!factions[key])return;
@@ -259,16 +289,6 @@ export function createInfantry(scene,ready,onFailure) {
       scene.userData[key+'Portrait']=true;
       const m=hero.material;
       m.map=quality==='ultra'&&maps[key]?maps[key]:hero.userData.atlas;
-      if(quality==='ultra'&&!requested.has(key+'4k')){
-        requested.add(key+'4k');
-        const url=new URL('./assets/tripo/'+key+'-4k.webp',import.meta.url);
-        new T.TextureLoader().load(url.href,tex=>{
-          if(closed){tex.dispose();return;}
-          tex.flipY=false;tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
-          maps[key]=tex;
-          if(quality==='ultra')m.map=tex;
-        },undefined,()=>requested.delete(key+'4k'));
-      }
       return;
     }
     if(requested.has(id))return;
@@ -301,7 +321,11 @@ export function createInfantry(scene,ready,onFailure) {
   }
   return {
     get ready(){return readyForFrames;},
-    setQuality(q){quality=q;if(readyForFrames){portrait('ally');portrait('guard');}},
+    setQuality(q){
+      quality=q;
+      if(q==='ultra'){ultraMap('ally');ultraMap('guard');}
+      if(readyForFrames){portrait('ally');portrait('guard');}
+    },
     begin(camera){
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
@@ -409,13 +433,27 @@ export function createInfantry(scene,ready,onFailure) {
       m.setColorAt(i,color);
       m.geometry.attributes.movement.setXYZW(i,phase,pace,brace,head);
     },
-    end(){shade.instanceMatrix.needsUpdate=true;for(const m of equipment){m.instanceMatrix.needsUpdate=true;m.geometry.attributes.proximity.needsUpdate=true;}
+    end(){
+      // Append the portrait transforms to the medium LOD's unused tail.
+      // Only the shadow pass sees those slots. The colour pass still draws
+      // every 80k-triangle portrait with its own material and animation.
+      for(const key of ['ally','guard']){
+        const close=factions[key]?.[0];
+        if(close)appendShadows(close,portraits[key]);
+      }
+      shade.instanceMatrix.needsUpdate=true;
+      for(const m of equipment){
+        m.instanceMatrix.needsUpdate=true;
+        m.geometry.attributes.proximity.needsUpdate=true;
+      }
       for(const m of batches){
-      m.geometry.attributes.proximity.needsUpdate=true;
-      m.geometry.attributes.bootPlant.needsUpdate=true;
-      m.geometry.attributes.actionPose.needsUpdate=true;m.geometry.attributes.kit.needsUpdate=true;m.geometry.attributes.posture.needsUpdate=true;m.instanceMatrix.needsUpdate=true;m.geometry.attributes.movement.needsUpdate=true;
-      if(m.instanceColor)m.instanceColor.needsUpdate=true;
-    }},
+        m.visible=!!(m.count||m.userData.extraShadows);
+        if(!m.visible)continue;
+        for(const key of poseAttributes)m.geometry.attributes[key].needsUpdate=true;
+        m.instanceMatrix.needsUpdate=true;
+        if(m.instanceColor)m.instanceColor.needsUpdate=true;
+      }
+    },
     dispose(){
       scene.remove(shade);shade.geometry.dispose();shade.material.dispose();shade.dispose();
       closed=true;

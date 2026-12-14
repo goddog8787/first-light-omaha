@@ -1,8 +1,10 @@
 import {handMotion} from './feedback.js';
 import * as T from './vendor/three.module.min.js';
 import {mergeGeometries} from './vendor/addons/utils/BufferGeometryUtils.js';
-
+import {lampPulse} from './crossing.js';
+import {activeLamp} from './convoy.js';
 import {plume,driftingSmoke} from './glints.js';
+
 export function createCarriedProp(view){
   const holder=new T.Group();view.add(holder);
   const body=new T.Group();holder.add(body);
@@ -50,12 +52,22 @@ export function createCarriedProp(view){
     };
   }
   const trim=[];
-  for(const [x,y,z,w,h,d] of [[0,.011,-.22,.048,.021,.13],[0,.009,-.081,.055,.022,.14],[.031,.014,-.06,.022,.021,.031],[0,.006,-.416,.047,.038,.017]]){
+  for(const [x,y,z,w,h,d] of [[0,.011,-.22,.048,.021,.13],[0,.009,-.081,.055,.022,.14],[0,.006,-.416,.047,.038,.017]]){
     const shape=new T.BoxGeometry(w,h,d).toNonIndexed();shape.translate(x,y,z);trim.push(shape);
   }
   const sling=new T.CatmullRomCurve3([new T.Vector3(-.031,-.043,-.34),new T.Vector3(-.055,-.123,-.06),new T.Vector3(-.045,-.131,.18)]);
   const webbing=new T.TubeGeometry(sling,20,.006,5,false);body.add(new T.Mesh(webbing,new T.MeshStandardMaterial({color:0x69644c,roughness:.94})));
   body.add(new T.Mesh(mergeGeometries(trim),metal));trim.forEach(g=>g.dispose());
+  // Articulated bolt handle & carrier.
+  const boltHandle=new T.Group();
+  const boltParts=[
+    new T.BoxGeometry(.024,.013,.022).toNonIndexed().translate(.027,.014,-.06),
+    new T.SphereGeometry(.011,10,8).toNonIndexed().translate(.041,.014,-.06),
+    new T.BoxGeometry(.016,.015,.078).toNonIndexed().translate(.011,.018,-.088)
+  ];
+  boltHandle.add(new T.Mesh(mergeGeometries(boltParts),metal));boltParts.forEach(g=>g.dispose());
+  body.add(boltHandle);
+
   const rail=new T.Mesh(new T.CylinderGeometry(.014,.021,.54,28),metal);
   rail.rotation.x=Math.PI/2;rail.position.set(0,-.002,-.27);body.add(rail);
   const sightRing=new T.Mesh(new T.TorusGeometry(.015,.0035,10,24),metal);
@@ -129,21 +141,107 @@ export function createCarriedProp(view){
   shape(glove,[[.055,-.101,.098,.034],[.043,-.073,.076,.039],[.035,-.06,.051,.031,.04],[.031,-.057,.031,.024,.032],[.026,-.055,.018,.001]]);
   shape(glove,[[.032,-.046,.06,.019],[.041,-.025,.045,.016],[.035,-.01,.019,.014],[.032,-.011,-.006,.011],[.03,-.01,-.012,.001]]);
   for(const [mat,parts] of patches){
+    mat.customProgramCacheKey=()=>mat===glove?'glove-v36':'cloth-v36';
     mat.onBeforeCompile=shader=>{
-      shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+      shader.vertexShader='varying vec3 limbLocal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlimbLocal=position;');
+      shader.fragmentShader='varying vec3 limbLocal;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
         vec3 surface=-vViewPosition;
         float weave=(sin(surface.x*1470.)*sin(surface.y*1840.+surface.z*950.));
-        diffuseColor.rgb*=1.+.056*weave;
+        float crease=sin(limbLocal.z*190.+sin(limbLocal.x*110.)*2.1)*.5+.5;
+        diffuseColor.rgb*=1.+.056*weave${mat===glove?'+.065*(crease-.5)':''};
+      `).replace('#include <opaque_fragment>',`
+        float rim=pow(1.-abs(dot(normalize(normal),normalize(vViewPosition))),2.4);
+        outgoingLight+=${mat===glove?'vec3(.12,.075,.05)':'vec3(.07,.075,.065)'}*rim;
+        #include <opaque_fragment>
       `);
     };
     holder.add(new T.Mesh(mergeGeometries(parts),mat));parts.forEach(g=>g.dispose());
   }
-  const flicker=plume(holder,true),smoke=driftingSmoke(view.parent);
-  let lowered=0,current=null,custom=null,tip=0,size=0,previous=0;
+
+  // Ejected brass casings & Dawn en-bloc clip in world space.
+  const scene=view.parent;
+  const brassMat=new T.MeshStandardMaterial({color:0xd9b366,metalness:.82,roughness:.28});
+  const brassGeo=new T.CylinderGeometry(.0055,.0062,.038,8);
+  const brassBatch=new T.InstancedMesh(brassGeo,brassMat,8);
+  brassBatch.frustumCulled=false;brassBatch.count=0;brassBatch.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  scene.add(brassBatch);
+  const clipGeo=new T.BoxGeometry(.018,.032,.024);
+  const clipMat=new T.MeshStandardMaterial({color:0x7e7a6d,metalness:.68,roughness:.42});
+  const enBlocClip=new T.Mesh(clipGeo,clipMat);enBlocClip.visible=false;scene.add(enBlocClip);
+  const casings=Array.from({length:8},()=>({active:false,x:0,y:0,z:0,vx:0,vy:0,vz:0,rx:0,ry:0,rz:0,wx:0,wy:0,wz:0,at:-10}));
+  const clipState={active:false,x:0,y:0,z:0,vx:0,vy:0,vz:0,rx:0,ry:0,rz:0,wx:0,wy:0,wz:0,at:-10};
+  let casingIdx=0,prevShots=0,brassTime=0;
+  const ejectedObj=new T.Object3D(),rxPos=new T.Vector3(),camRight=new T.Vector3(),camUp=new T.Vector3(),camFwd=new T.Vector3();
+
+  // 3D Aldis signal lamp & volumetric beam cone attached to view.
+  const signalLamp=new T.Group();signalLamp.visible=false;view.add(signalLamp);
+  const lampSteel=new T.MeshStandardMaterial({color:0x2b3235,roughness:.5,metalness:.55});
+  const lampBodyParts=[
+    new T.CylinderGeometry(.055,.055,.14,16).toNonIndexed().rotateX(Math.PI/2),
+    new T.CylinderGeometry(.014,.016,.09,10).toNonIndexed().translate(0,-.08,0)
+  ];
+  signalLamp.add(new T.Mesh(mergeGeometries(lampBodyParts),lampSteel));lampBodyParts.forEach(g=>g.dispose());
+  const lampBezel=new T.Mesh(new T.TorusGeometry(.055,.007,8,20),brass);
+  lampBezel.position.z=-.071;signalLamp.add(lampBezel);
+  const lampLensMat=new T.MeshBasicMaterial({color:0xffc970,side:T.DoubleSide});
+  const lampLens=new T.Mesh(new T.CircleGeometry(.049,16),lampLensMat);
+  lampLens.position.z=-.072;signalLamp.add(lampLens);
+  const lampSight=new T.Mesh(new T.CircleGeometry(.012,12),lampLensMat);
+  lampSight.position.set(0,.018,.072);signalLamp.add(lampSight);
+  const coneGeo=new T.CylinderGeometry(.06,1.45,18,16,1,true);
+  coneGeo.rotateX(Math.PI/2);coneGeo.translate(0,0,-9.07);
+  const coneUniforms={tint:{value:new T.Color(0xffc970)},strength:{value:0},clock:{value:0}};
+  const coneMat=new T.ShaderMaterial({
+    uniforms:coneUniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,toneMapped:false,
+    vertexShader:`varying vec2 vUv;varying vec3 vN;varying vec3 vV;
+      void main(){
+        vUv=uv;vN=normalize(normalMatrix*normal);
+        vec4 mv=modelViewMatrix*vec4(position,1.);
+        vV=normalize(-mv.xyz);
+        gl_Position=projectionMatrix*mv;
+      }`,
+    fragmentShader:`uniform vec3 tint;uniform float strength;uniform float clock;
+      varying vec2 vUv;varying vec3 vN;varying vec3 vV;
+      void main(){
+        float edge=pow(abs(dot(normalize(vN),normalize(vV))),1.35);
+        float axial=pow(clamp(vUv.y,0.,1.),1.55)*(1.-smoothstep(.97,1.,vUv.y)*.35);
+        float dust=.88+.12*sin(vUv.y*42.-clock*4.5)*cos(vUv.x*18.+clock*2.1);
+        gl_FragColor=vec4(tint*strength*1.35,edge*axial*strength*dust*.42);
+      }`
+  });
+  const lampBeam=new T.Mesh(coneGeo,coneMat);lampBeam.renderOrder=4;signalLamp.add(lampBeam);
+
+  const flicker=plume(holder,true),smoke=driftingSmoke(scene);
+  let lowered=0,signalRaise=0,current=null,custom=null,tip=0,size=0,previous=0;
   return {update(state,quiet){
-    holder.visible=['wall','gate','head','quay','convoy'].includes(state.phase)&&state.recover===0;
-    if(!holder.visible){smoke(state,holder,0,0,0,true);return;}
+    const armed=['wall','gate','head','quay','convoy'].includes(state.phase)&&state.recover===0;
+    const elapsed=Math.min(.2,Math.max(0,state.time-previous));previous=state.time;
+    const targetRaise=state.signaling&&state.recover===0?1:0;
+    signalRaise=quiet?targetRaise:signalRaise+(targetRaise-signalRaise)*(1-Math.exp(-elapsed*14));
+    signalLamp.visible=signalRaise>.01&&state.recover===0;
+    if(signalLamp.visible){
+      const lampHex=state.phase==='convoy'?activeLamp(state.convoy).color:0xffc970;
+      const pulse=.28+.72*lampPulse(state.time);
+      lampLensMat.color.setHex(lampHex).multiplyScalar(.55+1.1*pulse);
+      coneUniforms.tint.value.setHex(lampHex);
+      coneUniforms.strength.value=signalRaise*pulse;
+      coneUniforms.clock.value=quiet?0:state.time;
+      signalLamp.position.set(-.18+.04*signalRaise,-.34+.18*signalRaise,-.42);
+      signalLamp.rotation.set(.04,-.08*(1-signalRaise),0);
+    }
+
+    holder.visible=armed;
+    if(state.time<brassTime||state.recover||!armed||quiet){
+      for(const c of casings)c.active=false;
+      clipState.active=false;brassBatch.count=0;enBlocClip.visible=false;
+      if(state.time<brassTime)prevShots=state.shots;
+    }
+    brassTime=state.time;
+    if(!armed){
+      prevShots=state.shots;
+      smoke(state,holder,0,0,0,true);return;
+    }
     const k=state.kit;
     if(current!==k||custom!==state.skin?.root){
       current=k;
@@ -163,17 +261,78 @@ export function createCarriedProp(view){
     const heat=quiet||age>.14?0:Math.exp(-age*32);
     metal.emissive.setHex(k.color);metal.emissiveIntensity=heat*.16;
     glove.emissive.setHex(k.color);glove.emissiveIntensity=heat*.023;
+
+    // Articulated bolt travel on shot, reload, or locked open on empty magazine.
+    let boltBack=0;
+    if(!quiet){
+      if(age>=0&&age<.13)boltBack=Math.sin((age/.13)*Math.PI)*.072;
+      else if(state.reloadUntil){
+        const ru=Math.min(1,Math.max(0,1-(state.reloadUntil-state.time)/k.refill));
+        boltBack=Math.sin(Math.min(1,ru*1.4)*Math.PI)*.075;
+      }else if(state.ammo===0)boltBack=.068;
+    }
+    boltHandle.position.z=boltBack;
+
+    // Spawn brass casing & Dawn en-bloc clip on shot.
+    if(!quiet&&state.shots>prevShots){
+      view.updateMatrixWorld();holder.updateMatrixWorld();
+      rxPos.set(.03,.015,-.07);holder.localToWorld(rxPos);
+      camRight.set(1,0,0).transformDirection(view.matrixWorld);
+      camUp.set(0,1,0).transformDirection(view.matrixWorld);
+      camFwd.set(0,0,-1).transformDirection(view.matrixWorld);
+      const c=casings[casingIdx++%casings.length];
+      const vR=1.45+.35*Math.sin(state.shots*3.7),vU=1.75+.35*Math.cos(state.shots*5.1);
+      Object.assign(c,{active:true,at:state.time,x:rxPos.x,y:rxPos.y,z:rxPos.z,
+        vx:camRight.x*vR+camUp.x*vU-camFwd.x*.45,vy:camRight.y*vR+camUp.y*vU-camFwd.y*.45,vz:camRight.z*vR+camUp.z*vU-camFwd.z*.45,
+        rx:state.shots,ry:state.shots*2.1,rz:0,wx:18,wy:11,wz:14});
+      if(k.id==='dawn'&&state.ammo===0){
+        Object.assign(clipState,{active:true,at:state.time,x:rxPos.x,y:rxPos.y+.02,z:rxPos.z,
+          vx:camRight.x*.85+camUp.x*2.45-camFwd.x*.25,vy:camRight.y*.85+camUp.y*2.45-camFwd.y*.25,vz:camRight.z*.85+camUp.z*2.45-camFwd.z*.25,
+          rx:0,ry:state.shots,rz:0,wx:13,wy:9,wz:16});
+      }
+    }
+    prevShots=state.shots;
+    let bCount=0;
+    for(const c of casings){
+      if(!c.active)continue;
+      const u=state.time-c.at;
+      if(u<0||u>.85){c.active=false;continue;}
+      ejectedObj.position.set(c.x+c.vx*u,c.y+c.vy*u-4.9*u*u,c.z+c.vz*u);
+      ejectedObj.rotation.set(c.rx+c.wx*u,c.ry+c.wy*u,c.rz+c.wz*u);
+      const sFade=1-Math.max(0,(u-.6)/.25);
+      ejectedObj.scale.setScalar(sFade);ejectedObj.updateMatrix();
+      brassBatch.setMatrixAt(bCount++,ejectedObj.matrix);
+    }
+    brassBatch.count=bCount;if(bCount)brassBatch.instanceMatrix.needsUpdate=true;
+    enBlocClip.visible=false;
+    if(clipState.active){
+      const u=state.time-clipState.at;
+      if(u<0||u>.95)clipState.active=false;
+      else{
+        enBlocClip.visible=true;
+        enBlocClip.position.set(clipState.x+clipState.vx*u,clipState.y+clipState.vy*u-4.9*u*u,clipState.z+clipState.vz*u);
+        enBlocClip.rotation.set(clipState.rx+clipState.wx*u,clipState.ry+clipState.wy*u,clipState.rz+clipState.wz*u);
+      }
+    }
+
     const aim=state.aim??0;
     const signaling=state.phase==='convoy'&&state.convoy.task!=='guard'&&!aim&&age>.35;
-    const elapsed=Math.min(.2,Math.max(0,state.time-previous));previous=state.time;
     lowered=quiet?Number(signaling):lowered+(Number(signaling)-lowered)*(1-Math.exp(-elapsed*11));
     const twist=kick*Math.sin(state.shots*2.39);
     holder.position.set(.255*(1-aim)+sway+.009*twist-.037*load+.041*adjust,
-      -.244-.115*lowered+(custom?.123:frost.visible?.171:.205)*aim-.068*load+.058*adjust+bob+.008*kick,
+      -.244-.115*lowered-.11*signalRaise+(custom?.123:frost.visible?.171:.205)*aim-.068*load+.058*adjust+bob+.008*kick,
       -.46+kick*.069+.039*load-.05*adjust);
     holder.rotation.set(.075*(1-aim)+kick*(.129-.079*aim)-.062*load+.102*adjust,
       .13*(1-aim)+.12*load+.019*twist+.58*sway,
       -.06*(1-aim)-load*.59+.17*adjust+.054*twist+1.7*sway);
     smoke(state,holder,tip,custom?state.skin.glintY:0,size,quiet);
+  },
+  dispose(){
+    scene.remove(brassBatch,enBlocClip);
+    brassGeo.dispose();brassMat.dispose();brassBatch.dispose();
+    clipGeo.dispose();clipMat.dispose();
+    view.remove(signalLamp);
+    coneGeo.dispose();coneMat.dispose();lampSteel.dispose();lampLensMat.dispose();lampLens.geometry.dispose();lampSight.geometry.dispose();
   }};
 }
+

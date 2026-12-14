@@ -21,7 +21,8 @@ export function createMission(veteran=false,choice='dawn') {
     shake:0,move:0,flashAt:-10,shots:0,allyShots:0,allyKills:0,nextSupport:24,coverFire:[],
     losses:[],lost:0,burst:null,nextBurst:Infinity,burstIndex:0,
     lookouts:[],responses:[],allyCue:null,aborted:null,quietUntil:posts.map(()=>0), firedAt:posts.map(()=>-20), defeated:posts.map(()=>Infinity),
-    enemyHP:posts.map(()=>2),lastImpact:null,restYaw:[], projectiles:[], breachAt:Infinity,answerAt:-10,retreatAt:Infinity,wallAt:Infinity,gateAt:Infinity,celebrate:0
+    enemyHP:posts.map(()=>2),lastImpact:null,restYaw:[], projectiles:[], breachAt:Infinity,answerAt:-10,retreatAt:Infinity,wallAt:Infinity,gateAt:Infinity,celebrate:0,
+    headshots:0,playerKills:0,playerHits:0,bunkersCleared:0,playerTracers:[],lastNearMissAt:-10,nearMissOrigin:null,signaling:false
   };
 }
 const approach={
@@ -292,7 +293,19 @@ function battle(s,input,events){
     const u=Math.min(1,(s.time-p.at)/p.duration),from=mixPoint(p.origin,p.end,p.progress??0),to=mixPoint(p.origin,p.end,u);
     p.progress=u;
     const connects=intersectsBox(from,to,{...target,w:.68,h:1.05,d:.68});
-    if(!connects){p.processed=u>=1;continue;}
+    if(!connects){
+      p.processed=u>=1;
+      if(p.processed){
+        const abx=p.end.x-p.origin.x,aby=p.end.y-p.origin.y,abz=p.end.z-p.origin.z;
+        const len2=abx*abx+aby*aby+abz*abz;
+        const proj=len2>1e-6?clamp(((target.x-p.origin.x)*abx+(target.y-p.origin.y)*aby+(target.z-p.origin.z)*abz)/len2,0,1):0;
+        const cx=p.origin.x+abx*proj-target.x,cy=p.origin.y+aby*proj-target.y,cz=p.origin.z+abz*proj-target.z;
+        if(Math.hypot(cx,cy,cz)<2.35&&s.time-(s.lastNearMissAt??-10)>.55&&clearPath(s,p.origin,target)){
+          s.lastNearMissAt=s.time;s.nearMissOrigin=p.origin;events.push('nearMiss');
+        }
+      }
+      continue;
+    }
     p.processed=true;
     if(!clearPath(s,p.origin,target))continue;
     const amount=Math.min(s.health,(p.burst?8:14)*(input.steady?.5:1));
@@ -343,9 +356,11 @@ export function step(s,dt,input) {
     if(s.celebrate<=0){s.phase='done';events.push('complete');}
     return events;
   }
+  while(s.playerTracers?.length&&s.time-s.playerTracers[0].at>.35)s.playerTracers.shift();
   while(s.hits.length&&s.time-s.hits[0].at>=hitLife)s.hits.shift();
   if(s.phase==='boat'||s.recover>0)updateLookouts(s,dt,beachSurface,null,null);
   if(s.recover>0){
+    s.signaling=false;
     s.recover=Math.max(0,s.recover-dt);
     if(s.recover===0){
       Object.assign(s,s.checkpoint);s.physicalY=walkingSurface(s.x,s.z);
@@ -357,6 +372,7 @@ export function step(s,dt,input) {
     advanceSquad(s);
     return events;
   }
+  s.signaling=Boolean(input.act&&(s.phase==='boat'||(s.phase==='gate'&&onObjective(s)&&!Number.isFinite(s.breachAt))||(s.phase==='convoy'&&['reply','buoy','light','trim','guide'].includes(s.convoy?.task))));
   if(s.phase==='boat'){
     const eye=passengerEye(s,false);s.x=eye.x;s.z=eye.z;
     advanceSquad(s);
@@ -388,11 +404,26 @@ export function step(s,dt,input) {
     s.flashAt=s.time;s.shots++;events.push('returnFire');
     if(!s.ammo)events.push('emptyChime');
     const eye={...bodyPoint(s),y:(s.physicalY??walkingSurface(s.x,s.z))+1.66};
-    const {target,head,point,nearMiss}=pickGuard(s,eye,input.yaw??0,input.pitch??0);
+    const yaw=input.yaw??0,pitch=input.pitch??0;
+    const {target,head,point,nearMiss}=pickGuard(s,eye,yaw,pitch);
+    const cosP=Math.cos(pitch),dir={x:Math.sin(yaw)*cosP,y:Math.sin(pitch),z:Math.cos(yaw)*cosP};
+    const rx=Math.cos(yaw),rz=-Math.sin(yaw),spread=1-s.aim;
+    const muzzleOrigin={x:eye.x+rx*(.16*spread)+dir.x*.62,y:eye.y-.09*spread-.02*s.aim+dir.y*.62,z:eye.z+rz*(.16*spread)+dir.z*.62};
+    const tracerEnd=point??{x:eye.x+dir.x*48,y:eye.y+dir.y*48,z:eye.z+dir.z*48};
+    const dist=Math.hypot(tracerEnd.x-muzzleOrigin.x,tracerEnd.y-muzzleOrigin.y,tracerEnd.z-muzzleOrigin.z);
+    s.playerTracers??=[];
+    s.playerTracers.push({origin:muzzleOrigin,end:tracerEnd,at:s.time,duration:Math.min(.22,.06+dist*.0022),color:s.kit.color,head});
+    if(s.playerTracers.length>6)s.playerTracers.shift();
     if(target>=0){
       const defeated=damage(s,target,soldier(s,target,beachSurface),head);
       s.lastImpact={...point,id:target,head,defeated,at:s.time,hp:s.enemyHP[target]};
       s.answerAt=s.time;
+      s.playerHits=(s.playerHits??0)+1;
+      if(head)s.headshots=(s.headshots??0)+1;
+      if(defeated){
+        s.playerKills=(s.playerKills??0)+1;
+        if(target>=bunkerStart){s.bunkersCleared=(s.bunkersCleared??0)+1;events.push('bunkerCleared');}
+      }
       events.push(head?'headHit':defeated?'finishHit':'bodyHit');
     }
     else if(nearMiss>=0)s.quietUntil[nearMiss]=s.time+(s.veteran?1.23:1.9);

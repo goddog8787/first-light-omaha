@@ -6,6 +6,8 @@ import {shoreVisibility} from './visibility.js';
 import {createLaunches} from './launch-render.js';
 import {buildCoast} from './strand-render.js';
 import {sunDirection} from './littoral.js';
+import {activeLamp} from './convoy.js';
+import {lampPulse} from './crossing.js';
 import * as T from './vendor/three.module.min.js';
 import {ground} from './mission.js';
 import {createHarbor} from './harbor-render.js';
@@ -66,6 +68,26 @@ async function loadTripo(slots){
   }));
   return results.some(r=>r.value);
 }
+function dawnProgress(state){
+  if(state.phase==='boat')return Math.min(.14,state.time/160);
+  if(state.phase==='wall')return .16+.08*Math.min(2,state.waypoint);
+  if(state.phase==='gate')return .38;
+  if(state.phase==='head')return .58;
+  if(state.phase==='quay')return .74;
+  if(state.phase==='convoy')return .78+.20*((state.delivered+(state.convoy?.progress??0))/3);
+  return 1;
+}
+function makeFlareHalo(){
+  const n=64,px=new Uint8Array(n*n*4);
+  for(let i=0;i<n*n;i++){
+    const dx=(i%n+.5)/n*2-1,dy=(Math.floor(i/n)+.5)/n*2-1;
+    const r=Math.hypot(dx,dy);
+    const a=r>=1?0:Math.exp(-4.2*r*r)*(1-r);
+    px.set([255,235,190,Math.round(a*255)],i*4);
+  }
+  const tex=new T.DataTexture(px,n,n);tex.magFilter=tex.minFilter=T.LinearFilter;tex.needsUpdate=true;
+  return tex;
+}
 export function createBeach(container,onLoss){
   let renderer;
   try{renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});}catch{return null;}
@@ -91,7 +113,19 @@ export function createBeach(container,onLoss){
   sun.shadow.camera.updateProjectionMatrix();
   scene.add(sun,sun.target);
   const flare=new T.PointLight(0xffc785,0,44,1.4);
-  const spark=new T.Mesh(new T.SphereGeometry(.18,12,8),new T.MeshBasicMaterial({color:0xffedc3}));
+  const spark=new T.Group();
+  const flareCore=new T.Mesh(new T.SphereGeometry(.16,12,8),new T.MeshBasicMaterial({color:0xfff3d1}));
+  const flareHaloTex=makeFlareHalo();
+  const flareHalo=new T.Sprite(new T.SpriteMaterial({map:flareHaloTex,color:0xffb85c,blending:T.AdditiveBlending,transparent:true,depthWrite:false,toneMapped:false}));
+  flareHalo.scale.set(3.4,3.4,1);
+  const canopy=new T.Mesh(new T.SphereGeometry(.48,12,6,0,Math.PI*2,0,Math.PI*.48),new T.MeshStandardMaterial({color:0xe6dcc8,roughness:.9,side:T.DoubleSide}));
+  canopy.position.y=.72;
+  const shroudGeo=new T.BufferGeometry().setFromPoints([
+    new T.Vector3(-.42,.66,0),new T.Vector3(0,.12,0),
+    new T.Vector3(.42,.66,0),new T.Vector3(0,.12,0)
+  ]);
+  const shrouds=new T.LineSegments(shroudGeo,new T.LineBasicMaterial({color:0x9e9585,transparent:true,opacity:.72}));
+  spark.add(flareCore,flareHalo,canopy,shrouds);
   spark.visible=false;flare.add(spark);scene.add(flare);
   const view=new T.PerspectiveCamera(63,1,.095,500);
   const coast=buildCoast(scene,()=>{
@@ -114,6 +148,7 @@ export function createBeach(container,onLoss){
   const pace=pacing(matchMedia('(pointer: coarse)').matches),film=createFilm(renderer),fx=gpuFilm(container,canvas);
   let currentQuality='',baseRatio=1,currentRatio=1,reportAt=0;
   let lite=null,warm=false;
+  const c0=new T.Color(),c1=new T.Color();
   // Pre-link only when the driver supports parallel compilation.
   function warmShaders(){
     if(warm)return;
@@ -175,15 +210,27 @@ export function createBeach(container,onLoss){
       flare.color.setHex(0xffc785);flare.distance=44;
       flare.position.set(-state.flareX+age*.24,4+Math.min(1,age*2)*8-age*.41,state.flareZ);
       flare.intensity=140*(1-age/7);
+      spark.rotation.z=camera.quiet?0:Math.sin(age*3.1)*.16;
+      const pulse=camera.quiet?3.4:3.2+.5*Math.sin(age*19.);
+      flareHalo.scale.set(pulse,pulse,1);
+      flareHalo.material.opacity=Math.max(0,1-age/7);
     }
-    const night=!!state.night;
-    ambient.color.setHex(night?0xacc6e9:0xc7d9eb);ambient.intensity=night?1.08:1.45;
-    ambient.groundColor.setHex(night?0x797887:0xa89a8d);
-    sun.color.setHex(night?0xc1d5ff:0xf9ecd6);sun.intensity=night?1.42:2.10;
-    // Dawn Channel haze is cool and slightly blue; the shipping forecast grey-green
-    // of the old value flattened every silhouette into the same value.
-    scene.fog.color.setHex(night?0x33475d:0x9aa8b0);
-    scene.fog.density=night?.0102:.0112;
+    const night=!!state.night,dp=dawnProgress(state);
+    if(night){
+      ambient.color.setHex(0xacc6e9);ambient.intensity=1.08;
+      ambient.groundColor.setHex(0x797887);
+      sun.color.setHex(0xc1d5ff);sun.intensity=1.42;
+      scene.fog.color.copy(c0.setHex(0x2b3d52).lerp(c1.setHex(0x385068),dp));
+      scene.fog.density=.0108-.0020*dp;
+    }else{
+      ambient.color.copy(c0.setHex(0xbcd0e6).lerp(c1.setHex(0xdce2ea),dp));
+      ambient.intensity=1.45;
+      ambient.groundColor.setHex(0xa89a8d);
+      sun.color.copy(c0.setHex(0xf2dfc6).lerp(c1.setHex(0xffe5b8),dp));
+      sun.intensity=1.98+.40*dp;
+      scene.fog.color.copy(c0.setHex(0x8ea0ab).lerp(c1.setHex(0xb2b7b4),dp));
+      scene.fog.density=.0120-.0028*dp;
+    }
     if(view.fov!==camera.fov){view.fov=camera.fov;view.updateProjectionMatrix();}
     const x=camera.x,y=camera.y,z=camera.z;
     const q=Math.cos(camera.pitch+(camera.deckPitch??0));
@@ -192,12 +239,12 @@ export function createBeach(container,onLoss){
     if(currentQuality==='ultra'){
       coast.lightProbe(renderer,night,128);
       ambient.intensity=night?1.19:1.17;
-      sun.intensity=night?1.82:2.42;
+      sun.intensity=night?1.82:2.25+.35*dp;
     }else if(currentQuality==='high'&&!lite){
       // Smaller probe, same intent: sky bounce in shadow so the rich preset is not flat.
       coast.lightProbe(renderer,night,96);
       ambient.intensity=night?1.02:1.31;
-      sun.intensity=night?1.54:1.94;
+      sun.intensity=night?1.54:1.86+.26*dp;
     }
     view.lookAt(-x-Math.sin(camera.yaw)*q,y+Math.sin(camera.pitch+(camera.deckPitch??0)),z+Math.cos(camera.yaw)*q);
     view.rotateZ(camera.roll??0);
@@ -208,6 +255,11 @@ export function createBeach(container,onLoss){
         flare.color.setHex(state.kit.color);flare.distance=3.6;
         view.localToWorld(flare.position.set(.16*(1-state.aim),-.11,-1.18));
         flare.intensity=(night?1.65:1.12)*Math.exp(-elapsed*33);
+      }else if(state.signaling){
+        const lampColor=state.phase==='convoy'?activeLamp(state.convoy).color:0xffc970;
+        flare.color.setHex(lampColor);flare.distance=8.5;
+        view.localToWorld(flare.position.set(-.14,-.06,-.9));
+        flare.intensity=(night?3.2:1.4)*lampPulse(state.time);
       }
     }
     flotilla.update(view,state);surfaces.update(view);visibility.update(view,lite);
@@ -225,14 +277,14 @@ export function createBeach(container,onLoss){
       renderer.shadowMap.needsUpdate=true;
     }
     renderer.render(scene,view);
-    if(!fx.draw(state,lite,currentQuality))film.draw(state,lite);
+    if(!fx.draw(state,lite,currentQuality))film.draw(state,lite,currentQuality);
   }
   const sunOffset=new T.Vector3(...sunDirection).multiplyScalar(45);
   function release(root){
     root.traverse(obj=>{
       obj.userData.disposeGlow?.();
       if(obj.isSprite){obj.material.dispose();return;}
-      if(!obj.isMesh)return;
+      if(!obj.isMesh&&!obj.isLineSegments)return;
       const m=obj.material;
       if(obj.geometry===block)return;
       obj.geometry.dispose();
@@ -241,7 +293,9 @@ export function createBeach(container,onLoss){
     });
   }
   return {hardware:true,canvas,resize,render,dispose(){
+    carried.dispose?.();flareHaloTex.dispose();
     surfaces.dispose();fx.dispose();film.dispose();visibility.dispose();flotilla.dispose();harbor.dispose();coast.dispose();delete container.dataset.infantry;delete container.dataset.coast;canvas.remove();sun.shadow.map?.dispose();
     release(scene);renderer.dispose();
   }};
 }
+

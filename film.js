@@ -5,7 +5,7 @@ import {sceneBeats} from './strand-beats.js';
 // No second render of the world, depth texture or external assets.
 export function createFilm(renderer){
   const scene=new T.Scene(),camera=new T.Camera();
-  const uniforms={frame:{value:null},clock:{value:0},size:{value:new T.Vector2()},effect:{value:new T.Vector4()}};
+  const uniforms={frame:{value:null},clock:{value:0},size:{value:new T.Vector2()},effect:{value:new T.Vector4()},tuning:{value:new T.Vector2()}};
   const mat=new T.ShaderMaterial({uniforms,depthTest:false,depthWrite:false,toneMapped:false,
     vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader:`
@@ -13,12 +13,20 @@ export function createFilm(renderer){
     uniform sampler2D frame;
     uniform vec2 size;
     uniform vec4 effect;
+    uniform vec2 tuning;
     uniform float clock;
     float hash(vec2 p){return fract(52.982*.999*fract(dot(p,vec2(.06711056,.00583715))));}
+    vec3 glowSample(vec2 p){
+      vec3 s=texture2D(frame,p).rgb;
+      float y=dot(s,vec3(.24,.67,.09));
+      float ember=smoothstep(.24,.60,s.r-s.b)*smoothstep(.62,.95,s.r);
+      return s*s*max(ember,smoothstep(.76,1.,y));
+    }
     void main(){
       vec2 uv=v,st=(uv-.5)*2.;
       float edge=dot(st,st);
       float wet=effect.x,shock=effect.y,night=effect.z;
+      float detail=tuning.x,lowPulse=tuning.y;
       float grain=hash(gl_FragCoord.xy+floor(clock*22.)*vec2(3.87,17.18))-.5;
       float glint=0.;
       if(wet>.002&&edge>.09){
@@ -37,8 +45,16 @@ export function createFilm(renderer){
       if(shock>.017){
         vec2 push=st*(.00055+.0031*shock);
         vec3 ghost=(texture2D(frame,uv+push).rgb+texture2D(frame,uv-push*.72).rgb)*.5;
-        c=mix(c,ghost,min(.71,shock*(.34+edge*.45)));
+        vec3 chroma=vec3(texture2D(frame,uv+push*1.18).r,c.g,texture2D(frame,uv-push*1.18).b);
+        c=mix(c,mix(ghost,chroma,.38),min(.71,shock*(.34+edge*.45)));
+      }else if(detail>.001){
+        vec2 px=vec2(.85)/size;
+        vec3 mean=(texture2D(frame,uv+px).rgb+texture2D(frame,uv-px).rgb+texture2D(frame,uv+vec2(-px.x,px.y)).rgb+texture2D(frame,uv+vec2(px.x,-px.y)).rgb)*.25;
+        c+=clamp((c-mean)*detail,vec3(-.024),vec3(.024));
       }
+      vec2 r1=vec2(6.)/size,r2=vec2(13.)/size;
+      vec3 bloom=(glowSample(uv+r1)+glowSample(uv-r1)+glowSample(uv+vec2(-r1.x,r1.y))+glowSample(uv+vec2(r1.x,-r1.y))
+        +glowSample(uv+r2)+glowSample(uv-r2)+glowSample(uv+vec2(-r2.x,r2.y))+glowSample(uv+vec2(r2.x,-r2.y)))*.125;
       float l=dot(c,vec3(.24,.67,.09));
       float heat=smoothstep(.19,.58,c.r-c.b)*smoothstep(.62,.99,c.r);
       // Keep more of the film stock's colour: 15% average saturation read as grey.
@@ -49,8 +65,8 @@ export function createFilm(renderer){
       vec3 key=clamp(c,0.,1.);
       vec3 curve=key*key*(3.-2.*key);
       c=mix(c,curve,.148);
-      float chroma=dot(c,vec3(.24,.67,.09));
-      c=mix(vec3(chroma),c,1.10);
+      float chromaL=dot(c,vec3(.24,.67,.09));
+      c=mix(vec3(chromaL),c,1.10);
       // Hold cool detail in the shadows and pale warm detail in the sky.
       // Pivot raised off .38: the old line sat on the beach's mid-tones and sank them.
       // Night prints crushed 6% of the frame to black, eating helmet and webbing
@@ -58,7 +74,11 @@ export function createFilm(renderer){
       c=(c-.335)*mix(1.13,1.038,night)+mix(.35,.363,night);
       c+=mix(vec3(.012,.034,.039),vec3(.030,.020,-.012),smoothstep(.12,.76,l));
       c+=night*vec3(.012,.022,.033);
+      c+=bloom*(1.-clamp(c,0.,1.))*(.30+.24*night);
       c+=glint+effect.w*vec3(.135,.101,.058);
+      if(lowPulse>.01){
+        c=mix(c,c*vec3(1.12,.72,.68),smoothstep(.45,1.85,edge)*lowPulse*.42);
+      }
       c*=1.-smoothstep(.1,2.12,edge)*(.34-.11*night+.15*shock);
       c+=grain*(.032+.014*shock);
       // Slight lift at the white end sells sun-bleached surf, then clamp.
@@ -68,7 +88,7 @@ export function createFilm(renderer){
   const quad=new T.Mesh(new T.PlaneGeometry(2,2),mat);quad.frustumCulled=false;scene.add(quad);
   let frame;
   return {
-    draw(s,lite){
+    draw(s,lite,quality='auto'){
       const {width:w,height:h}=renderer.domElement;
       if(!w||!h||lite)return;
       if(!frame||w!==frame.image.width||h!==frame.image.height){
@@ -79,6 +99,9 @@ export function createFilm(renderer){
       const b=sceneBeats(s),calm=s.reducedMotion;
       uniforms.clock.value=calm?0:s.time;
       uniforms.effect.value.set(calm?0:b.wet,calm?0:b.shock,Number(!!s.night),calm?0:b.flash);
+      const sharpen=quality==='ultra'?.24:quality==='high'?.18:0;
+      const low=!calm&&s.health>0&&s.health<40?(.5+.5*Math.sin(s.time*5.2))*(1-s.health/40):0;
+      uniforms.tuning.value.set(sharpen,low);
       renderer.copyFramebufferToTexture(frame);
       const auto=renderer.autoClear;renderer.autoClear=false;
       renderer.render(scene,camera);renderer.autoClear=auto;
@@ -86,3 +109,4 @@ export function createFilm(renderer){
     dispose(){frame?.dispose();mat.dispose();quad.geometry.dispose();}
   };
 }
+

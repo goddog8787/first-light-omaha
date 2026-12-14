@@ -1,5 +1,5 @@
 import {effects} from './squadron.js';
-import {horizon} from './airspace.js';
+import {horizon,flight} from './airspace.js';
 import {sceneBeats} from './strand-beats.js';
 import * as T from './vendor/three.module.min.js';
 import {splashes,waveHeight} from './crossing.js';
@@ -221,7 +221,35 @@ export function createWeather(scene,cloud){
       if(!calm&&a<.34)puff(h.x,y,h.z,12,8,0,1,.62,.23,.78*Math.exp(-a*11),1);
       puff(h.x+a,y+1.8*a,h.z,3+4*a,3+3*a,.18,.32*dim,.30*dim,.28*dim,.44*(1-a/1.94),3.3);
     }
+    if(!calm&&s.flareAt>0){
+      const fa=t-s.flareAt;
+      if(fa>=0&&fa<7){
+        const fx=s.flareX-fa*.24,fy=4+Math.min(1,fa*2)*8-fa*.41,fz=s.flareZ;
+        for(let i=0;i<(lite?3:7);i++){
+          const su=frac(t*1.25+i*.19);
+          puff(fx+.35*Math.sin(i*4.2+t*3),fy-.25-su*2.4,fz+.25*Math.cos(i*3.1),
+            .05,.16,.18*Math.sin(i+t*6),1,.82,.42,(1-su)*(1-fa/7)*.85,2);
+          const cu=frac(t*.42+i*.14);
+          puff(fx+cu*1.4,fy+.25+cu*2.6,fz+.4*Math.sin(i),.6+cu*1.7,.6+cu*1.9,cu+i,
+            .92,.85,.72,(1-cu)*(1-fa/7)*.34,3.1+i*.03);
+        }
+      }
+    }
     if(!lite){
+      const aaCycle=flight(t)?3.2:6.8;
+      for(let f=0;f<3;f++){
+        const period=aaCycle+f*1.37,age=frac((t+f*2.41)/period)*period;
+        if(age>5.5)continue;
+        const n=Math.floor((t+f*2.41)/period);
+        const fx=-36+f*34+14*Math.sin(n*7.3+f),fy=28+14*hash(n*11+f),fz=16+34*hash(n*17+f);
+        if(!calm&&age<.18){
+          const heat=1-age/.18;
+          puff(fx,fy,fz,3.2,3.2,n,1,.62,.22,.9*heat,1);
+        }
+        const drift=age*.72,fade=Math.max(0,1-age/5.5);
+        const lum=(.12+.04*hash(n+f))*dim;
+        puff(fx+drift,fy+age*.28,fz,2.8+age*.9,2.4+age*.8,n+age*.15,lum,lum,lum*1.04,.64*fade*Math.min(1,age*8),3.4+f*.1);
+      }
       for(const [x,z,height] of plumes){
         if((s.x-x)**2+(s.z-z)**2>65*65)continue;
         const bed=ground(x,z)+height;

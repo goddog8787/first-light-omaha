@@ -57,7 +57,9 @@ fn haze(uv:vec2f)->vec3f{return textureSampleLevel(glow,linearSampler,uv,0.).rgb
   var c=readColor(uv);
   if(p.shock>.017){
     let push=st*(.00055+.0031*p.shock);
-    c=mix(c,(readColor(uv+push)+readColor(uv-push*.72))*.5,min(.71,p.shock*(.34+edge*.45)));
+    let ghost=(readColor(uv+push)+readColor(uv-push*.72))*.5;
+    let chroma=vec3f(readColor(uv+push*1.18).r,c.g,readColor(uv-push*1.18).b);
+    c=mix(c,mix(ghost,chroma,.38),min(.71,p.shock*(.34+edge*.45)));
   }else if(p.detail>0.){
     let v=vec2f(.85)/p.size;
     let mean=(readColor(uv+v)+readColor(uv-v)+readColor(uv+vec2f(-v.x,v.y))+readColor(uv+vec2f(v.x,-v.y)))*.25;
@@ -65,8 +67,12 @@ fn haze(uv:vec2f)->vec3f{return textureSampleLevel(glow,linearSampler,uv,0.).rgb
   }
   let l=dot(c,vec3f(.24,.67,.09));
   let heat=smoothstep(.19,.58,c.r-c.b)*smoothstep(.62,.99,c.r);
-  c=mix(vec3f(l),c,clamp(.64+.16*p.night-.29*p.shock+.23*heat,.2,1.));
-  c=(c-.38)*mix(1.15,1.055,p.night)+.36;
+  c=mix(vec3f(l),c,clamp(.70+.16*p.night-.27*p.shock+.21*heat,.2,1.));
+  let key=clamp(c,vec3f(0.),vec3f(1.));
+  c=mix(c,key*key*(3.-2.*key),.148);
+  let chromaL=dot(c,vec3f(.24,.67,.09));
+  c=mix(vec3f(chromaL),c,1.10);
+  c=(c-.335)*mix(1.13,1.038,p.night)+mix(.35,.363,p.night);
   c+=mix(vec3f(.012,.034,.039),vec3f(.030,.020,-.012),smoothstep(.12,.76,l));
   c+=p.night*vec3f(.012,.022,.033)+glint+p.flash*vec3f(.135,.101,.058);
   let t=vec2f(6.)/p.size;
@@ -74,6 +80,7 @@ fn haze(uv:vec2f)->vec3f{return textureSampleLevel(glow,linearSampler,uv,0.).rgb
   c+=bloom*(1.-clamp(c,vec3f(0.),vec3f(1.)))*(.33+.27*p.night);
   c*=1.-smoothstep(.1,2.12,edge)*(.34-.11*p.night+.15*p.shock);
   c+=(noise(pos.xy+floor(p.time*22.)*vec2f(3.87,17.18))-.5)*(.032+.014*p.shock);
+  c=min(c*1.012,vec3f(1.));
   return vec4f(max(c,vec3f(.013,.019,.021)),1.);
 }`;
 

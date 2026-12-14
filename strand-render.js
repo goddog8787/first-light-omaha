@@ -8,10 +8,11 @@ import {passages,vessel} from './convoy.js';
 import {fleet,boatPose,waveHeight} from './crossing.js';
 import {beachSurface} from './mission.js';
 import {bankPoint,flotsam,sunDirection} from './littoral.js';
+import {horizon} from './airspace.js';
 import {GLTFLoader} from './vendor/addons/loaders/GLTFLoader.js';
 
-function imageMap(name,color=false,mirror=false){
-  const map=new T.TextureLoader().load(new URL('./assets/'+name,import.meta.url).href);
+function imageMap(name,color=false,mirror=false,onLoad=null){
+  const map=new T.TextureLoader().load(new URL('./assets/'+name,import.meta.url).href,onLoad??undefined);
   map.wrapS=map.wrapT=mirror?T.MirroredRepeatWrapping:T.RepeatWrapping;
   map.colorSpace=color?T.SRGBColorSpace:T.NoColorSpace;
   map.anisotropy=8;
@@ -19,19 +20,26 @@ function imageMap(name,color=false,mirror=false){
 }
 const atmosphere=`
   uniform sampler2D cloudMap;
-  uniform vec3 sunDir;uniform float moonlit;
+  uniform vec3 sunDir;uniform float moonlit;uniform float cloudReady;uniform float dawnProgress;
   vec3 cloudLight(vec3 d){
     float h=max(.0,d.y);
     vec2 uv=d.xz/(1.+h)*.49+.5;
-    vec3 sky=texture2D(cloudMap,uv).rgb;
+    vec3 sampled=texture2D(cloudMap,uv).rgb;
+    float bands=sin(d.x*7.+d.z*5.)*cos(d.z*9.-d.x*4.)*.5+.5;
+    vec3 fallbackSky=mix(vec3(.62,.68,.73),vec3(.28,.36,.44),smoothstep(.0,.75,h))+vec3(.04,.045,.05)*bands*(1.-smoothstep(.0,.5,h));
+    vec3 sky=mix(fallbackSky,sampled,step(.5,cloudReady)*step(.001,dot(sampled,vec3(1.))));
     float facing=clamp(dot(d,sunDir),0.,1.);
     float bloom=1./(1.+255.*(1.-facing));
     float core=smoothstep(.99980,.999946,facing);
-    if(moonlit>.5)return sky*vec3(.101,.157,.26)+vec3(.44,.61,.87)*(.42*bloom+1.65*core);
+    if(moonlit>.5){
+      float lunarLift=mix(1.,1.16,dawnProgress);
+      return sky*vec3(.101,.157,.26)*lunarLift+vec3(.44,.61,.87)*(.42*bloom+1.65*core)*lunarLift;
+    }
     float haze=(1.-smoothstep(.015,.43,h))*(1.-smoothstep(.0,.56,1.-facing));
-    sky=mix(sky,vec3(.93,.73,.52),.30*haze);
-    vec3 solar=vec3(1.,.676,.38);
-    return sky*vec3(.71,.775,.82)+solar*(.238*pow(facing,9.)+1.65*bloom+16.*core);
+    sky=mix(sky,vec3(.95,.75,.52),mix(.30,.54,dawnProgress)*haze);
+    vec3 solar=mix(vec3(1.,.676,.38),vec3(1.,.78,.46),dawnProgress);
+    vec3 skyTint=mix(vec3(.67,.75,.83),vec3(.78,.81,.83),dawnProgress);
+    return sky*skyTint+solar*(.238*pow(facing,9.)+1.65*bloom+16.*core);
   }
   float shoreLine(float x){return 2.2*sin(-x*.048)+3.1*sin(-x*.017+.8);}
 `;
@@ -85,14 +93,15 @@ export function beachGrid(){
 }
 
 export function buildCoast(scene,ready){
-  const cloud=imageMap('dawn.webp',true,true),sand=imageMap('strand.webp',true);
+  const shared={moonlit:{value:0},cloudReady:{value:0},dawnProgress:{value:0},foamMap:null,cloudMap:null,sunDir:{value:new T.Vector3(...sunDirection).normalize()},
+    wader:{value:new T.Vector3()},field:null,clock:{value:0},arriving:{value:passages.map(()=>new T.Vector4())},
+    lanterns:{value:passages.map(()=>new T.Vector4())},boatCount:{value:0},hullTilt:{value:[...fleet,...passages].map(()=>new T.Vector4())},launches:{value:fleet.map(()=>new T.Vector4())}};
+  const cloud=imageMap('dawn.webp',true,true,()=>{shared.cloudReady.value=1;}),sand=imageMap('strand.webp',true);
   const noise=imageMap('ripple.webp'),cliff=imageMap('bluff.webp',true,true);
   const lace=imageMap('lace.webp',false,true);
   cloud.anisotropy=1;noise.anisotropy=2;lace.anisotropy=2;
+  shared.foamMap={value:lace};shared.cloudMap={value:cloud};shared.field={value:noise};
   const signalColors=passages.map(leg=>new T.Color(leg.color));
-  const shared={moonlit:{value:0},foamMap:{value:lace},cloudMap:{value:cloud},sunDir:{value:new T.Vector3(...sunDirection).normalize()},
-    wader:{value:new T.Vector3()},field:{value:noise},clock:{value:0},arriving:{value:passages.map(()=>new T.Vector4())},
-    lanterns:{value:passages.map(()=>new T.Vector4())},boatCount:{value:0},hullTilt:{value:[...fleet,...passages].map(()=>new T.Vector4())},launches:{value:fleet.map(()=>new T.Vector4())}};
   const spray=createSpray(scene,shared);
   const sky=new T.Mesh(new T.SphereGeometry(475,20,12),new T.ShaderMaterial({
     uniforms:shared,side:T.BackSide,depthWrite:false,vertexShader:worldVertex,
@@ -149,7 +158,8 @@ export function buildCoast(scene,ready){
       outgoingLight*=mix(vec3(.62,.71,.83),vec3(1.035,1.002,.976),dawn);
       vec2 fromWreck=beachPos.xz-vec2(15.35,10.1);
       float warmth=max(0.,1.-dot(fromWreck,fromWreck)*.060);
-      outgoingLight+=vec3(.37,.112,.021)*warmth*warmth;
+      float fireFlicker=.82+.18*sin(clock*11.3+sin(clock*4.7)*2.1);
+      outgoingLight+=vec3(.37,.112,.021)*warmth*warmth*fireFlicker;
       vec3 wetSky=cloudLight(reflected);
       outgoingLight=mix(outgoingLight,wetSky,(.14+.73*fresnel)*max(pools,wet*.55));
       #include <opaque_fragment>
@@ -292,7 +302,7 @@ export function buildCoast(scene,ready){
     }`});
   const water=new T.Mesh(oceanGeo,waterMat);water.renderOrder=1;scene.add(water);
   makeFragments(scene,sand);
-  makeShips(scene);
+  const fleetHorizon=makeShips(scene);
   makeBluff(scene,cliff);
   const dressing=setDressing(scene);
   const {shadowMap,beams}=makeShoreObjects(scene);
@@ -340,12 +350,23 @@ export function buildCoast(scene,ready){
     }catch{probeFailed=true;releaseProbe();}
     finally{generator.dispose();material.dispose();}
   }
+  function computeDawn(state){
+    if(state.phase==='boat')return Math.min(.14,state.time/160);
+    if(state.phase==='wall')return .16+.08*Math.min(2,state.waypoint);
+    if(state.phase==='gate')return .38;
+    if(state.phase==='head')return .58;
+    if(state.phase==='quay')return .74;
+    if(state.phase==='convoy')return .78+.20*((state.delivered+(state.convoy?.progress??0))/3);
+    return 1;
+  }
   return {lightProbe,detail(lite,ultra,keepProbe=false){
     if(!keepProbe&&probe)releaseProbe();
     scene.userData.guardFloor=lite?liteFloor:floor;
     beach.geometry=lite?sandLite:seabed;water.geometry=lite?seaLite:oceanGeo;
     sand.anisotropy=cliff.anisotropy=lite?2:8;
   },update(camera,state){sky.position.copy(camera.position);shared.clock.value=state.time;shared.moonlit.value=state.night?1:0;
+    shared.dawnProgress.value=computeDawn(state);
+    fleetHorizon.update(state.time,state.night,state.reducedMotion);
     spray.update(state);
     shared.wader.value.set(-state.x,state.z,state.phase==='wall'?state.move:0);
     shared.boatCount.value=state.convoy?state.convoy.index+1:0;
@@ -367,7 +388,7 @@ export function buildCoast(scene,ready){
       releaseProbe();
       (beach.geometry===seabed?sandLite:seabed).dispose();
       (water.geometry===oceanGeo?seaLite:oceanGeo).dispose();
-      alive=false;spray.dispose();dressing.close();for(const t of [cloud,sand,noise,cliff,lace,shadowMap])t.dispose();}};
+      alive=false;fleetHorizon.dispose();spray.dispose();dressing.close();for(const t of [cloud,sand,noise,cliff,lace,shadowMap])t.dispose();}};
 }
 
 function makeBluff(scene,map){
@@ -482,14 +503,79 @@ function makeFragments(scene,texture){
 }
 
 function makeShips(scene){
+  const anchorList=[[-124,-221,.85],[94,-188,.62],[-44,-243,.55],[172,-206,.83]];
   const mat=new T.MeshLambertMaterial({color:0x657479});
   const geometry=new T.BoxGeometry(),ships=new T.InstancedMesh(geometry,mat,20);
   const piece=new T.Object3D();let slot=0;
-  for(const [x,z,scale] of [[-124,-221,.85],[94,-188,.62],[-44,-243,.55],[172,-206,.83]]){
+  for(const [x,z,scale] of anchorList){
     const parts=[ [0,.62,0,15,1.15,2.6],[.7,1.52,0,6,.85,2],[-1.5,2.14,0,2.6,.66,1.65],[.5,2.47,.1,.8,1.25,.7],[-4,2.27,0,.09,3.6,.09] ];
     for(const [ox,oy,oz,w,h,d] of parts){
       piece.position.set(x+ox*scale,oy*scale,z+oz*scale);piece.scale.set(w*scale,h*scale,d*scale);piece.updateMatrix();ships.setMatrixAt(slot++,piece.matrix);
     }
   }
   scene.add(ships);
+
+  const balloonGeo=new T.SphereGeometry(1,12,8),balloonMat=new T.MeshLambertMaterial({color:0x77848b});
+  const balloons=new T.InstancedMesh(balloonGeo,balloonMat,anchorList.length);
+  balloons.frustumCulled=false;balloons.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(balloons);
+
+  const tetherPositions=new Float32Array(anchorList.length*6);
+  const tetherGeo=new T.BufferGeometry();
+  tetherGeo.setAttribute('position',new T.BufferAttribute(tetherPositions,3).setUsage(T.DynamicDrawUsage));
+  const tetherMat=new T.LineBasicMaterial({color:0x4b565c,transparent:true,opacity:.42});
+  const tethers=new T.LineSegments(tetherGeo,tetherMat);tethers.frustumCulled=false;scene.add(tethers);
+
+  const flashPixels=new Uint8Array(32*32*4);
+  for(let i=0;i<1024;i++){
+    const dx=(i%32-15.5)/16,dy=(Math.floor(i/32)-15.5)/16;
+    const k=Math.exp(-5.5*(dx*dx+dy*dy));
+    flashPixels.set([255,220,150,Math.round(k*255)],i*4);
+  }
+  const flashTex=new T.DataTexture(flashPixels,32,32);flashTex.magFilter=flashTex.minFilter=T.LinearFilter;flashTex.needsUpdate=true;
+  const broadsides=[0,2].map(idx=>{
+    const [x,z,scale]=anchorList[idx];
+    const sp=new T.Sprite(new T.SpriteMaterial({map:flashTex,color:0xffb862,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
+    sp.position.set(x,2.6*scale,z+2.2*scale);sp.scale.set(16,11,1);sp.visible=false;scene.add(sp);
+    return {sp,idx};
+  });
+
+  const baseHeights=[41,44,47,39];
+  return {
+    update(t,night,quiet){
+      for(let i=0;i<anchorList.length;i++){
+        const [x,z,scale]=anchorList[i];
+        const swayX=x+Math.sin(t*.42+i*1.9)*2.4;
+        const swayZ=z+Math.cos(t*.35+i*2.3)*1.6;
+        const by=baseHeights[i]+Math.sin(t*.55+i)*1.1;
+        piece.position.set(swayX,by,swayZ);
+        piece.rotation.set(.05*Math.sin(t*.4+i),.22+.12*Math.sin(t*.27+i),.04*Math.cos(t*.5+i));
+        piece.scale.set(4.2,1.8,1.9);piece.updateMatrix();
+        balloons.setMatrixAt(i,piece.matrix);
+        tetherPositions[i*6]=x;tetherPositions[i*6+1]=2.4*scale;tetherPositions[i*6+2]=z;
+        tetherPositions[i*6+3]=swayX;tetherPositions[i*6+4]=by-.9;tetherPositions[i*6+5]=swayZ;
+      }
+      balloons.instanceMatrix.needsUpdate=true;
+      tetherGeo.attributes.position.needsUpdate=true;
+      const h=horizon(t);
+      const active=!quiet&&h.age>=0&&h.age<.26;
+      const pick=Math.abs(h.n)%2;
+      broadsides.forEach((b,k)=>{
+        b.sp.visible=active&&k===pick;
+        if(b.sp.visible){
+          const fade=Math.exp(-h.age*14);
+          b.sp.material.opacity=fade*(night?1.15:.85);
+          const s=12+h.age*34;b.sp.scale.set(s*1.35,s*.95,1);
+        }
+      });
+    },
+    dispose(){
+      scene.remove(ships,balloons,tethers);
+      geometry.dispose();mat.dispose();ships.dispose();
+      balloonGeo.dispose();balloonMat.dispose();balloons.dispose();
+      tetherGeo.dispose();tetherMat.dispose();
+      for(const b of broadsides){scene.remove(b.sp);b.sp.material.dispose();}
+      flashTex.dispose();
+    }
+  };
 }
+

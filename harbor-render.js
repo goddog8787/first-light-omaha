@@ -1,4 +1,4 @@
-import {plume,surfaceCloud} from './glints.js';
+import {plume,surfaceCloud,hitSparks,breachRing} from './glints.js';
 import * as T from './vendor/three.module.min.js';
 import {setDressing} from './tripo-models.js';
 import {mergeGeometries} from './vendor/addons/utils/BufferGeometryUtils.js';
@@ -86,6 +86,16 @@ export function createHarbor(scene) {
     };
   }
   mats.plank.normalMap=grain;mats.plank.normalScale.set(.68,.68);
+  mats.plank.customProgramCacheKey=()=>'pier-wet-plank-v1';
+  mats.plank.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 plankWorld;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nplankWorld=(modelMatrix*vec4(position,1.)).xyz;');
+    shader.fragmentShader='varying vec3 plankWorld;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      float wetPatch=smoothstep(-.15,.62,sin(plankWorld.x*1.15+cos(plankWorld.z*.42)*1.8)*cos(plankWorld.z*.63+.35*plankWorld.x));
+      roughnessFactor=mix(.76,.32,wetPatch);
+    `);
+  };
   const capBag=new T.SphereGeometry(1,10,6);
   const box=new T.BoxGeometry(),round=new T.CylinderGeometry(1,1,1,28),ball=new T.SphereGeometry(1,24,14);
   const dressing=setDressing(scene),tankProxy=new T.Group(),bagProxy=new T.Group();
@@ -354,12 +364,16 @@ export function createHarbor(scene) {
     const turn=key!=='mortar';
     dressing.place(key,[{x:p.x,z:p.z,width:turn?p.d:p.w,depth:turn?p.w:p.d,height:p.h,yaw:turn?Math.PI/2:0}],key==='tank'?tankProxy:null);
   }
-  const contactCloud=surfaceCloud(scene);
+  const contactCloud=surfaceCloud(scene),sparksFx=hitSparks(scene),ringFx=breachRing(scene,beachSurface);
   const bursts=Array.from({length:10},()=>plume(scene));
   const trace=new T.BufferGeometry(),lines=new Float32Array(bursts.length*6);
   trace.setAttribute('position',new T.BufferAttribute(lines,3).setUsage(T.DynamicDrawUsage));
   const streak=new T.LineSegments(trace,new T.LineBasicMaterial({color:0xffdda7,transparent:true,opacity:.78,depthWrite:false}));
   streak.frustumCulled=false;scene.add(streak);
+  const playerTrace=new T.BufferGeometry(),playerLines=new Float32Array(6*6);
+  playerTrace.setAttribute('position',new T.BufferAttribute(playerLines,3).setUsage(T.DynamicDrawUsage));
+  const playerStreak=new T.LineSegments(playerTrace,new T.LineBasicMaterial({color:0xffe6a8,transparent:true,opacity:.92,depthWrite:false}));
+  playerStreak.frustumCulled=false;playerStreak.visible=false;scene.add(playerStreak);
   const grainGeo=new T.BufferGeometry(),drops=new Float32Array(24*3),sizes=new Float32Array(24);
   grainGeo.setAttribute('position',new T.BufferAttribute(drops,3).setUsage(T.DynamicDrawUsage));
   grainGeo.setAttribute('radius',new T.BufferAttribute(sizes,1).setUsage(T.DynamicDrawUsage));
@@ -389,7 +403,7 @@ export function createHarbor(scene) {
       cloth.needsUpdate=true;flagGeo.computeVertexNormals();
     }
     const freshHit=s.hits.at(-1);
-    contactCloud(s);
+    contactCloud(s);sparksFx(s);ringFx(s);
     const mark=s.scenery;
     const latest=mark&&mark.at>(freshHit?.at??-1)?mark:freshHit;
     const hit=Number.isFinite(s.gateAt)&&s.time-s.gateAt<1.15?{at:s.gateAt,x:3.6,z:32,source:1}:latest;
@@ -425,5 +439,17 @@ export function createHarbor(scene) {
       from.lerp(to,u).toArray(lines,i*6+3);
     });
     trace.attributes.position.needsUpdate=true;
-  },dispose(){dressing.close();dustMat.dispose();grainGeo.dispose();wood.dispose();oak.dispose();grain.dispose();concrete.dispose();flagTex.dispose();trace.dispose();streak.material.dispose();}};
+
+    const pFlying=(s.playerTracers??[]).filter(p=>s.time-p.at>=0&&s.time-p.at<=p.duration);
+    playerStreak.visible=pFlying.length>0&&!s.reducedMotion;
+    if(playerStreak.visible){
+      playerTrace.setDrawRange(0,Math.min(6,pFlying.length)*2);
+      pFlying.slice(0,6).forEach((p,i)=>{
+        const u=(s.time-p.at)/p.duration,from=coord(p.origin.x,p.origin.y,p.origin.z),to=coord(p.end.x,p.end.y,p.end.z);
+        from.clone().lerp(to,Math.max(0,u-.38)).toArray(playerLines,i*6);
+        from.lerp(to,Math.min(1,u+.12)).toArray(playerLines,i*6+3);
+      });
+      playerTrace.attributes.position.needsUpdate=true;
+    }
+  },dispose(){dressing.close();dustMat.dispose();grainGeo.dispose();wood.dispose();oak.dispose();grain.dispose();concrete.dispose();flagTex.dispose();trace.dispose();streak.material.dispose();playerTrace.dispose();playerStreak.material.dispose();}};
 }

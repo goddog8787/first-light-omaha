@@ -151,3 +151,43 @@ export function surfaceCloud(scene){
     puff.material.opacity=(1-u)*.78;
   };
 }
+
+export function hitSparks(scene){
+  const {sparks,haze}=textures??=makeTextures();
+  const flash=new T.Sprite(new T.SpriteMaterial({map:sparks,blending:T.AdditiveBlending,transparent:true,depthWrite:false,toneMapped:false}));
+  const dust=new T.Sprite(new T.SpriteMaterial({map:haze,transparent:true,depthWrite:false}));
+  flash.visible=dust.visible=false;scene.add(flash,dust);
+  return s=>{
+    const hit=s.lastImpact,age=hit?s.time-hit.at:9;
+    const active=!!hit&&age>=0&&age<.36&&!s.reducedMotion;
+    flash.visible=dust.visible=active;
+    if(!active)return;
+    const u=age/.36,scale=hit.head?1.25:.72;
+    flash.position.set(-hit.x,hit.y,hit.z);
+    flash.scale.setScalar((.35+1.3*u)*scale);
+    flash.material.rotation=hit.at*7.3;
+    flash.material.color.setHex(hit.head?0xfff2b8:0xffca7a);
+    flash.material.opacity=(1-u)*(1-u)*(hit.head?1:.8);
+    dust.position.set(-hit.x,hit.y+.12*u,hit.z);
+    dust.scale.setScalar((.28+.85*Math.sqrt(u))*(hit.head?.95:.75));
+    dust.material.color.setHex(hit.head?0xffe4ad:0xe8c99b);
+    dust.material.opacity=(1-u)*.48;
+  };
+}
+
+export function breachRing(scene,ground){
+  const geo=new T.RingGeometry(.4,1.1,32);geo.rotateX(-Math.PI/2);
+  const mat=new T.MeshBasicMaterial({color:0xf3d7a0,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide});
+  const mesh=new T.Mesh(geo,mat);mesh.visible=false;
+  mesh.position.set(-3.6,(ground?ground(3.6,32):1.5)+.14,32);
+  scene.add(mesh);
+  return s=>{
+    const age=Number.isFinite(s.gateAt)?s.time-s.gateAt:-1;
+    mesh.visible=age>=0&&age<.95&&!s.reducedMotion;
+    if(!mesh.visible)return;
+    const u=age/.95;
+    mesh.scale.setScalar(.8+u*7.4);
+    mat.opacity=(1-u)*(1-u)*.55;
+  };
+}
+

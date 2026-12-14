@@ -70,7 +70,43 @@ guardsRepelled:'Guards repelled',landingCraft:'Landing craft',sectors:'Sectors',
   breachClock:"Passage opens in {n} s",
   waypoint:"The next marker is up ahead. Your company is moving.",
   guardCount:"Ridge guard driven back · {n} / {goal}",
-  routeHint:"Keep moving inland"
+  routeHint:"Keep moving inland",
+  boatRampSoon:'“Thirty yards! Watch the water—weapons clear on the ramp!”',
+  shermanNear:'“That’s the burned-out Sherman. Grab ammo and the flare—stay low behind the treads!”',
+  bunkerCleared1:'“First casemate silenced! Keep pushing up the sand!”',
+  bunkerCleared2:'“Second bunker’s down! One gun left on the ridge!”',
+  bunkerCleared3:'“All three casemates quiet! The shore is ours to cross!”',
+  breachFinal:'“Two seconds! Heads down—charges blowing now!”',
+  convoyCableCall:'“Cable crew calling Dog Green pier! Hold your beam—we’ve got the inland spool aboard.”',
+  convoySupplyCall:'“Stores boat approaching! Keep the quay clear and bring us alongside!”',
+  actSub_boat:'06:30 · Channel Approach',
+  actSub_wall:'Shingle & Seawall',
+  actSub_gate:'Bangalore Breach',
+  actSub_head:'Ridge Strongpoint',
+  actSub_quay:'Timber Signal Post',
+  actSub_convoy:'Channel Relief',
+  spk_ellis:'ELLIS · LEAD BOAT',
+  spk_squad:'29TH ENGINEERS',
+  spk_coxswain:'COXSWAIN',
+  spk_harbor:'CONVOY',
+  spk_log:'FIELD LOG',
+  music:'Music',
+  toastHeadshot:'HEADSHOT',
+  toastBunker:'CASEMATE SILENCED',
+  toastBrace:'BRACED · −50% DMG',
+  toastFlareReady:'FLARE READY [X]',
+  toastBoost:'FULL SPEED',
+  commsLogTitle:'COMMS LOG',
+  noCommsYet:'No radio traffic logged yet.',
+  headshotsLabel:'HEADSHOTS',
+  accuracyLabel:'ACCURACY',
+  bunkersLabel:'CASEMATE',
+  gradeLabel:'COMMENDATION',
+  gradeS:'S · DISTINGUISHED CROSS',
+  gradeA:'A · SILVER STAR',
+  gradeB:'B · BEACHHEAD CITATION',
+  gradeC:'C · SECTOR SECURED',
+  quickModeHint:'Click to switch'
 };
 const zh={
   lossReport:'登陸傷亡 {n} 人',rollCall:'「三號艇，報數！」［耳機裡只剩浪聲。］',
@@ -143,6 +179,56 @@ guardsRepelled:'已擊退守軍',landingCraft:'登陸艇',shotsFired:'開火次�
   breachClock:"缺口將在 {n} 秒後開啟",
   waypoint:"連隊跟上了，朝下一個地標前進。",
   guardCount:"已擊退高地守軍 · {n} / {goal}",
-  routeHint:"繼續向內陸推進"
+  routeHint:"繼續向內陸推進",
+  boatRampSoon:'「還有三十碼！抓穩船舷——跳板一放就衝上去！」',
+  shermanNear:'「前面就是燒毀的雪曼戰車！補滿彈藥與照明彈，靠履帶掩護！」',
+  bunkerCleared1:'「第一座機槍碉堡啞火了！繼續往上壓！」',
+  bunkerCleared2:'「第二座碉堡也清掉了！只剩高地最後一挺機槍！」',
+  bunkerCleared3:'「三座碉堡全數壓制！灘頭的交叉火網斷了！」',
+  breachFinal:'「倒數兩秒！低頭掩護——爆破索要炸了！」',
+  convoyCableCall:'「線務艇呼叫狗綠碼頭！穩住燈光，內陸纜線捲就在我們船上。」',
+  convoySupplyCall:'「補給艇進港中！守住棧道，點亮最後一盞燈接應我們！」',
+  actSub_boat:'06:30 · 橫渡海峽逼岸',
+  actSub_wall:'礫灘推進與雪曼掩體',
+  actSub_gate:'工兵鐵絲網爆破',
+  actSub_head:'高地據點與三座碉堡',
+  actSub_quay:'木棧道信號站',
+  actSub_convoy:'引導增援船隊入港',
+  spk_ellis:'艾利斯 · 領航艇',
+  spk_squad:'第 29 師工兵連',
+  spk_coxswain:'登陸艇舵手',
+  spk_harbor:'增援船隊',
+  spk_log:'戰地觀察',
+  music:'背景配樂',
+  toastHeadshot:'爆頭擊退',
+  toastBunker:'碉堡已壓制',
+  toastBrace:'穩住陣腳 · 減傷 50%',
+  toastFlareReady:'照明彈就緒 [X]',
+  toastBoost:'燈號加速',
+  commsLogTitle:'無線電與戰地紀錄',
+  noCommsYet:'尚未收到電報紀錄。',
+  headshotsLabel:'爆頭擊退',
+  accuracyLabel:'命中率',
+  bunkersLabel:'壓制碉堡',
+  gradeLabel:'作戰評等',
+  gradeS:'S · 卓越勳章',
+  gradeA:'A · 銀星嘉獎',
+  gradeB:'B · 灘頭嘉獎',
+  gradeC:'C · 任務完成',
+  quickModeHint:'點擊切換光照／難度'
 };
+const ellisKeys=new Set(['early','boatControls','boatLoss','boatLine','leadReply','ellisSurf','ellisCall','ellisLine']);
+const coxswainKeys=new Set(['boatRampSoon','landing']);
+const harborKeys=new Set(['convoyStart','convoyCableCall','convoySupplyCall','replyReceived','quayClear','lampLit','tideShift','boatSecured','harborSafe','findBuoys','nextBuoy','channelClear','cableNeeded','reelReady','lineReady','onCourse','counterCall']);
+const logKeys=new Set(['pierCall','resupply','lightUp','regroup','backIn','gesture']);
+const highPrioritySquad=new Set(['rollCall','fewLeft','wallTaken','gateTaken','colorsUp','bunkerCleared3','breachFinal']);
+export function speechMeta(key){
+  if(ellisKeys.has(key))return {speakerKey:'spk_ellis',channel:'ellis',priority:3};
+  if(coxswainKeys.has(key))return {speakerKey:'spk_coxswain',channel:'coxswain',priority:3};
+  if(harborKeys.has(key))return {speakerKey:'spk_harbor',channel:'harbor',priority:key==='onCourse'?2:3};
+  if(logKeys.has(key))return {speakerKey:'spk_log',channel:'log',priority:key==='resupply'?2:3};
+  if(key==='allyKill')return {speakerKey:'spk_squad',channel:'squad',priority:1};
+  return {speakerKey:'spk_squad',channel:'squad',priority:highPrioritySquad.has(key)?3:2};
+}
 export const getText=(lang,key,params={})=>((lang==='zh'?zh[key]:null)??en[key]??key).replace(/\{(\w+)\}/g,(_,k)=>String(params[k]??''));
+

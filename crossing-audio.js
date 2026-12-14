@@ -255,7 +255,51 @@ export function crossingAudio(ctx,noise){
     src.onended=()=>{src.disconnect();filter.disconnect();env.disconnect();lr.disconnect();};
     src.start(now);src.stop(now+length);
   }
+  const musicGain=ctx.createGain(),musicFilter=ctx.createBiquadFilter();
+  musicGain.gain.value=0;musicFilter.type='lowpass';musicFilter.frequency.value=420;musicFilter.Q.value=.6;
+  musicFilter.connect(musicGain).connect(mix);
+  let musicEnabled=true;
+  const padSpecs=[[73.42,'sine',.36],[110,'triangle',.28],[164.81,'sine',.18],[146.83,'sine',.22]];
+  const padVoices=padSpecs.map(([freq,type,vol])=>{
+    const osc=ctx.createOscillator(),g=ctx.createGain();
+    osc.type=type;osc.frequency.value=freq;g.gain.value=vol;
+    osc.connect(g).connect(musicFilter);osc.start();
+    return {osc,g,base:vol};
+  });
+  function updateScore(now,t,onBoat,scene){
+    if(!musicEnabled||!scene||scene.phase==='done'){
+      musicGain.gain.setTargetAtTime(0,now,.15);
+      return;
+    }
+    const p=scene.phase;
+    let level=.048,cutoff=420,thirdHz=164.81,topHz=146.83,topGain=.16;
+    if(p==='boat'){
+      const tension=Math.min(1,t/23);
+      level=.046+.026*tension;cutoff=340+240*tension;
+      thirdHz=164.81;topHz=146.83;topGain=.12+.10*tension;
+    }else if(p==='wall'||p==='gate'){
+      level=.055;cutoff=460;thirdHz=164.81;topHz=146.83;topGain=.20;
+    }else if(p==='head'){
+      level=.064;cutoff=580;thirdHz=174.61;topHz=146.83;topGain=.24;
+    }else if(p==='quay'||p==='convoy'){
+      const prog=Math.min(1,(scene.delivered+(scene.convoy?.progress??0))/3);
+      level=.052+.02*prog;cutoff=540+260*prog;
+      thirdHz=164.81+20.19*prog;topHz=146.83;topGain=.22+.08*prog;
+    }else if(p==='won'){
+      level=.078*Math.max(0,Math.min(1,(scene.celebrate??2)/2));cutoff=880;
+      thirdHz=185.00;topHz=293.66;topGain=.30;
+    }
+    musicGain.gain.setTargetAtTime(level,now,.35);
+    musicFilter.frequency.setTargetAtTime(cutoff,now,.4);
+    padVoices[2].osc.frequency.setTargetAtTime(thirdHz,now,.5);
+    padVoices[3].osc.frequency.setTargetAtTime(topHz,now,.5);
+    padVoices[3].g.gain.setTargetAtTime(topGain,now,.4);
+  }
   return {
+    setMusic(enabled){
+      musicEnabled=Boolean(enabled);
+      if(!musicEnabled)musicGain.gain.setTargetAtTime(0,ctx.currentTime,.08);
+    },
     signal(event){
       const now=ctx.currentTime;
       if(event==='leadReply'||event==='replyReceived'){
@@ -287,6 +331,60 @@ export function crossingAudio(ctx,noise){
       }
     },
     emptyChime(){texture(ctx.currentTime+.105,.18,.105,830,360,.105);},
+    garandPing(){
+      const now=ctx.currentTime;
+      ring(now+.04,.14,[[2380,.62,.11],[3860,.42,.055],[5120,.26,.025]]);
+      texture(now+.02,.12,.14,2100,900,.06,1.2,.004);
+    },
+    hitConfirm(head=false,defeated=false){
+      const now=ctx.currentTime;
+      texture(now,0,.09,680,170,.24,.8,.003);
+      ring(now,0,[[190,.065,.09]]);
+      if(defeated&&!head){
+        ring(now+.035,0,[[980,.08,.048],[1320,.09,.036]]);
+      }
+      if(head){
+        ring(now+.02,0,[[1480,.39,.19],[2968,.19,.07],[4490,.095,.022]]);
+      }
+    },
+    nearMiss(pan=0){
+      const now=ctx.currentTime;
+      texture(now,pan,.11,4600,1100,.34,2.2,.002);
+      breeze(now+.01,pan,'pass');
+    },
+    radioClick(isEllis=false){
+      const now=ctx.currentTime,pan=isEllis?.18:-.12;
+      texture(now,pan,.09,2400,1300,.085,2.4,.003);
+      ring(now,pan,[[isEllis?1120:880,.035,.025]]);
+    },
+    flareLaunch(){
+      const now=ctx.currentTime;
+      const osc=ctx.createOscillator(),gain=ctx.createGain();
+      osc.type='sine';osc.frequency.setValueAtTime(185,now);osc.frequency.exponentialRampToValueAtTime(60,now+.19);
+      gain.gain.setValueAtTime(.001,now);gain.gain.exponentialRampToValueAtTime(.22,now+.012);
+      gain.gain.exponentialRampToValueAtTime(.0005,now+.22);
+      osc.connect(gain).connect(mix);osc.start(now);osc.stop(now+.24);
+      osc.onended=()=>{osc.disconnect();gain.disconnect();};
+      texture(now+.02,0,.65,780,2600,.14,.8,.04);
+      texture(now+.4,0,1.6,3100,1900,.045,1.4,.12);
+    },
+    bunkerBoom(){
+      const now=ctx.currentTime;
+      impact(now,0,.85,false);
+      ring(now+.02,0,[[48,1.25,.24],[72,.82,.15]]);
+    },
+    lampClick(pulseOn=true,lockFraction=0){
+      const now=ctx.currentTime;
+      ring(now,-.08,[[pulseOn?1420:1120,.03,.03],[480+360*lockFraction,.09,.018]]);
+    },
+    cableTick(){
+      knock(ctx.currentTime,.22);
+    },
+    countdownTick(sec=1){
+      const now=ctx.currentTime;
+      texture(now,0,.14,1420,620,.07,1.4,.004);
+      ring(now,0,[[sec<=2?520:390,.12,.042]]);
+    },
     volley(pan,group=false,d=20){report(pan,d,group?.82:1.08,group?.32:.38);},
     reply(kit,n,place='wall'){report(.055,0,kit.tone*(1+.047*Math.sin(n*7.1)),.59,place);},
     support(pan,d=10){report(pan,d,1.18,.27);},
@@ -312,13 +410,14 @@ export function crossingAudio(ctx,noise){
       ring(ctx.currentTime+.035,0,[[1480,.39,.19],[2968,.19,.07],[4490,.095,.022]]);
     },
     heartbeat(){for(const d of [0,.17])ring(ctx.currentTime+d,0,[[68,.18,.055],[94,.09,.024]]);},
-    reset(){nextFar=nextSea=nextNear=0;roll=-1;fly.gain.setTargetAtTime(0,ctx.currentTime,.02);last=-1;active=false;lastCue=-1;foot=breath=0;landAt=-10;},mute(){active=false;
-      ringVolume.gain.setTargetAtTime(0,ctx.currentTime,.014);mix.gain.setTargetAtTime(0,ctx.currentTime,.035);},
+    reset(){nextFar=nextSea=nextNear=0;roll=-1;fly.gain.setTargetAtTime(0,ctx.currentTime,.02);musicGain.gain.setTargetAtTime(0,ctx.currentTime,.04);last=-1;active=false;lastCue=-1;foot=breath=0;landAt=-10;},mute(){active=false;
+      ringVolume.gain.setTargetAtTime(0,ctx.currentTime,.014);musicGain.gain.setTargetAtTime(0,ctx.currentTime,.03);mix.gain.setTargetAtTime(0,ctx.currentTime,.035);},
     unmute(){active=true;mix.gain.setTargetAtTime(.75,ctx.currentTime,.09);},
     update(t,onBoat,scene,beats,yaw){
       const now=ctx.currentTime;
       if(!active){active=true;mix.gain.setTargetAtTime(.75,now,.13);}
       if(scene&&beats)field(now,t,onBoat,scene,beats,yaw);
+      updateScore(now,t,onBoat,scene);
       if(onBoat&&last>=0){
         for(const [at,pan] of [[8.7,.76],[11.45,-.73],[15.9,.95]])if(last<at&&t>=at&&t-at<.35)burst(now,pan,3,.25);
         for(const [at,pan,kind] of approachCues)if(last<at&&t>=at&&t-at<.35){
@@ -341,3 +440,4 @@ export function crossingAudio(ctx,noise){
     }
   };
 }
+

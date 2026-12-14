@@ -3,7 +3,7 @@ import {squadAdvance,reactNearby,advanceSquad} from './garrison.js';
 import {beachSurface} from './terrain.js';
 export {ground,beachSurface} from './terrain.js';
 import {flotsam} from './littoral.js';
-import {posts,updateLookouts,soldier,intersectsBox,mixPoint,bunkers,bunkerStart} from './battlefield.js';
+import {posts,updateLookouts,noticeLoss,soldier,intersectsBox,mixPoint,bunkers,bunkerStart} from './battlefield.js';
 import {crossingSeconds,fleet,passengerEye,boatPose,seats,squadSize} from './crossing.js';
 import {sectors,deckHeight,gateZ,pier,structures,extent,wire,wirePanels,constrainWire} from './harbor-layout.js';
 
@@ -82,7 +82,7 @@ function support(s,events){
     s.nextSupport=s.time+(s.allyShots%3===0?.60+.42*pause:.07+.13*pause);
     const remaining=s.phase==='convoy'?guardsLeft(s):s.phase==='head'?ridgeGoal(s)-ridgeCount(s):shoreGoal(s)-shoreCount(s);
     if(remaining>1&&s.allyShots%9===0){
-      s.restYaw[id]=a.yaw;s.defeated[id]=s.time;s.allyKills++;events.push('allyKill');
+      noticeLoss(s,id,a);s.restYaw[id]=a.yaw;s.defeated[id]=s.time;s.allyKills++;events.push('allyKill');
     }else if(s.allyShots%3===0&&(remaining>1||s.windup?.id!==id&&s.defeated.slice(0,bunkerStart).filter(v=>!Number.isFinite(v)).length>1)){
       // A lone remaining actor must be able to finish an already started
       // turn. The player can still interrupt it at any point.
@@ -136,7 +136,7 @@ function guardTurn(s,target,events){
       const origin=originOf(a),d=Math.hypot(origin.x-s.x,origin.z-s.z);
       if(d>55)continue;
       const mind=s.lookouts[id];
-      if(!mind?.visible||Math.abs(hitAngle(target,a.x,a.z,a.yaw))>1.84)continue;
+      if(!mind?.visible||mind.alertAt>s.time||Math.abs(hitAngle(target,a.x,a.z,a.yaw))>1.84)continue;
       const fresh=Math.min(1,(s.time-s.firedAt[id])/6);
       const score=1.45*fresh-d*.042+.68*Math.sin(4.73*id+s.volley*2.35);
       if(score>best&&clearPath(s,origin,target)){choice=id;best=score;}
@@ -296,6 +296,7 @@ export function step(s,dt,input) {
     return events;
   }
   while(s.hits.length&&s.time-s.hits[0].at>=hitLife)s.hits.shift();
+  if(s.phase==='boat'||s.recover>0)updateLookouts(s,dt,beachSurface,null,null);
   if(s.recover>0){
     s.recover=Math.max(0,s.recover-dt);
     if(s.recover===0){
@@ -352,7 +353,10 @@ export function step(s,dt,input) {
       if(angle>Math.atan2(.48,d)+.008){nearMiss=i;continue;}
       target=i;nearest=d;
     }
-    if(target>=0){s.restYaw[target]=soldier(s,target,beachSurface).yaw;s.defeated[target]=s.time;s.answerAt=s.time;}
+    if(target>=0){
+      const a=soldier(s,target,beachSurface);
+      noticeLoss(s,target,a);s.restYaw[target]=a.yaw;s.defeated[target]=s.time;s.answerAt=s.time;
+    }
     else if(nearMiss>=0)s.quietUntil[nearMiss]=s.time+(s.veteran?1.23:1.9);
   }
   advanceSquad(s);

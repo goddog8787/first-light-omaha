@@ -26,7 +26,9 @@ export function terrainSampler(grid,width){
 // swings. Reading the same sequence backwards prevents a pop at either end.
 const wide=[0,0,.44,.56,1,1],short=[0,0,1,1];
 export function steps(a){
-  const {dx,dz,k}=a.strip;
+  const {dx,dz,k}=a.strip??a.settling;
+  const release=Math.min(1,(a.fall||0)/.52);
+  const weight=1-release*release*(3-2*release);
   const sin=Math.sin(a.yaw),cos=Math.cos(a.yaw),length=Math.hypot(dx,dz);
   const count=length>.68?4:2,f=k*count,n=Math.min(count-1,Math.floor(f)),t=f-n;
   // Side-step, then gather. A conventional alternating walk would cross
@@ -34,15 +36,20 @@ export function steps(a){
   const marks=count===4?wide:short;
   const support=marks[n+1],ease=t*t*(3-2*t);
   const from=marks[n],to=marks[n+2];
-  const rightFirst=dz*sin-dx*cos>0;
+  // During a pivot the projected side of the stride can change in a
+  // single tick. Gather the feet through neutral before swapping the lead.
+  const lateral=(dz*sin-dx*cos)/Math.max(.001,length);
+  const rightFirst=lateral>0;
+  const u=Math.min(1,Math.abs(lateral)/.53),spread=u*u*(3-2*u);
+  const stepWeight=weight*spread;
   const swing=(from+(to-from)*ease-k),fixed=support-k;
   const lift=Math.min(.125,length*.18)*Math.sin(Math.PI*t)**2;
   const rightMoving=rightFirst===(n%2===0);
   function foot(moving){
-    const d=moving?swing:fixed;
-    return {x:a.x+dx*d,z:a.z+dz*d,lift:moving?lift:0};
+    const d=(moving?swing:fixed)*stepWeight;
+    return {x:a.x+dx*d,z:a.z+dz*d,lift:moving?lift*stepWeight:0};
   }
-  return {left:foot(!rightMoving),right:foot(rightMoving),phase:Math.PI*(f+Number(rightFirst))};
+  return {weight,left:foot(!rightMoving),right:foot(rightMoving),phase:Math.PI*(f+.5+(rightFirst?.5:-.5)*spread)};
 }
 
 // One vec4 for both feet, including the shadow pass. A pair of 12-bit
@@ -56,6 +63,7 @@ export function plant(attr,index,feet,x,y,z,yaw,height,width,floor){
   function vertical(foot,bx,bz){
     return (floor(foot.x-bx*w*c+bz*height*s,foot.z+bx*w*s+bz*height*c)+foot.lift-y)/height;
   }
-  attr.setXYZW(index,horizontal(feet.left),vertical(feet.left,-.11,-.132)-.003,
-    horizontal(feet.right),vertical(feet.right,.073,.074));
+  const wgt=feet.weight??1;
+  attr.setXYZW(index,horizontal(feet.left),(vertical(feet.left,-.11,-.132)-.003)*wgt,
+    horizontal(feet.right),vertical(feet.right,.073,.074)*wgt);
 }

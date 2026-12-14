@@ -194,8 +194,6 @@ export function createHarbor(scene) {
       block(mats.dark,a.x,y+a.h*.745,front+.73,a.w*.76,a.h*.29,.095);
       const sill=y+a.h*.745;
       block(mats.stone,a.x,sill*.5+y*.5-.12,front-.38,1.72,sill-y-.24,.94);
-      block(mats.dark,a.x,sill-.11,front-.94,.33,.26,.74);
-      block(mats.dark,a.x,sill-.04,front-1.41,.14,.14,.79);
       for(const side of [-1,1]){
         block(mats.stone,a.x+side*a.w*.438,y+a.h*.75,front+.17,a.w*.124,a.h*.34,.9);
         block(mats.side,a.x+side*a.w*.394,y+a.h*.74,front+.041,.32,a.h*.30,.70,0,side*.37);

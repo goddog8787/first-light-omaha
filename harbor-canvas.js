@@ -79,13 +79,12 @@ export function appendHarbor(camera,state,w,h,draw,box){
     }
   }
   defenders(state).forEach((a,i)=>{
-    const feet=a.strip?steps(a):null;
+    const feet=a.strip||a.settling?steps(a):null;
     if(!a.visible)return;
     const q=(1-a.fall*.76)*(1-.24*a.crouch),y=a.y,step=Math.sin(state.time*7+i)*a.pace;
     const x=a.x+a.fall*.4,z=a.z;
     if(a.bunker){
       box(x,y+.55,z,.78,1.1,.48,'#777970');
-      box(x,y+1.16,z-.45,.24,.18,1.12,'#222a2e');
     }
     box(x,y+q*1.02,z,.48,.70*q,.30,'#56615c');
     box(x,y+q*1.52,z,.32,.27*q,.31,'#555c55');
@@ -94,8 +93,11 @@ export function appendHarbor(camera,state,w,h,draw,box){
     if(!a.bunker)line(point(.13,1.27),point(1.04,1.27),.075,'#3e3830');
     for(const side of [-1,1]){
       const boot=side<0?feet?.left:feet?.right;
-      const end=boot?[boot.x+side*.16,beachSurface(boot.x+side*.16,boot.z)+.08+boot.lift,boot.z]:[x+side*.16,y+.08,z+side*step*.35];
-      line([x+side*.14,y+q*.78,z],end,.16,'#505851');
+      if(!a.bunker){
+        const fx=(boot?.x??x)-side*c*.16,fz=(boot?.z??z)+side*sn*.16;
+        const end=boot?[fx,beachSurface(fx,fz)+.08+boot.lift,fz]:[fx,y+.08,fz+side*step*.35];
+        line([x-side*c*.14,y+q*.78,z+side*sn*.14],end,.16,'#505851');
+      }
       line([x-c*side*.21,y+q*1.24,z+sn*side*.21],point(side<0?.32:.58,1.25),.13,'#62695e');
     }
   });

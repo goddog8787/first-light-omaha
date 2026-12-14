@@ -135,6 +135,13 @@ vec3 poseInfantry(vec3 v, bool normalOnly){
       v.z+=lowPose*legWeight*(.134-.47*heel);
     }
   }
+  // The signed pose channel is positive for prone allies, negative for
+  // resting guards. Draw the knees together as the body settles sideways.
+  if(lowPose<0. && !normalOnly && position.y<.5){
+    float relax=-lowPose*(1.-smoothstep(.21,.50,position.y));
+    v.x-=relax*heel*.54;
+    v.z+=relax*.055*(1.-smoothstep(.08,.31,position.y));
+  }
   if(bootPlant.x>0. && position.y<.46 && !normalOnly){
     vec2 foot=position.x<0.?bootPlant.xy:bootPlant.zw;
     vec2 d=vec2(floor(foot.x/4096.),mod(foot.x,4096.))/2047.-1.;
@@ -335,12 +342,11 @@ export function createInfantry(scene,ready,onFailure) {
       shade.count=0;for(const m of batches)m.count=0;
       for(const m of equipment)m.count=0;
     },
-    add(camera,x,y,z,yaw,roll,pitch,height,phase,pace,brace,head,seed,german=false,firing=0,aboard=0,crouch=0,breath=0,low=0,aim=0,feet=null){
+    add(camera,x,y,z,yaw,roll,pitch,height,phase,pace,brace,head,seed,german=false,firing=0,aboard=0,crouch=0,breath=0,low=0,aim=0,feet=null,fall=0){
       if(!readyForFrames)return;
       const distance=(camera.position.x+x)**2+(camera.position.z-z)**2;
-      // The ramp is too narrow for steering. Exclude the whole ally batch
-      // entry (including its props and contact shadow) if the eye crosses it.
-      const visibility=german||distance>=.79*.79||camera.position.y>=y+height+.15?1:T.MathUtils.smoothstep(Math.sqrt(distance),.45,.79);
+      // Fade the entire instance, including props, when the camera enters a body.
+      const visibility=distance>=.79*.79||camera.position.y>=y+height+.15?1:T.MathUtils.smoothstep(Math.sqrt(distance),.45,.79);
       if(visibility<=0)return;
       bounds.center.set(-x,y+height*.55,z);
       if(!frustum.intersectsSphere(bounds))return;
@@ -355,7 +361,7 @@ export function createInfantry(scene,ready,onFailure) {
         head*=1-low*.58;
       }
       const width=.978+.067*Math.sin(seed*40);
-      if(feet&&distance<8100){
+      if(feet&&distance<8100&&feet.weight>.5){
         // Anchor contact darkening to each sole, including distant patrols.
         const floor=scene.userData.guardFloor||beachSurface;
         const c=Math.cos(yaw),s=Math.sin(yaw),w=height*width;
@@ -367,7 +373,7 @@ export function createInfantry(scene,ready,onFailure) {
           foot.scale.set(.60-f.lift,1,.84-f.lift);
           foot.updateMatrix();shade.setMatrixAt(shade.count++,foot.matrix);
         }
-      }else if(distance<625&&z>0){
+      }else if(distance<625&&z>0&&(!german||y-beachSurface(x,z)<.65)){
         const offset=.145-.88*low;
         foot.position.set(-x+Math.sin(yaw)*offset,low?beachSurface(x-offset*Math.sin(yaw),z-offset*Math.cos(yaw))+.034:y+.034,z-Math.cos(yaw)*offset);foot.rotation.y=-yaw;
         foot.scale.set(1.16+pace*.19,1,1.18+pace*.61+1.59*low);foot.updateMatrix();
@@ -384,13 +390,14 @@ export function createInfantry(scene,ready,onFailure) {
       const boots=m.geometry.attributes.bootPlant;
       if(feet){
         plant(boots,i,feet,x,y,z,yaw,height,width,scene.userData.guardFloor||beachSurface);
-        pitch=roll=0;
+        const release=1-(feet.weight??1);
+        pitch*=release;roll*=release;
       }else boots.setXYZW(i,0,0,0,0);
       pose.position.set(-x,y,z);pose.rotation.set(pitch,-yaw,roll,'YXZ');
       const dye=.5+.49*Math.sin(seed*9.89-1.44);
       // Counter the torso bend so the prop stays level through the action.
       const angle=german?.56*(1-aim)-.38*brace-.055*firing:aim;
-      m.geometry.attributes.actionPose.setXYZ(i,low,firing,angle);
+      m.geometry.attributes.actionPose.setXYZ(i,german?-fall:low,firing,angle);
       m.geometry.attributes.kit.setXYZW(i,german?0:.21*Math.sin(1.63*seed+.7),
         german?.78:dye,german?1:(seed+Math.floor(seed/5))%3,.104*Math.cos(seed*12.95));
       pose.scale.set(height*width,height,height);pose.updateMatrix();

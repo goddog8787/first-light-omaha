@@ -15,6 +15,7 @@ export const posts=[
 ];
 // Each actor has a short, obstacle-checked strip. Restrict the whole strip,
 // not just the end poses, to keep the silhouettes out of the scenery.
+const variation=n=>.5+.5*Math.sin(n*13.717+Math.sin(n*2.41)*3.19);
 const lanes=posts.map(([x,z],i)=>{
   const home=stand(x,z);
   const ends=[-1,1].map(side=>{
@@ -24,79 +25,116 @@ const lanes=posts.map(([x,z],i)=>{
     }
     return home;
   });
-  return {home,ends,period:3.75+1.85*(.5+.5*Math.sin(i*13.7))};
+  return {home,ends,period:6.35+2.25*variation(i),lag:.10+.20*variation(i+21),
+    breath:1.57+.65*variation(i+37),watch:1.04+1.23*variation(i+53),stance:.10+.21*variation(i+17)};
 });
 const smooth=t=>t*t*(3-2*t);
 function patrol(s,i,t){
   const {home,ends,period}=lanes[i];
-  // Ease into normal patrol speed over the final four seconds afloat.
-  // The original clock, positions and difficulty resume exactly at landing.
+  // Pick the length and pauses once per outing. Both feet come home
+  // before changing direction, including at the landing transition.
   const remaining=Math.max(0,crossingSeconds-t);
-  t+=.58*(remaining<4?remaining*remaining/8:remaining-2);
-  const rate=(s.veteran?1.21:1)/period;
-  const u=(t*rate+i*.6180339)%1;
-  const side=u<.5?0:1,v=(u*2)%1;
-  // Make a fresh decision only at the home mark. The feet still finish
-  // every step, even when the next outing includes a longer watch.
-  const outing=Math.floor((t*rate+i*.6180339)*2);
-  const pause=.115*(1+Math.sin(outing*3.71+i*8.13));
-  const edge=ends[side],r=Math.max(0,Math.min(1,Math.min(v-pause,1-v)*2.9));
-  // Pick a shorter reach per complete outing. Changing reach mid-step
-  // would drag the planted foot as the boat approaches the beach.
-  const reach=t+(1-v)/(2*rate)<crossingSeconds?.72:1;
+  t+=.36*(remaining<4?remaining*remaining/8:remaining-2);
+  const clock=t*(s.veteran?2.12:2)/period+variation(i+71);
+  const n=Math.floor(clock),v=clock-n,seed=n*37+i*7;
+  const pause=.05+.165*variation(seed+1);
+  const duration=.345+.037*variation(seed+2);
+  const edge=ends[(n+Number(variation(seed+4)<.22))%2];
+  const reach=.60+.40*variation(seed+3);
+  const r=Math.max(0,Math.min(1,Math.min(v-pause,1-v)/duration));
   const k=smooth(r),dx=(edge.x-home.x)*reach,dz=(edge.z-home.z)*reach;
   return {x:home.x+k*dx,z:home.z+k*dz,strip:{dx,dz,k,home},
-    gait:4*r*(1-r)*Math.min(.82,Math.hypot(dx,dz)*.54),lean:Math.sign(dx)*Math.sin(v*6.283)*.16};
+    gait:4*r*(1-r)*Math.min(.82,Math.hypot(dx,dz)*.54),lean:0};
 }
 const delta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const cap=(v,m)=>Math.min(m,Math.max(-m,v));
 const sector=i=>Math.atan2(-lanes[i].home.x,-14-lanes[i].home.z);
 
-// Update attention only in the simulation. HUD, collision and both renderers
-// can read a pose repeatedly without advancing the character's reaction.
+// Shot changes are simulated once, never on a HUD or renderer read.
+function watch(i,t){
+  const u=t/lanes[i].watch+i*.618,n=Math.floor(u);
+  const a=variation(n+31*i),b=variation(n+1+31*i);
+  return (a+(b-a)*ease((u-n)/.31)-.5)*1.08;
+}
+// Notify only the nearby, present cast. The reaction remembers the event
+// location, never a hidden player's position.
+export function noticeLoss(s,id,p){
+  for(let i=0;i<bunkerStart;i++){
+    const m=s.lookouts[i];
+    if(!m||id===i||Number.isFinite(s.defeated[i])||(i<18?Number.isFinite(s.retreatAt):!quayGuard(s,i)))continue;
+    const here=patrol(s,i,m.clock);
+    const dx=p.x-here.x,dz=p.z-here.z,d=Math.hypot(dx,dz);
+    if(d>10.5)continue;
+    m.notice={at:s.time+lanes[i].lag+.019*d,yaw:Math.atan2(dx,dz),amount:.32+.48*(1-d/10.5)};
+  }
+}
+
 export function updateLookouts(s,dt,height,canSee,target){
   const beats=sceneBeats(s).live;
   for(let i=0;i<bunkerStart;i++){
     if(Number.isFinite(s.defeated[i])||(i>=18?!quayGuard(s,i):Number.isFinite(s.retreatAt)))continue;
-    const m=s.lookouts[i]??={yaw:sector(i),head:.19*Math.sin(s.time*1.23+i),seen:-Infinity,next:0,visible:false,
-      clock:s.time-dt,shock:0,hiding:false,duck:0};
+    const style=lanes[i],entering=!s.lookouts[i];
+    const m=s.lookouts[i]??={yaw:sector(i),head:0,seen:-Infinity,next:0,visible:false,
+      clock:s.time-dt,shock:0,hiding:false,duck:0,alertAt:-Infinity,attention:0,raised:0};
     const hiding=s.quietUntil[i]>s.time;
     const focused=s.windup?.id===i||s.time-s.firedAt[i]<.52;
     const p=patrol(s,i,m.clock);
-    // Pause at the end of a step, never with a foot suspended mid-stride.
-    if(!(p.gait===0&&(hiding||focused||m.shock>.22)))m.clock+=dt;
-    if(s.time>=m.next||(m.hiding&&!hiding)){
-      m.next=s.time+.19+.13*(.5+.5*Math.sin(i*31.65));
-      m.visible=!hiding&&canSee(s,{x:p.x,y:height(p.x,p.z)+1.48,z:p.z},target);
-      if(m.visible){m.x=target.x;m.z=target.z;m.seen=s.time;}
+    // No awareness of the player during the crossing or regroup animation.
+    if(!target||hiding){m.visible=false;m.next=0;}
+    else if(s.time>=m.next){
+      m.next=s.time+.145+.44*style.lag;
+      m.visible=canSee(s,{x:p.x,y:height(p.x,p.z)+1.48,z:p.z},target);
+      if(m.visible){
+        if(s.time-m.seen>1.25)m.alertAt=s.time+(entering?0:style.lag);
+        m.x=target.x;m.z=target.z;m.seen=s.time;
+      }
     }
-    let shock=0;
+    let shock=0,glance=0;
     for(const b of beats){
-      if(b.age>2.2)continue;
+      if(b.age>2.5)continue;
       const d=Math.hypot(b.x-p.x,b.z-p.z);
       if(d>13)continue;
-      const age=b.age-.09-.018*d-.085*(1+Math.sin(8*i));
-      shock=Math.max(shock,(1-ease((d-2)/11))*ease(age/.16)*(1-ease((age-.45)/1.1)));
+      const age=b.age-.018*d-style.lag;
+      const amount=(1-ease((d-2)/11))*ease(age/.19)*(1-ease((age-.46)/1.19));
+      if(amount>shock){
+        shock=amount;
+        glance=cap(delta(m.yaw,Math.atan2(b.x-p.x,b.z-p.z)),.74)*ease((age-.08)/.35);
+      }
+    }
+    if(m.notice){
+      const u=s.time-m.notice.at;
+      const amount=m.notice.amount*ease(u/.21)*(1-ease((u-.55)/.85));
+      if(amount>shock){shock=amount;glance=cap(delta(m.yaw,m.notice.yaw),.95);}
+      if(u>1.4)m.notice=null;
     }
     m.shock=shock;
-    // Remember the raised pose when a scene cue is interrupted.
+    // Slow through the current stride. Hold only on a double support pose.
+    const pause=hiding||focused||shock>.23;
+    if(!pause||p.gait>0)m.clock+=dt*(pause?.73:1);
     const ready=s.windup?.id===i&&!hiding?ease((s.time-s.windup.start)/.22):0;
     const follow=hiding?0:1-ease((s.time-s.firedAt[i]-.36)/.34);
     m.poseAt=s.time;
-    m.raised=Math.max(ready,follow,(m.raised??0)-dt*4.2);
-    m.duck=Math.min(1,Math.max(0,m.duck+dt*(hiding?6:-3.6)));
+    m.raised=Math.max(ready,follow,m.raised-dt*4.2);
+    m.duck=Math.min(1,Math.max(0,m.duck+dt*(hiding?4.65:-2.35)));
     m.hiding=hiding;
     const age=s.time-m.seen;
-    const idle=sector(i)+.42*Math.sin(s.time*.57+i*2.47);
-    const memory=1-ease((age-.64)/1.55);
+    const scan=watch(i,s.time),idle=sector(i)+.54*scan;
+    const memory=1-ease((age-.58)/1.68);
     const look=memory?Math.atan2(m.x-p.x,m.z-p.z):idle;
     const searching=(!m.visible&&memory>0)?.39*Math.sin(age*4.1+i)*ease(age/.63):0;
-    const wanted=idle+memory*(delta(idle,look)+searching);
-    const error=delta(m.yaw,wanted);
-    const rate=focused?8.6:m.visible?4.25:1.84;
-    m.yaw+=cap(error*(1-Math.exp(-dt*(focused?21:6))),dt*rate);
-    const glance=cap(.78*error+.14*Math.sin(i*1.44+s.time*1.34),.76);
-    m.head+=(glance-m.head)*(1-Math.exp(-dt*13));
+    // Eyes and neck lead the shoulders. Keep the previous direction for a
+    // moment after contact breaks, then check the nearby space in stages.
+    const noticed=focused?1:memory*ease((s.time-m.alertAt+.07)/.18);
+    const track=focused?1:memory*ease((s.time-m.alertAt-.055)/.32);
+    m.attention+=(noticed-m.attention)*(1-Math.exp(-dt*6));
+    const homeTurn=delta(m.yaw,idle),lookTurn=delta(m.yaw,look)+searching;
+    const error=homeTurn+(lookTurn-homeTurn)*track;
+    const rate=focused?7.2:m.visible?3.65:1.77;
+    m.yaw+=cap(error*(1-Math.exp(-dt*(focused?17:5.7))),dt*rate);
+    const gaze=homeTurn+noticed*(lookTurn-homeTurn);
+    const seek=cap(gaze,.68)+.46*scan*(1-noticed)+.048*Math.sin(i+s.time*style.breath);
+    const neck=cap(seek+(glance-seek)*Math.min(1,shock*1.48),.74);
+    m.head+=cap((neck-m.head)*(1-Math.exp(-dt*11)),dt*3.8);
   }
 }
 export function soldier(s,i,height){
@@ -123,19 +161,26 @@ export function soldier(s,i,height){
     hiding?0:1-ease((elapsed-.36)/.34));
   const hide=mind?ease(mind.duck):Number(hiding);
   const shock=mind?.shock??0;
-  const rest=(.10+.11*(1+Math.cos(s.time*1.7+i*2.3)))*(1-origin.gait);
+  const style=lanes[i],breath=Math.sin(s.time*style.breath+i*2.31);
+  const attention=mind?.attention??0;
+  const rest=(style.stance+.039*breath+.115*attention)*(1-.68*origin.gait);
   const crouch=Math.max(hide*.79,shock*.88,rest)*(1-raised);
   const progress=Number.isFinite(down)?Math.min(1,Math.max(0,(s.time-down)/(.53+.056*(i%4)))):0;
   const fall=progress*progress*(3-2*progress);
   const recoil=Math.sin(progress*Math.PI);
   const strip=!bunker&&!Number.isFinite(down)&&age===0?origin.strip:null;
+  const settling=Number.isFinite(down)&&fall<.52?origin.strip:null;
+  // The game uses a marker outside the solid facade. Draw the actor behind
+  // its sill so boots and knees remain occluded from below and the sides.
+  const drawZ=bunker?bunker.z-bunker.d*.5+.33:z;
+  const drawY=bunker?y-.135:y;
   let facing=mind?.yaw??(bunker?Math.PI:sector(i));
 
   if(route>0)facing+=delta(facing,pos.yaw??0)*stride;
-  return {x,y,z,strip,yaw:Number.isFinite(down)?(s.restYaw?.[i]??i*2.4):facing,
-    bunker:!!bunker,pace:route>0?.93*stride:fall?0:origin.gait,ready,crouch,lean:origin.lean,
-    head:(mind?.head??.19*Math.sin(s.time*1.23+i))*(1-raised),
-    firing,raised,brace:.24+.34*raised+Math.max(.61*hide,.49*shock)*(1-raised),fall,recoil,visible:(present||s.time-down<2.1)&&route<1,active:present&&!Number.isFinite(down)&&!hiding&&age===0};
+  return {x,y,z,drawY,drawZ,strip,settling,breath,yaw:Number.isFinite(down)?(s.restYaw?.[i]??i*2.4):facing,
+    bunker:!!bunker,pace:route>0?.93*stride:origin.gait*(1-ease(fall/.52)),ready,crouch,lean:origin.lean,
+    head:(mind?.head??(bunker?.48*watch(i,s.time):.19*Math.sin(s.time*1.23+i)))*(1-raised),
+    firing,raised,brace:.24+.34*raised+Math.max(.61*hide,.49*shock,.12*attention)*(1-raised),fall,recoil,visible:(present||(Number.isFinite(down)&&s.time-down<2.1))&&route<1,active:present&&!Number.isFinite(down)&&!hiding&&age===0};
 }
 // Slab intersection of a finite segment and an axis-aligned piece of scenery.
 export function intersectsBox(a,b,box){

@@ -1,3 +1,4 @@
+import {plume} from './glints.js';
 import * as T from './vendor/three.module.min.js';
 import {setDressing} from './tripo-models.js';
 import {mergeGeometries} from './vendor/addons/utils/BufferGeometryUtils.js';
@@ -353,9 +354,8 @@ export function createHarbor(scene) {
     const turn=key!=='mortar';
     dressing.place(key,[{x:p.x,z:p.z,width:turn?p.d:p.w,depth:turn?p.w:p.d,height:p.h,yaw:turn?Math.PI/2:0}],key==='tank'?tankProxy:null);
   }
-  const bursts=Array.from({length:8},()=>{
-    const m=new T.Mesh(new T.SphereGeometry(1,10,8),new T.MeshBasicMaterial({color:'#ffddb1'}));m.visible=false;scene.add(m);return m;
-  });
+  const bursts=Array.from({length:10},()=>plume(scene));
+  const impact=plume(scene);
   const trace=new T.BufferGeometry(),lines=new Float32Array(bursts.length*6);
   trace.setAttribute('position',new T.BufferAttribute(lines,3).setUsage(T.DynamicDrawUsage));
   const streak=new T.LineSegments(trace,new T.LineBasicMaterial({color:0xffdda7,transparent:true,opacity:.78,depthWrite:false}));
@@ -406,12 +406,15 @@ export function createHarbor(scene) {
       grainGeo.attributes.position.needsUpdate=true;grainGeo.attributes.radius.needsUpdate=true;
     }
     opening.position.y=-1.6*ease((s.time-s.gateAt)/.35);
-    const flying=s.projectiles.concat(s.coverFire).filter(p=>s.time-p.at<=p.duration);
-    bursts.forEach((m,i)=>{
-      const p=flying[i],age=p?s.time-p.at:1;
-      m.visible=age<.14;
-      if(m.visible){m.position.copy(coord(p.origin.x,p.origin.y,p.origin.z));m.scale.set(.16,.16,.28).multiplyScalar(p.burst?1.8:1);}
+    const recent=s.projectiles.concat(s.coverFire).filter(p=>s.time-p.at<.48);
+    bursts.forEach((draw,i)=>{
+      const p=recent[i],o=p?.origin;
+      draw(p?s.time-p.at:1,-(o?.x??0),o?.y,o?.z,p?.burst?1.34:.84,p?.at,s.reducedMotion,
+        p?.k!=null?0xffce78:0xff994d);
     });
+    const contact=s.lastImpact;
+    impact(contact?s.time-contact.at:1,-(contact?.x??0),contact?.y,contact?.z,.31,s.shots,s.reducedMotion,0xffdfaf);
+    const flying=recent.filter(p=>s.time-p.at<=p.duration);
     streak.visible=flying.length>0;
     trace.setDrawRange(0,Math.min(bursts.length,flying.length)*2);
     flying.slice(0,bursts.length).forEach((p,i)=>{

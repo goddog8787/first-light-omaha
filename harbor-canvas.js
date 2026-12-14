@@ -106,6 +106,10 @@ export function appendHarbor(camera,state,w,h,draw,box){
     const point=t=>['x','y','z'].map(k=>p.origin[k]+t*(p.end[k]-p.origin[k]));
     const ally=p.k!=null;
     line(point(Math.max(0,u-(ally?.25:.12))),point(u),.035,ally?'#fff5c5':'#ffdda3');
-    if((ally||p.burst)&&u<.5)line(point(0),point(.025),p.burst?.32:.15,'#ffcf79');
+    if(state.time-p.at<.1){
+      const size=(p.burst?.32:.18)*(state.reducedMotion?.5:1)*(1-(state.time-p.at)*8);
+      line(point(0),point(.014),size,ally?'#ffe39a':'#ffad55');
+      line(point(0),point(.01),size*.52,'#fff5dc');
+    }
   }
 }

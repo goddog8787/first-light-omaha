@@ -11,7 +11,7 @@
 <meta property="og:image" content="./assets/greyhaven-cover.webp">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" media="(max-width:899px), (max-height:539px), (pointer:coarse)" href="./assets/greyhaven-cover.webp" as="image" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="./omaha.css?v=breakwater25">
+<link rel="stylesheet" href="./omaha.css?v=kit33">
 <link rel="stylesheet" href="./desktop.css?v=breakwater25">
 <style>[hidden]{display:none!important}</style>
 </head>
@@ -28,7 +28,7 @@
     <h1 id="name">FIRST<br><em>LIGHT<span class="oldName">.</span></em></h1>
     <h2 data-t="subtitle">OPERATION NEPTUNE</h2>
     <p class="intro" data-t="intro">Land with the 29th, break through to the ridge and signal three boats into port. A cable crew aboard the second boat carries the only link inland.</p>
-    <div class="actions"><button id="play" type="button" class="accent"><span data-t="play">Begin landing</span><kbd class="pc">Enter</kbd></button><button id="controlsButton" class="outline" type="button" data-t="controls">Controls</button></div>
+    <div class="actions"><button id="play" type="button" class="accent"><span data-t="play">Begin landing</span><kbd class="pc">Enter</kbd></button><button id="chooseKit" class="outline" type="button">Kit · Dawn</button><button id="controlsButton" class="outline" type="button" data-t="controls">Controls</button></div>
   </section>
   <footer id="homeFoot"><span class="pc" id="modeRead"></span><span data-t="shortGame">Single player · 3–5 min</span><span class="oldName" data-t="devices">Keyboard · touch</span><button id="historyButton" class="linkBtn" type="button" data-t="history">Historical notes</button></footer>
   <section id="hud" hidden aria-label="Game HUD">
@@ -41,6 +41,7 @@
     <span id="ammo" hidden></span>
     <div id="beamRing" hidden aria-hidden="true"></div>
     <div id="focus" aria-hidden="true"></div>
+    <span id="hitRead" hidden></span>
     <div id="marker" hidden aria-hidden="true"><span>◇</span><b></b></div>
     <div id="spoken" aria-live="polite"></div>
     <div id="actionPrompt" hidden><strong id="actionText"></strong><div><i id="actionBar"></i></div></div>
@@ -64,6 +65,19 @@
       </div>
     </div>
   </section>
+  <dialog id="kitDialog" aria-labelledby="kitTitle">
+    <h2 id="kitTitle"></h2><p id="kitRule"></p>
+    <div id="kitList"></div>
+    <div class="kitTools">
+      <input id="skinFile" type="file" accept=".glb,model/gltf-binary" hidden>
+      <button id="importKit" class="outline" type="button"></button>
+      <button id="flipSkin" class="outline" type="button" hidden></button>
+      <button id="toggleSkin" class="outline" type="button" hidden></button>
+      <a id="getTool" href="./tools/tripo-skin.py" download="tripo-skin.py"></a>
+    </div>
+    <p id="skinStatus" role="status"></p><p id="kitInfo"></p>
+    <button id="kitDone" type="button" data-close class="accent"></button>
+  </dialog>
   <dialog id="rotate" aria-labelledby="rotateTitle">
     <div class="phone" aria-hidden="true"></div><h2 id="rotateTitle" data-t="rotate">Turn your phone sideways</h2>
     <p data-t="rotateHelp">The chapter starts when your screen is in landscape. Turn on auto-rotate if it stays upright.</p>
@@ -140,6 +154,13 @@
 <script type="importmap">
 {
   "imports": {
+    "./kits.js": "./kits.js?v=kit33",
+    "./armory.js": "./armory.js?v=kit33",
+    "./custom-skin.js": "./custom-skin.js?v=kit33",
+    "./glints.js": "./glints.js?v=kit33",
+    "./squadron.js": "./squadron.js?v=kit33",
+    "./airspace.js": "./airspace.js?v=kit33",
+
     "./strand-beats.js": "./strand-beats.js?v=breakwater25",
     "./film.js": "./film.js?v=breakwater25",
     "./weather.js": "./weather.js?v=breakwater25",
@@ -153,30 +174,30 @@
     "./swell.js": "./swell.js?v=breakwater25",
     "./pacing.js": "./pacing.js?v=surf29",
     "./touch-layout.js": "./touch-layout.js?v=breakwater25",
-    "./beach-fallback.js": "./beach-fallback.js?v=breakwater25",
+    "./beach-fallback.js": "./beach-fallback.js?v=kit33",
     "./beach-props.js": "./beach-props.js?v=breakwater25",
     "./tripo-models.js": "./tripo-models.js?v=surf29",
     "./terrain.js": "./terrain.js?v=breakwater25",
     "./footing.js": "./footing.js?v=watch32",
     "./battlefield.js": "./battlefield.js?v=watch32",
     "./beach.js": "./beach.js?v=surf29",
-    "./convoy.js": "./convoy.js?v=breakwater25",
+    "./convoy.js": "./convoy.js?v=kit33",
     "./harbor-lights.js": "./harbor-lights.js?v=landing31",
-    "./campaign.js": "./campaign.js?v=surf29",
-    "./carried-prop.js": "./carried-prop.js?v=breakwater25",
-    "./crossing-audio.js": "./crossing-audio.js?v=breakwater25",
+    "./campaign.js": "./campaign.js?v=kit33",
+    "./carried-prop.js": "./carried-prop.js?v=kit33",
+    "./crossing-audio.js": "./crossing-audio.js?v=kit33",
     "./crossing.js": "./crossing.js?v=landing31",
     "./flotation.js": "./flotation.js?v=breakwater25",
     "./garrison.js": "./garrison.js?v=landing31",
     "./gyro.js": "./gyro.js?v=breakwater25",
-    "./harbor-canvas.js": "./harbor-canvas.js?v=watch32",
+    "./harbor-canvas.js": "./harbor-canvas.js?v=kit33",
     "./harbor-layout.js": "./harbor-layout.js?v=wire26",
-    "./harbor-render.js": "./harbor-render.js?v=watch32",
+    "./harbor-render.js": "./harbor-render.js?v=kit33",
     "./infantry.js": "./infantry.js?v=watch32",
     "./launch-canvas.js": "./launch-canvas.js?v=landing31",
     "./launch-render.js": "./launch-render.js?v=watch32",
     "./littoral.js": "./littoral.js?v=breakwater25",
-    "./mission.js": "./mission.js?v=watch32",
+    "./mission.js": "./mission.js?v=kit33",
     "./omaha-text.js": "./omaha-text.js?v=breakwater25",
     "./physics.js": "./physics.js?v=wire26",
     "./strand-canvas.js": "./strand-canvas.js?v=breakwater25",
@@ -184,6 +205,6 @@
   }
 }
 </script>
-<script type="module" src="./campaign.js?v=surf29"></script>
+<script type="module" src="./campaign.js?v=kit33"></script>
 </body>
 </html>

@@ -1,3 +1,4 @@
+import {armory} from './armory.js';
 import {primeOpening} from './opening.js';
 import {sceneBeats} from './strand-beats.js';
 import {enableLayoutEditor} from './touch-layout.js';
@@ -12,7 +13,7 @@ import {createCanvas} from './beach-fallback.js';
 import {createGyro} from './gyro.js';
 
 const ui=Object.fromEntries([...document.querySelectorAll('[id]')].map(el=>[el.id,el]));
-const defaults={language:'en',meter:false,quality:'auto',sound:true,sensitivity:100,gyro:'off',padding:18,stickSize:106,stickInset:7,night:false,veteran:false,motion:matchMedia('(prefers-reduced-motion:reduce)').matches};
+const defaults={language:/^zh/i.test(navigator.language)?'zh':'en',meter:false,quality:'auto',sound:true,sensitivity:100,gyro:'off',padding:18,stickSize:106,stickInset:7,night:false,veteran:false,motion:matchMedia('(prefers-reduced-motion:reduce)').matches};
 const options={...defaults};
 try{
   const stored=JSON.parse(localStorage.getItem('omaha-settings')||'{}');
@@ -27,6 +28,7 @@ if(new URLSearchParams(location.search).get('quality')==='ultra')options.quality
 const words=[...document.querySelectorAll('[data-t],[data-t-aria]')].map(el=>[el,el.dataset.t??el.dataset.tAria,el.dataset.t?el.textContent:el.getAttribute('aria-label')]);
 const english=new Map(words.map(([,key,label])=>[key,label]));
 const t=(key,params)=>options.language==='en'&&english.has(key)?english.get(key):getText(options.language,key,params);
+const loadout=armory(ui,()=>options.language,show);
 const orientation=matchMedia('(orientation: landscape)');
 const coarse=matchMedia('(pointer:coarse)').matches;
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n));
@@ -34,7 +36,7 @@ const keys=new Set(),held=[];
 const camera={x:0,y:1.64,z:-63,yaw:0,pitch:0,fov:63};
 let renderer=null,mode='title',state=null,mobile=coarse,pending=false,gesture=false,gpuPromise=null,gpuDisabled=false;
 let before=0,noticeUntil=0,openingBeat=-1,statsAt=0,heartbeatAt=0,lookDrag=null,stick={x:0,z:0},touchAct=false,touchSteady=false,touchFire=false,mouseFire=false;
-let aimed=false,mouseAim=false,jumpPress=false,reloadPress=false,flarePress=false;
+let aimed=false,mouseAim=false,firePress=false,jumpPress=false,reloadPress=false,flarePress=false;
 let audio=null,noise=null,lastGyro='',soundscape=null;
 const gyro=createGyro({
   active:()=>mode==='play'&&mobile&&options.gyro==='on',corrected:()=>true,
@@ -71,6 +73,7 @@ function refreshOrders(){
   ui.currentOrder.textContent=ui.objective.textContent;
 }
 function updateSettings(){
+  loadout.render();
   document.documentElement.lang=options.language==='zh'?'zh-Hant':'en';
   document.title=options.language==='zh'?'奧馬哈：天光初現':'FIRST LIGHT | Omaha, 1944';
   for(const [el,key,label] of words){
@@ -156,7 +159,7 @@ function moveLook(dx,dy){
   const gain=(mobile?.0038:.0022)*options.sensitivity/100;turn(dx*gain,dy*gain);
 }
 function resetInput(){
-  aimed=mouseAim=jumpPress=reloadPress=flarePress=false;keys.clear();touchAct=touchSteady=touchFire=mouseFire=false;lookDrag=null;
+  aimed=mouseAim=firePress=jumpPress=reloadPress=flarePress=false;keys.clear();touchAct=touchSteady=touchFire=mouseFire=false;lookDrag=null;
   for(const clear of held)clear();
   stick={x:0,z:0};ui.stick.firstElementChild.style.transform='';
 }
@@ -253,7 +256,8 @@ function begin(userGesture){
   ui.hitCaption.hidden=true;ui.danger.style.opacity=0;heartbeatAt=0;
   // Start transfers before physics initialization, Canvas setup and the first WebGL frame.
   if(!gpuDisabled)warmAssets(true);
-  gesture=userGesture;state=createMission(options.veteran);before=performance.now();openingBeat=-1;statsAt=0;
+  const selected=loadout.select();
+  gesture=userGesture;state=createMission(options.veteran,selected.id);state.skin=selected.skin;before=performance.now();openingBeat=-1;statsAt=0;
   const mission=state;
   ui.viewport.dataset.physics='loading';
   import('./physics.js').then(m=>m.createPhysics()).then(physics=>{
@@ -359,7 +363,7 @@ bindHeld(ui.aim,e=>{aimed=!aimed;aimX=e.clientX;aimY=e.clientY;},e=>{
   moveLook(e.clientX-aimX,e.clientY-aimY);aimX=e.clientX;aimY=e.clientY;
 },()=>{});
 heldLook(ui.assist,on=>{if(on&&ui.assist.dataset.flare==='true')flarePress=true;else touchAct=on;});
-heldLook(ui.fire,on=>{touchFire=on;});
+heldLook(ui.fire,on=>{touchFire=on;if(on)firePress=true;});
 bindHeld(ui.steady,()=>{touchSteady=true;},null,()=>{touchSteady=false;});
 // PointerDown/Up only report the first and last held mouse buttons.
 // Mouse events keep the two buttons independent when the user chords them.
@@ -370,7 +374,7 @@ document.addEventListener('mousedown',e=>{
 ui.viewport.addEventListener('mousedown',e=>{
   if(mode!=='play'||mobile)return;
   e.preventDefault();buttonTime=e.timeStamp;
-  if(e.button===0){mouseFire=true;if(!document.pointerLockElement){gesture=true;requestLock();}}
+  if(e.button===0){firePress=mouseFire=true;if(!document.pointerLockElement){gesture=true;requestLock();}}
   if(e.button===2)mouseAim=true;
   if(e.button===1||e.button===2){lookDrag=e.button;lastX=e.clientX;lastY=e.clientY;}
 });
@@ -413,6 +417,7 @@ document.addEventListener('keydown',e=>{
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
   if(!e.repeat&&e.code==='KeyX')flarePress=true;
   if(!e.repeat&&e.code==='Space')jumpPress=true;
+  if(!e.repeat&&e.code==='KeyF')firePress=true;
   if(!e.repeat&&e.code==='KeyR')reloadPress=true;
   if(!e.repeat&&e.code==='KeyQ')aimed=!aimed;
   keys.add(e.code);
@@ -523,7 +528,7 @@ function updateHud(){
   const caption=t(phase==='boat'?'braceDeck':'steady');
   if(ui.steady.textContent!==caption)ui.steady.textContent=caption;
   ui.ammo.hidden=!armed;
-  ui.ammo.textContent=s.reloadUntil?t('reloading'):String(s.ammo)+' / 8';
+  ui.ammo.textContent=s.reloadUntil?t('reloading'):String(s.ammo)+' / '+s.kit.capacity;
   ui.aim.setAttribute('aria-pressed',String(armed&&(aimed||mouseAim)));
   ui.hud.dataset.aim=String(armed&&s.aim>.5);
   if(phase==='wall'&&s.waypoint>=2&&shoreCount(s)<shoreGoal(s)){
@@ -674,11 +679,14 @@ function frame(now){
   const z=(fb*Math.cos(camera.yaw)-lr*Math.sin(camera.yaw))/divisor;
   const events=[];
   const input={x,z,yaw:camera.yaw,pitch:camera.pitch,act:keys.has('KeyE')||touchAct,fire:keys.has('KeyF')||touchFire||mouseFire,aim:aimed||mouseAim,jump:jumpPress,flare:flarePress,reload:reloadPress,steady:keys.has('ShiftLeft')||keys.has('ShiftRight')||touchSteady};
+  // A quick down/up can fall entirely between animation frames.
+  const holding=input.fire;
+  input.fire=holding||firePress;
   const steps=Math.ceil(dt/(state.physics?1/45:.045));
   for(let i=0;i<steps;i++){
-    events.push(...step(state,dt/steps,input));input.jump=input.reload=input.flare=false;
+    events.push(...step(state,dt/steps,input));input.fire=holding;input.jump=input.reload=input.flare=false;
   }
-  if(steps)jumpPress=reloadPress=flarePress=false;
+  if(steps)firePress=jumpPress=reloadPress=flarePress=false;
   state.night=options.night;camera.fov=63-21*state.aim;
   if(state.phase==='boat')introBeat();
   const undertow=state.time>=27.82&&state.time-dt<27.82;
@@ -691,17 +699,21 @@ function frame(now){
     }
     if(event==='allyFire'){
       const cue=state.coverFire.at(-1);
-      if(cue&&options.sound)soundscape?.support(Math.sin(hitAngle(cue.origin,state.x,state.z,camera.yaw)));
+      if(cue&&options.sound)soundscape?.support(Math.sin(hitAngle(cue.origin,state.x,state.z,camera.yaw)),Math.hypot(cue.origin.x-state.x,cue.origin.z-state.z));
       continue;
     }
     if(event==='allyKill'){if(state.time>=noticeUntil)speak(event,1.8);continue;}
-    if(event==='enemyFire'||event==='bunkerFire'){
-      const mg=event==='bunkerFire';
+    if(event==='enemyFire'||event==='bunkerFire'||event==='bunkerEcho'){
+      const mg=event!=='enemyFire';
       const cue=state.projectiles.findLast(p=>!!p.burst===mg);
-      if(cue&&options.sound)soundscape?.volley(Math.sin(hitAngle(cue.origin,state.x,state.z,camera.yaw)),mg);
+      if(cue&&options.sound)soundscape?.volley(Math.sin(hitAngle(cue.origin,state.x,state.z,camera.yaw)),mg,Math.hypot(cue.origin.x-state.x,cue.origin.z-state.z));
       continue;
     }
-    if(event==='returnFire'){if(options.sound)soundscape?.reply();continue;}
+    if(event==='returnFire'){statsAt=0;if(options.sound)soundscape?.reply(state.kit,state.shots);continue;}
+    if(event==='refillStart'){if(options.sound)soundscape?.refill(state.kit);continue;}
+    if(['bodyHit','finishHit','headHit'].includes(event)){
+      if(options.sound)soundscape?.confirm(event);continue;
+    }
     if(event==='emptyChime'){if(options.sound)soundscape?.emptyChime();continue;}
     if(options.sound)soundscape?.signal(event);
     if(event==='gateTaken')wash(.41,.88,290);
@@ -751,6 +763,15 @@ function frame(now){
   }
   ui.danger.style.opacity=String(Math.min(.82,(state.recover?.55:low?.27:0)+state.shake*(options.motion?.22:1.15)));
   const feedback=state.time-state.answerAt;
+  const hit=state.lastImpact;
+  ui.hitRead.hidden=!hit||feedback>=.58;
+  if(!ui.hitRead.hidden){
+    const kind=hit.head?'head':hit.defeated?'finish':'body';
+    const label=(options.language==='zh'?{head:'爆頭',finish:'擊倒',body:'命中 · 1/2'}:{head:'HEADSHOT',finish:'DOWN',body:'HIT · 1/2'})[kind];
+    if(ui.hitRead.textContent!==label)ui.hitRead.textContent=label;
+    ui.hitRead.dataset.kind=kind;
+    ui.hitRead.style.opacity=String(Math.min(1,(.58-feedback)*5));
+  }
   ui.focus.dataset.answered=String(feedback>=0&&feedback<.30);
   if(feedback<.30)ui.focus.style.setProperty('--confirm',clamp((.30-feedback)/.15,0,1));
   renderer.render(camera,state);marker();damageHud();flareHud();

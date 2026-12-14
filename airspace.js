@@ -4,7 +4,10 @@ export function flight(t){
   const k=Math.floor((t+7)/34.7),u=t-(6.6+34.7*k);
   if(Math.abs(u)>9)return null;
   const dir=k%2?-1:1;
-  return {x:u*dir*45,y:18+4*Math.cos(k),z:12+15*Math.sin(k*3.9)+u*9,dir,u};
+  const arc=.52*u+k*1.37;
+  const x=u*dir*45,y=19+3*Math.cos(k)+1.8*Math.sin(arc),z=12+15*Math.sin(k*3.9)+u*9+4*Math.sin(arc);
+  const vx=dir*45,vy=.936*Math.cos(arc),vz=9+2.08*Math.cos(arc);
+  return {x,y,z,dir,u,vx,vy,vz,yaw:Math.atan2(-vx,vz),pitch:-Math.atan2(vy,Math.hypot(vx,vz)),bank:.13*dir*Math.sin(arc)};
 }
 // A distant flash precedes the roll that reaches the listener.
 export function horizon(t){

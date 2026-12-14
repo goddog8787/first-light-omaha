@@ -40,7 +40,7 @@ export function guardsLeft(s){
 }
 export function openConvoy(s){
   s.phase='convoy';s.convoy={index:0,progress:0,task:'reply',lock:0,guiding:false,buoy:0,cable:0,clean:0,beamTime:0,guideTime:0,boost:0};
-  s.checkpoint={x:shoreRadio.x,z:shoreRadio.z};s.health=100;s.ammo=8;s.reloadUntil=0;
+  s.checkpoint={x:shoreRadio.x,z:shoreRadio.z};s.health=100;s.ammo=s.kit.capacity;s.reloadUntil=0;
 }
 export function advanceConvoy(s,dt,input,events){
   if(s.phase!=="convoy")return;

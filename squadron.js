@@ -38,12 +38,34 @@ function transport(){
     pod(sign*2.76,-.1,4.25,.23,.23,.41,0x828579);
     for(let i=0;i<7;i++)pod(.938*sign,.12,2.74-i*.76,.053,.18,.17,glass);
   }
+  for(const sign of [-1,1]){
+    pod(sign*10.54,.355,.23,.14,.072,.205,sign<0?0xab3732:0x529d79);
+    for(const z of [4.34,4.91,5.46])pod(sign*.58,.77,z,.048,.24,.045,dark);
+    pod(sign*.86,.18,-4.13,.056,.27,.27,0xe1dabb);
+    pod(sign*.91,.18,-4.13,.03,.17,.17,0x304558);
+    for(const z of [3.46,3.74]){
+      const band=new T.TorusGeometry(.69,.044,5,24);
+      add(band.translate(sign*2.76,-.1,z),0x908770);
+    }
+  }
   const g=mergeGeometries(parts);parts.forEach(p=>p.dispose());return g;
+}
+function rotor(){
+  const n=96,rgba=new Uint8Array(n*n*4);
+  for(let i=0;i<n*n;i++){
+    const x=(i%n+.5)/n*2-1,y=(Math.floor(i/n)+.5)/n*2-1;
+    const r=Math.hypot(x,y),a=Math.atan2(y,x);
+    const blade=(.5+.5*Math.cos(3*a+.47*r))**7;
+    const alpha=r>1?0:Math.min(1,(1-r)*26)*(.105+.33*blade+.11*(r>.91));
+    rgba.set([r>.91?255:77,r>.91?202:79,r>.91?92:75,Math.round(alpha*255)],i*4);
+  }
+  const map=new T.DataTexture(rgba,n,n);map.magFilter=map.minFilter=T.LinearFilter;map.needsUpdate=true;
+  return map;
 }
 export function effects(scene){
   const air=new T.InstancedMesh(transport(),new T.MeshStandardMaterial({vertexColors:true,roughness:.62}),3);
   air.name='Coastal flight';air.frustumCulled=false;air.castShadow=true;
-  const prop=new T.InstancedMesh(new T.CircleGeometry(1.67,36),new T.MeshBasicMaterial({color:0x4f4937,transparent:true,opacity:.16,side:T.DoubleSide,depthWrite:false}),6);
+  const prop=new T.InstancedMesh(new T.CircleGeometry(1.67,36),new T.MeshBasicMaterial({map:rotor(),transparent:true,opacity:.88,side:T.DoubleSide,depthWrite:false}),6);
   prop.frustumCulled=false;
   const pieces=new T.InstancedMesh(new T.DodecahedronGeometry(1,0),new T.MeshStandardMaterial({color:0x564738,roughness:.97}),160);
   pieces.frustumCulled=false;pieces.name='Thrown earth';
@@ -57,12 +79,13 @@ export function effects(scene){
     if(air.visible){
       air.count=lite?1:3;prop.count=air.count*2;
       for(let i=0;i<air.count;i++){
-        const offset=[0,17,-19][i];
-        o.position.set(-pass.x+pass.dir*i*26,pass.y+i*3.4+.76*Math.sin(t+i),pass.z+offset-i*6);
-        o.rotation.set(.018,-pass.dir*1.373,.095*Math.sin(t*.81+i),'YXZ');
+        const offset=i===1?17:i===2?-19:0;
+        o.position.set(-pass.x+pass.dir*i*26,pass.y+i*3.4+.55*Math.sin(.77*t+i),pass.z+offset-i*6);
+        o.rotation.set(pass.pitch,pass.yaw,pass.bank+.046*Math.sin(t*.81+i),'YXZ');
         o.updateMatrix();air.setMatrixAt(i,o.matrix);
         for(let j=0;j<2;j++){
           local.position.set(j?2.76:-2.76,-.1,4.24);
+          local.rotation.z=t*(j?16.8:17.3)+i;local.scale.setScalar(1);
           local.updateMatrix();prop.setMatrixAt(i*2+j,temp.multiplyMatrices(o.matrix,local.matrix));
         }
       }
@@ -97,5 +120,5 @@ export function effects(scene){
     }
     if(pieces.count)pieces.instanceMatrix.needsUpdate=true;
   }
-  return {update,dispose(){for(const mesh of [air,prop,pieces]){scene.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();mesh.dispose();}scene.remove(flare);}};
+  return {update,dispose(){prop.material.map.dispose();for(const mesh of [air,prop,pieces]){scene.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();mesh.dispose();}scene.remove(flare);}};
 }

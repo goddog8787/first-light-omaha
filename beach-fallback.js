@@ -98,8 +98,16 @@ export function createCanvas(container){
     for(const f of draw){if(f.paint)f.paint(c);else shape(f.p,tint(f.color,f.light,f.d));}
     if(['wall','gate','head','quay','convoy'].includes(state.phase)&&!state.recover&&prop.naturalWidth){
       const rise=cam.quiet?0:Math.max(0,1-(state.time-state.flashAt)/.14)*h*.018;
-      c.drawImage(prop,w/2+h*(.195-.16*(state.aim??0)),h*.475+rise+(state.reloadUntil?h*.09:0),h*.805,h*.525);
-      if(state.time-state.flashAt<.06){c.fillStyle='#ffce8a';c.beginPath();c.arc(w/2+h*.14,h*.59,Math.max(2,h*.012),0,Math.PI*2);c.fill();}
+      const k=state.kit;
+      c.save();c.filter=k.id==='swift'?'hue-rotate(48deg)':k.id==='frost'?'grayscale(.8) brightness(1.15)':'none';
+      c.drawImage(prop,w/2+h*(.195-.16*(state.aim??0)),h*.475+rise+(state.reloadUntil?h*.09:0),h*.805*k.length,h*.525);c.restore();
+      const age=state.time-state.flashAt;
+      if(age<.12){
+        const x=w/2+h*.195*(1-state.aim),y=h*.57,r=h*(cam.quiet?.024:.065)*k.length;
+        const g=c.createRadialGradient(x,y,0,x,y,r);
+        g.addColorStop(0,'#fff9e4');g.addColorStop(.34,'#'+k.color.toString(16).padStart(6,'0')+'aa');g.addColorStop(1,'#ffbc5500');
+        c.save();c.globalAlpha=(1-age/.12)*(cam.quiet?.4:1);c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2);c.restore();
+      }
     }
     if(state.night){c.fillStyle=state.time-state.flareAt<7?'rgba(24,33,50,.29)':'rgba(17,29,59,.56)';c.fillRect(0,0,w,h);}
     if(state.phase==='boat'){

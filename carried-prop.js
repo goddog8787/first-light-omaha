@@ -1,10 +1,11 @@
 import * as T from './vendor/three.module.min.js';
 import {mergeGeometries} from './vendor/addons/utils/BufferGeometryUtils.js';
 
-// A single original period-style silhouette for the last, playable push.
+import {plume} from './glints.js';
 export function createCarriedProp(view){
   const holder=new T.Group();view.add(holder);
-  const metal=new T.MeshStandardMaterial({color:0x394044,roughness:.61,metalness:.52});
+  const body=new T.Group();holder.add(body);
+  const metal=new T.MeshStandardMaterial({color:0x394044,roughness:.43,metalness:.39});
   const timber=new T.TextureLoader().load(new URL('./assets/wet-deck.webp',import.meta.url).href);
   timber.colorSpace=T.SRGBColorSpace;
   const wood=new T.MeshStandardMaterial({map:timber,color:0x9d7253,roughness:.73});
@@ -22,24 +23,67 @@ export function createCarriedProp(view){
       if(ring&&i){const j=ring*(segments+1)+i;indices.push(j-segments-2,j-segments-1,j,j-segments-2,j,j-1);}
     }
   }
+  // Close the end faces, also visible in the narrow field of view.
+  const end=(outline.length-1)*(segments+1);
+  for(let i=1;i<segments-1;i++)indices.push(0,i+1,i,end,end+i,end+i+1);
   const stock=new T.BufferGeometry();
   stock.setAttribute('position',new T.Float32BufferAttribute(positions,3));stock.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-  stock.setIndex(indices);stock.computeVertexNormals();holder.add(new T.Mesh(stock,wood));
+  stock.setIndex(indices);stock.computeVertexNormals();body.add(new T.Mesh(stock,wood));
+  // A fine brushed finish and a lengthwise grain shared across the variants.
+  for(const mat of [wood,metal]){
+    mat.customProgramCacheKey=()=>mat===wood?'grain33':'steel33';
+    mat.onBeforeCompile=shader=>{
+      shader.vertexShader='varying vec3 localProp;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nlocalProp=position;');
+      if(mat===metal)shader.fragmentShader=shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+        #include <emissivemap_fragment>
+        totalEmissiveRadiance*=.045+.955*smoothstep(.15,.56,-localProp.z);
+        totalEmissiveRadiance+=vec3(.027,.036,.042)*(.28+.72*pow(1.-abs(dot(normal,normalize(vViewPosition))),2.));
+      `);
+      shader.fragmentShader='varying vec3 localProp;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec3 q=localProp;
+        float grain=sin(1150.*q.x+810.*q.y+2.6*sin(q.z*49.+q.y*37.)+1.3*cos(q.z*117.));
+        float wear=sin(1720.*q.z+19.*sin(q.x*31.))*cos(710.*q.x+160.*q.y);
+        diffuseColor.rgb*=1.+${mat===wood?'.135*grain+.052*wear':'.093*wear+.038*grain'};
+      `);
+    };
+  }
   const trim=[];
   for(const [x,y,z,w,h,d] of [[0,.011,-.22,.048,.021,.13],[0,.009,-.081,.055,.022,.14],[.031,.014,-.06,.022,.021,.031],[0,.006,-.416,.047,.038,.017]]){
     const shape=new T.BoxGeometry(w,h,d).toNonIndexed();shape.translate(x,y,z);trim.push(shape);
   }
   const sling=new T.CatmullRomCurve3([new T.Vector3(-.031,-.043,-.34),new T.Vector3(-.055,-.123,-.06),new T.Vector3(-.045,-.131,.18)]);
-  const webbing=new T.TubeGeometry(sling,20,.006,5,false);holder.add(new T.Mesh(webbing,new T.MeshStandardMaterial({color:0x69644c,roughness:.94})));
-  holder.add(new T.Mesh(mergeGeometries(trim),metal));trim.forEach(g=>g.dispose());
+  const webbing=new T.TubeGeometry(sling,20,.006,5,false);body.add(new T.Mesh(webbing,new T.MeshStandardMaterial({color:0x69644c,roughness:.94})));
+  body.add(new T.Mesh(mergeGeometries(trim),metal));trim.forEach(g=>g.dispose());
   const rail=new T.Mesh(new T.CylinderGeometry(.014,.021,.54,28),metal);
-  rail.rotation.x=Math.PI/2;rail.position.set(0,-.002,-.27);holder.add(rail);
+  rail.rotation.x=Math.PI/2;rail.position.set(0,-.002,-.27);body.add(rail);
   const sightRing=new T.Mesh(new T.TorusGeometry(.015,.0035,10,24),metal);
-  sightRing.position.set(0,.038,-.012);holder.add(sightRing);
+  sightRing.position.set(0,.038,-.012);body.add(sightRing);
   const frontSight=new T.Mesh(new T.BoxGeometry(.005,.028,.008),metal);
-  frontSight.position.set(0,.025,-.518);holder.add(frontSight);
+  frontSight.position.set(0,.025,-.518);body.add(frontSight);
   const receiver=new T.Mesh(new T.CapsuleGeometry(.017,.14,5,14),metal);
-  receiver.rotation.x=Math.PI/2;receiver.position.set(0,.008,-.104);holder.add(receiver);
+  receiver.rotation.x=Math.PI/2;receiver.position.set(0,.008,-.104);body.add(receiver);
+  const details=[],brass=new T.MeshStandardMaterial({color:0xc7a477,metalness:.59,roughness:.38});
+  // Follow the exact superellipse at each ring to keep the metal in contact.
+  for(const z of [-.386,-.354,-.238,-.084,.018,.096]){
+    const j=outline.findIndex(r=>r[0]>=z),stride=segments+1;
+    const f=(z-outline[j-1][0])/(outline[j][0]-outline[j-1][0]);
+    const points=[];
+    for(let n=0;n<segments;n++){
+      const a=new T.Vector3().fromArray(positions,3*((j-1)*stride+n));
+      const b=new T.Vector3().fromArray(positions,3*(j*stride+n));
+      points.push(a.lerp(b,f));
+    }
+    details.push(new T.TubeGeometry(new T.CatmullRomCurve3(points,true),segments,.00145,5,true));
+  }
+  for(const side of [-1,1])for(const z of [-.148,-.105,-.06,.011]){
+    details.push(new T.SphereGeometry(.003,8,5).translate(side*.031,-.01,z));
+  }
+  body.add(new T.Mesh(mergeGeometries(details),brass));details.forEach(g=>g.dispose());
+  const swift=new T.Mesh(new T.CapsuleGeometry(.029,.089,4,12),metal);
+  swift.position.set(0,-.082,-.05);swift.rotation.z=-.15;body.add(swift);
+  const frost=new T.Mesh(new T.CylinderGeometry(.021,.026,.19,18),metal);
+  frost.rotation.x=Math.PI/2;frost.position.set(0,.031,-.236);body.add(frost);
   // Rings are normal to the centreline of each limb, including the bend at the wrist.
   // One indexed surface per finger, batched into one draw per fabric.
   const fabric=new T.MeshStandardMaterial({color:0x666549,roughness:.99});
@@ -94,16 +138,34 @@ export function createCarriedProp(view){
     };
     holder.add(new T.Mesh(mergeGeometries(parts),mat));parts.forEach(g=>g.dispose());
   }
-  const flash=new T.Mesh(new T.SphereGeometry(.047,13,8),new T.MeshBasicMaterial({color:0xffcf83}));flash.position.set(0,-.002,-.557);holder.add(flash);
-  let lowered=0;
+  const flicker=plume(holder);
+  let lowered=0,current=null,custom=null,tip=0,size=0;
   return {update(state,quiet){
     holder.visible=['wall','gate','head','quay','convoy'].includes(state.phase)&&state.recover===0;
     if(!holder.visible)return;
-    const age=state.time-state.flashAt,jerk=quiet?0:Math.max(0,1-age/.14);
-    const aim=state.aim??0,load=state.reloadUntil?Math.sin(Math.PI*Math.min(1,(state.reloadUntil-state.time)/1.35)):0;
+    const k=state.kit;
+    if(current!==k||custom!==state.skin?.root){
+      current=k;
+      if(custom)holder.remove(custom);
+      custom=state.skin?.root;body.visible=!custom;
+      if(custom)holder.add(custom);
+      swift.visible=k.id==='swift';frost.visible=k.id==='frost';
+      body.scale.set(swift.visible?1.09:1,1,k.length);
+      wood.color.setHex(swift.visible?0x485a4e:frost.visible?0x6a818a:0xc08655);
+      metal.color.setHex(swift.visible?0x3d4e49:frost.visible?0x526a7a:0x515960);
+      tip=custom?-.15-state.skin.span*.5:-.54*k.length;
+      size=custom?Math.max(.24,.35*state.skin.span):.205*k.length;
+    }
+    const age=state.time-state.flashAt;
+    const jerk=quiet?0:k.kick*(Math.exp(-age*21)-.13*Math.exp(-age*10)*Math.sin(age*32));
+    flicker(age,0,custom?state.skin.glintY:0,tip-.029,size,state.shots,quiet,k.color);
+    const heat=quiet||age>.14?0:Math.exp(-age*32);
+    metal.emissive.setHex(k.color);metal.emissiveIntensity=heat*.36;
+    glove.emissive.setHex(k.color);glove.emissiveIntensity=heat*.065;
+    const aim=state.aim??0,load=state.reloadUntil?Math.sin(Math.PI*Math.min(1,(state.reloadUntil-state.time)/k.refill)):0;
     const signaling=state.phase==='convoy'&&state.convoy.task!=='guard'&&!aim&&age>.35;
     lowered=quiet?Number(signaling):lowered+(Number(signaling)-lowered)*.17;
-    holder.position.set(.255*(1-aim),-.244-.115*lowered+.205*aim-.19*load+(quiet?0:.009*Math.sin(state.time*7)*state.move),-.46+jerk*.039);
-    holder.rotation.set(.075*(1-aim)+jerk*.08,.13*(1-aim),-.06*(1-aim)-load*.46);flash.visible=age>=0&&age<.056;
+    holder.position.set(.255*(1-aim),-.244-.115*lowered+(custom?.123:frost.visible?.171:.205)*aim-.19*load+(quiet?0:.009*Math.sin(state.time*7)*state.move),-.46+jerk*.039);
+    holder.rotation.set(.075*(1-aim)+jerk*.08,.13*(1-aim),-.06*(1-aim)-load*.46);
   }};
 }

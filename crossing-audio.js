@@ -4,10 +4,13 @@ import {approachCues} from './crossing.js';
 export function crossingAudio(ctx,noise){
   const mix=ctx.createGain(),ear=ctx.createBiquadFilter();
   mix.gain.value=0;ear.type='lowpass';ear.frequency.value=17000;ear.Q.value=.24;
-  mix.connect(ear).connect(ctx.destination);
+  const master=ctx.createDynamicsCompressor();
+  master.threshold.value=-13;master.knee.value=12;master.ratio.value=5;
+  master.attack.value=.005;master.release.value=.17;
+  mix.connect(ear).connect(master).connect(ctx.destination);
   const ringing=ctx.createOscillator(),ringVolume=ctx.createGain();
   ringing.frequency.value=1920;ringVolume.gain.value=0;
-  ringing.connect(ringVolume).connect(ctx.destination);ringing.start();
+  ringing.connect(ringVolume).connect(master);ringing.start();
   let foot=0,breath=0,lastCue=-1;
   // Air, gravel, water and distant rumble. Reuse the noise buffer throughout.
   function texture(when,pan,duration,f0,f1,volume,width=.64,attack=.008){
@@ -49,10 +52,10 @@ export function crossingAudio(ctx,noise){
     if(end){fly.gain.setTargetAtTime(0,now,.08);return;}
     if(plane){
       const x=plane.x-s.x,z=plane.z-s.z,range=Math.hypot(x,z,plane.y);
-      const rate=81/(1+(x*45*plane.dir+z*9)/(range*340));
+      const rate=81/(1+(x*plane.vx+z*plane.vz+plane.y*plane.vy)/(range*340));
       if(stereo.pan)stereo.pan.setTargetAtTime(pan(plane.x,plane.z),now,.06);
-      for(const {osc,ratio} of voices)osc.frequency.setTargetAtTime(rate*ratio,now,.048);
-      airBand.frequency.setTargetAtTime(200+21500/range,now,.06);
+      for(const {osc,ratio} of voices)osc.frequency.setTargetAtTime(rate*ratio*(1+.004*Math.sin(t*5.1+ratio)),now,.048);
+      airBand.frequency.setTargetAtTime(170+28300/range,now,.06);
       fly.gain.setTargetAtTime(Math.min(.21,6.5/range)*Math.min(1,9-Math.abs(plane.u))*(port?.53:1),now,.1);
     }else if(flying)fly.gain.setTargetAtTime(0,now,.12);
     flying=!!plane;
@@ -185,6 +188,19 @@ export function crossingAudio(ctx,noise){
       src.onended=()=>{src.disconnect();filter.disconnect();gain.disconnect();position.disconnect();};
     }
   }
+  // Shape one event per visual cue, with distance-dependent brightness,
+  // stereo reflections and a short low transient. No fetched audio samples.
+  function report(pan,range,tone,gain){
+    const now=ctx.currentTime,near=1/(1+.032*range);
+    const level=gain*(.23+.77*near),tilt=tone*(.58+.42*near);
+    texture(now,pan,.091,4750*tilt,540*tilt,level,.51,.002);
+    texture(now+.002,pan,.29,530*tilt,81*tilt,level*1.24,.65,.004);
+    texture(now+.054,-pan*.54,.54,1150*tilt,135,level*.31,.57,.02);
+    if(range<12){
+      ring(now+.008,pan,[[110*tone,.18,.13*level],[174*tone,.13,.06*level]]);
+      texture(now+.13,pan*.26,.64,560,126,level*.14,.55,.042);
+    }
+  }
   // Short, inharmonic tones for the final-count cue and the moving deck.
   // All nodes feed mix so pause, mute and replay affect them together.
   function ring(at,pan,tones){
@@ -252,8 +268,20 @@ export function crossingAudio(ctx,noise){
       }
     },
     emptyChime(){ring(ctx.currentTime+.096,.18,[[1688,.43,.079],[2448,.52,.063],[3811,.21,.031],[942,.13,.047]]);},
-    volley(pan,mg=false){burst(ctx.currentTime,pan,mg?4:2,mg?.37:.29);},reply(){burst(ctx.currentTime,.08,1,.24);},
-    support(pan){burst(ctx.currentTime,pan,1,.16);},
+    volley(pan,group=false,d=20){report(pan,d,group?.82:1.08,group?.32:.38);},
+    reply(kit,n){report(.055,0,kit.tone*(1+.035*Math.sin(n*7.1)),.54);},
+    support(pan,d=10){report(pan,d,1.18,.27);},
+    refill(kit){
+      const t=ctx.currentTime;
+      texture(t,-.17,.18,1640,480,.083);
+      texture(t+.51*kit.refill,.15,.16,2820,910,.108);
+      ring(t+.87*kit.refill,.11,[[710*kit.tone,.12,.045],[1640,.095,.023]]);
+    },
+    confirm(event){
+      const high=event==='headHit',done=event!=='bodyHit',now=ctx.currentTime;
+      ring(now+.049,0,[[high?1590:done?1040:680,.115,.048]]);
+      if(done)ring(now+.112,0,[[high?2210:1390,.18,.037]]);
+    },
     heartbeat(){for(const d of [0,.17])ring(ctx.currentTime+d,0,[[68,.18,.055],[94,.09,.024]]);},
     reset(){nextFar=nextSea=nextNear=0;roll=-1;fly.gain.setTargetAtTime(0,ctx.currentTime,.02);last=-1;active=false;lastCue=-1;foot=breath=0;},mute(){active=false;
       ringVolume.gain.setTargetAtTime(0,ctx.currentTime,.014);mix.gain.setTargetAtTime(0,ctx.currentTime,.035);},

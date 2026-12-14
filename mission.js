@@ -1,3 +1,4 @@
+import {profile} from './kits.js';
 import {harborTarget,openConvoy,advanceConvoy,guardsLeft} from './convoy.js';
 import {squadAdvance,reactNearby,advanceSquad} from './garrison.js';
 import {beachSurface} from './terrain.js';
@@ -11,15 +12,16 @@ export const boatSeconds = crossingSeconds;
 export {extent};
 const clamp = (x,a,b)=>Math.min(b,Math.max(a,x));
 export function walkingSurface(x,z) { return deckHeight(x,z)??beachSurface(x,z); }
-export function createMission(veteran=false) {
+export function createMission(veteran=false,choice='dawn') {
+  const kit=profile(choice);
   return {
-    veteran,leadLock:0,leadReplied:false,delivered:0,convoy:null,expired:false,ammo:8,reloadUntil:0,jumpHeight:0,jumpSpeed:0,grounded:true,aim:0,supplied:false,flareAt:-Infinity,flareCharge:false,
+    veteran,leadLock:0,leadReplied:false,delivered:0,convoy:null,expired:false,kit,ammo:kit.capacity,reloadUntil:0,jumpHeight:0,jumpSpeed:0,grounded:true,aim:0,supplied:false,flareAt:-Infinity,flareCharge:false,
     phase:'boat',waypoint:0,time:0,x:.98,z:fleet[0].start-2.33,health:100,control:0,secured:0,
     nextVolley:25,volley:0,windup:null,lastGuard:-Infinity,guardPhase:null,pressure:0,anchor:null,hits:[],lastHit:-10,recover:0,regroups:0,checkpoint:{x:.2,z:-8},
     shake:0,move:0,flashAt:-10,shots:0,allyShots:0,allyKills:0,nextSupport:24,coverFire:[],
     losses:[],lost:0,burst:null,nextBurst:Infinity,burstIndex:0,
     lookouts:[],responses:[],allyCue:null,aborted:null,quietUntil:posts.map(()=>0), firedAt:posts.map(()=>-20), defeated:posts.map(()=>Infinity),
-    restYaw:[], projectiles:[], breachAt:Infinity,answerAt:-10,retreatAt:Infinity,wallAt:Infinity,gateAt:Infinity,celebrate:0
+    enemyHP:posts.map(()=>2),lastImpact:null,restYaw:[], projectiles:[], breachAt:Infinity,answerAt:-10,retreatAt:Infinity,wallAt:Infinity,gateAt:Infinity,celebrate:0
   };
 }
 const approach={
@@ -61,6 +63,51 @@ export function clearPath(s,a,b){
 const bodyPoint=s=>({x:s.x,y:(s.physicalY??walkingSurface(s.x,s.z))+1.23,z:s.z});
 export function originOf(a){return {x:a.x+Math.sin(a.yaw)*.42,y:a.y+1.24,z:a.z+Math.cos(a.yaw)*.42};}
 // Only the simulation awards support hits. Both renderers read the same short history.
+function damage(s,id,a,head){
+  if(Number.isFinite(s.defeated[id]))return false;
+  s.enemyHP[id]=head?0:Math.max(0,s.enemyHP[id]-1);
+  if(s.enemyHP[id]){
+    s.quietUntil[id]=Math.max(s.quietUntil[id],s.time+.26);
+    return false;
+  }
+  noticeLoss(s,id,a);s.restYaw[id]=a.yaw;s.defeated[id]=s.time;
+  return true;
+}
+
+// Match the two arcade hit zones to the same pose as the WebGL mesh.
+export function hitZones(a,i){
+  const height=1.67+.065*Math.sin(i*7.7);
+  const flex=.98*a.crouch*(1-.82*a.pace);
+  const drop=.48*(1-Math.cos(flex))+.045*a.brace;
+  const top=a.drawY+height*(.915-drop);
+  return {top,bottom:a.bunker?top-.34:a.y+.04,split:top-height*.098,cap:top+height*.105};
+}
+
+export function pickGuard(s,eye,yaw,pitch){
+  let target=-1,nearMiss=-1,nearest=Infinity,nearDistance=Infinity,head=false,point=null;
+  const slope=Math.tan(pitch),sin=Math.sin(yaw),cos=Math.cos(yaw);
+  for(let i=0;i<posts.length;i++){
+    if(Number.isFinite(s.defeated[i]))continue;
+    const a=soldier(s,i,beachSurface);
+    if(!a.visible)continue;
+    const dx=a.x-eye.x,dz=a.drawZ-eye.z,d=dx*sin+dz*cos;
+    if(d<.05||d>=nearest)continue;
+    const offset=Math.abs(dx*cos-dz*sin);
+    if(offset>1.45)continue;
+    const y=eye.y+slope*d,zone=hitZones(a,i);
+    if(y<zone.bottom||y>zone.cap)continue;
+    const high=y>=zone.split;
+    const contact={x:a.x,y,z:a.z};
+    if(!clearPath(s,eye,contact))continue;
+    if(offset>(high?.173:.365)+Math.min(.096,d*.0028)){
+      if(d<nearDistance){nearDistance=d;nearMiss=i;}
+      continue;
+    }
+    target=i;nearest=d;head=high;point=contact;
+  }
+  return {target,head,point,nearMiss};
+}
+
 function support(s,events){
   while(s.coverFire.length&&s.time-s.coverFire[0].at>.82)s.coverFire.shift();
   if(s.allyCue){
@@ -81,8 +128,8 @@ function support(s,events){
     const pause=.5+.5*Math.sin(k*5.43+s.allyShots*2.26);
     s.nextSupport=s.time+(s.allyShots%3===0?.60+.42*pause:.07+.13*pause);
     const remaining=s.phase==='convoy'?guardsLeft(s):s.phase==='head'?ridgeGoal(s)-ridgeCount(s):shoreGoal(s)-shoreCount(s);
-    if(remaining>1&&s.allyShots%9===0){
-      noticeLoss(s,id,a);s.restYaw[id]=a.yaw;s.defeated[id]=s.time;s.allyKills++;events.push('allyKill');
+    if(remaining>1&&(s.allyShots%9===0||s.enemyHP[id]===1)){
+      if(damage(s,id,a,false)){s.allyKills++;events.push('allyKill');}
     }else if(s.allyShots%3===0&&(remaining>1||s.windup?.id!==id&&s.defeated.slice(0,bunkerStart).filter(v=>!Number.isFinite(v)).length>1)){
       // A lone remaining actor must be able to finish an already started
       // turn. The player can still interrupt it at any point.
@@ -111,7 +158,7 @@ function support(s,events){
     let best=null,score=Infinity;
     for(const c of candidates){
       const d=Math.hypot(p.x-c.a.x,p.z-c.a.z);
-      const cost=d+Math.abs(hitAngle(c.a,p.x,p.z,p.yaw))*4;
+      const cost=d+Math.abs(hitAngle(c.a,p.x,p.z,p.yaw))*4-(s.enemyHP[c.id]===1?30:0);
       if(d<1||d>42||cost>=score||!clearPath(s,origin,c.end))continue;
       best=c;score=cost;
     }
@@ -216,6 +263,7 @@ function bunkerTurn(s,target,events){
   if(!b.beat)events.push('bunkerFire');
   const end={...b.end,x:b.end.x+[-1.25,-.7,0,.85][b.beat]};
   if(clearPath(s,origin,end)){
+    if(b.beat)events.push('bunkerEcho');
     s.projectiles.push({id:b.id,origin,end,at:s.time,duration:.28,burst:true,
       casualty:b.k,processed:b.beat!==2});
     s.firedAt[b.id]=s.time;
@@ -301,7 +349,7 @@ export function step(s,dt,input) {
     s.recover=Math.max(0,s.recover-dt);
     if(s.recover===0){
       Object.assign(s,s.checkpoint);s.physicalY=walkingSurface(s.x,s.z);
-      s.jumpHeight=s.jumpSpeed=s.reloadUntil=s.aim=0;s.ammo=8;s.grounded=true;
+      s.jumpHeight=s.jumpSpeed=s.reloadUntil=s.aim=0;s.ammo=s.kit.capacity;s.grounded=true;
       s.physics?.regroup(s);s.health=90;s.nextVolley=s.time+5;s.hits.length=0;
       s.nextBurst=s.time+4;
       events.push('backIn');
@@ -329,33 +377,23 @@ export function step(s,dt,input) {
     s.flareCharge=false;s.flareAt=s.time;s.flareX=s.x;s.flareZ=s.z+9;events.push('lightUp');
   }
   const water=s.z<0&&deckHeight(s.x,s.z)===null;
-  if(s.reloadUntil&&s.time>=s.reloadUntil){s.ammo=8;s.reloadUntil=0;}
-  if(!s.reloadUntil&&s.ammo<8&&(input.reload||(!s.ammo&&input.fire)))s.reloadUntil=s.time+1.35;
+  if(s.reloadUntil&&s.time>=s.reloadUntil){s.ammo=s.kit.capacity;s.reloadUntil=0;}
+  if(!s.reloadUntil&&s.ammo<s.kit.capacity&&(input.reload||(!s.ammo&&input.fire))){s.reloadUntil=s.time+s.kit.refill;events.push('refillStart');}
   s.aim+=((input.aim&&!s.reloadUntil?1:0)-s.aim)*(1-Math.exp(-dt*16));
   const speed=(input.steady||input.aim?2.4:4.15)*(water?.74:1);
   s.move=Math.min(1,Math.hypot(input.x,input.z));
   movePlayer(s,input.x*speed*dt,input.z*speed*dt,dt,input.jump);
-  if(input.fire&&!s.reloadUntil&&s.ammo>0&&s.time-s.flashAt>=.32){
+  if(input.fire&&!s.reloadUntil&&s.ammo>0&&s.time-s.flashAt>=s.kit.interval-1e-8){
     s.ammo--;
     s.flashAt=s.time;s.shots++;events.push('returnFire');
     if(!s.ammo)events.push('emptyChime');
     const eye={...bodyPoint(s),y:(s.physicalY??walkingSurface(s.x,s.z))+1.66};
-    let target=-1,nearMiss=-1,nearest=Infinity;
-    for(let i=0;i<posts.length;i++){
-      if(Number.isFinite(s.defeated[i]))continue;
-      const a=soldier(s,i,beachSurface),body={x:a.x,y:a.y+1.05,z:a.z};
-      if(!a.visible)continue;
-      const d=Math.hypot(body.x-s.x,body.z-s.z);
-      const angle=Math.abs(hitAngle(body,s.x,s.z,input.yaw??0));
-      if(d>=nearest||angle>Math.atan2(1.5,d)+.015)continue;
-      const tilt=Math.atan2(body.y-eye.y,d);
-      if(Math.abs(tilt-(input.pitch??0))>Math.atan2(.85,d)+.01||!clearPath(s,eye,body))continue;
-      if(angle>Math.atan2(.48,d)+.008){nearMiss=i;continue;}
-      target=i;nearest=d;
-    }
+    const {target,head,point,nearMiss}=pickGuard(s,eye,input.yaw??0,input.pitch??0);
     if(target>=0){
-      const a=soldier(s,target,beachSurface);
-      noticeLoss(s,target,a);s.restYaw[target]=a.yaw;s.defeated[target]=s.time;s.answerAt=s.time;
+      const defeated=damage(s,target,soldier(s,target,beachSurface),head);
+      s.lastImpact={...point,id:target,head,defeated,at:s.time,hp:s.enemyHP[target]};
+      s.answerAt=s.time;
+      events.push(head?'headHit':defeated?'finishHit':'bodyHit');
     }
     else if(nearMiss>=0)s.quietUntil[nearMiss]=s.time+(s.veteran?1.23:1.9);
   }
@@ -379,7 +417,7 @@ export function step(s,dt,input) {
   const current=objective(s);
   if(current&&onObjective(s)&&!current.seconds){
     s.waypoint++;
-    if(current.label==='wreckName'&&!s.supplied){s.supplied=true;s.flareCharge=true;s.ammo=8;s.health=Math.min(100,s.health+30);s.reloadUntil=0;events.push('resupply');}
+    if(current.label==='wreckName'&&!s.supplied){s.supplied=true;s.flareCharge=true;s.ammo=s.kit.capacity;s.health=Math.min(100,s.health+30);s.reloadUntil=0;events.push('resupply');}
     else events.push(current.label==='surfName'?(s.leadReplied?'ellisSurf':'lostSurf'):'ridgeCall');
     return events;
   }

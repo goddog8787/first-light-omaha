@@ -101,10 +101,33 @@ function route(s,a,stage){
   const duration=Math.max(1.2,path.distance/(1.74+a.seed*.65));
   return paths[key]={start,path,duration};
 }
+// Record a local event once. A nearby friend checks the fallen actor,
+// another hesitates, while distant squads continue their own movement.
+export function reactNearby(s,point,who){
+  const group=frame(s);
+  for(const a of cast){
+    const p=group[a.k];
+    if(!p||s.losses[a.k])continue;
+    const d2=sq(p,point);
+    if(d2>81)continue;
+    const d=Math.sqrt(d2),buddy=who>=0&&Math.floor(who/3)===Math.floor(a.k/3);
+    const strength=(who<0?.71:1)*(1-ease((d-1.5)/7.5));
+    const prev=s.responses[a.k];
+    if(strength<.08||prev&&s.time-prev.at<.58)continue;
+    s.responses[a.k]={x:point.x,z:point.z,at:s.time+.08+.19*a.seed+d*.018,
+      strength,watch:buddy||a.i%3===1,hold:.36+.77*noise(a.k+who*13)};
+  }
+}
 // A short acceleration and braking segment keeps foot cadence tied to distance.
 function sample(s,a,stage,time){
   const {start,path,duration}=route(s,a,stage);
-  const age=time-start;
+  const reaction=s.responses[a.k],lag=reaction?time-reaction.at:-1;
+  const startled=lag>0?reaction.strength*ease(lag/.17)*(1-ease((lag-reaction.hold)/.81)):0;
+  // Ease the motion clock towards a brief hesitation and recover it slowly.
+  // Its derivative stays positive and route endpoints do not move.
+  const hesitate=lag>0&&time-start>.05?reaction.strength*.34*ease(lag/.58)*
+      (1-ease((lag-.72)/2.6))*ease((time-start)/.85):0;
+  const age=time-start-hesitate;
   const {home,other}=a.stops[stage];
   const clock=a.tempo*time+a.seed*65;
   const watch=.72*Math.sin(clock*.27+a.i)+.37*Math.sin(clock*.67)+.28*Math.sin(a.k);
@@ -128,7 +151,8 @@ function sample(s,a,stage,time){
     const cycle=Math.floor(elapsed/period),t=elapsed-cycle*period;
     const from=cycle%2?other:home,to=cycle%2?home:other;
     const distance=Math.sqrt(sq(from,to)),run=.83+distance*.44;
-    const u=(t-period+run+1)/run;
+    const linger=.42+1.34*noise(a.k*9.8+cycle*3.7+stage);
+    const u=(t-period+run+linger)/run;
     x=mix(from.x,to.x,ease(u));z=mix(from.z,to.z,ease(u));
     walked+=(cycle+ease(u))*distance;
     pace=u<=0||u>=1?0:Math.sin(u*Math.PI)*.84;
@@ -145,16 +169,22 @@ function sample(s,a,stage,time){
   }
   const lower=ease((Math.cos(clock*.79)+.33)*1.28);
   const rest=a.i%3===1?.73+.27*lower:a.i%3===2?.24+.70*lower:.11+.36*lower;
-  const pinned=age>duration*.4?1-ease((time-s.lastHit)/1.25):0;
-  const crouch=Math.max(rest,duck,pinned*.62)*(1-pace);
+  const pinned=startled*(reaction?.watch ? .63 : 1);
+  const crouch=Math.max(rest,duck,pinned)*(1-pace);
   const drop=Math.max(a.seed>.48?ease((Math.sin(clock*.34)+.47)*1.75):0,
       a.k%4===0?0:ease((duck-.2)*1.71));
   const prone=drop*(1-ease(pace*2.6))*ease((age-duration+.22)/.88);
   if(prone>.01)yaw=turn(yaw,(a.seed-.5)*1.42+.065*breath,prone);
-  const brace=.16+.42*pace+.51*crouch+.064*breath+.22*duck;
-  const head=.31*Math.sin(clock*1.27)+.14*Math.sin(clock*.49);
+  const brace=.16+.42*pace+.51*crouch+.064*breath+.22*duck+.19*startled;
+  let head=.19*Math.sin(clock*1.27)+.12*Math.sin(clock*.49);
+  if(startled){
+    const look=Math.atan2(reaction.x-x,reaction.z-z);
+    const shift=Math.max(-1,Math.min(1,turn(yaw,look,1)-yaw));
+    head=mix(head,shift*.85,startled*(reaction.watch?1:.44));
+    yaw+=shift*startled*(reaction.watch?.64:.22)*(1-pace)*ease(lag/.4);
+  }
   const phase=walked*(3.65+.53*a.seed)+a.seed*100;
-  return {x,z,yaw,pace,brace,crouch,head,phase,prone,
+  return {x,z,yaw,pace,brace,crouch,head,phase,prone,startled,
     roll:.035*breath*(1-pace)-.145*tilt,firing:0,aim:0};
 }
 
@@ -239,6 +269,7 @@ function frame(s){
       p.yaw=turn(prev.yaw,p.yaw,response);
       p.phase=prev.phase+Math.min(4.7*dt,distance)*(3.65+.53*a.seed);
       p.pace=mix(prev.pace,Math.min(1,distance/(dt*2.9)),response);
+      p.head=mix(prev.head,p.head,1-Math.exp(-dt*15));
       p.crouch=mix(prev.crouch,p.crouch,response);
       p.brace=mix(prev.brace,p.brace,response);
     }
@@ -273,10 +304,20 @@ export function squadAdvance(s,id,i){
   if(s.time<21||id>=shoreBoats)return null;
   const k=id*seats+i,p=frame(s)[k];
   if(s.losses[k])return p;
+  if(!p)return null;
   const shot=s.coverFire.find(f=>f.k===k);
-  if(!p||!shot)return p;
-  const age=s.time-shot.at,aim=1-ease((age-.38)/.44);
-  const yaw=Math.atan2(shot.end.x-p.x,shot.end.z-p.z);
-  return {...p,yaw:turn(p.yaw,yaw,aim),head:p.head*(1-aim),aim,firing:1-ease(age/.24)};
+  const cue=s.allyCue?.k===k?s.allyCue:null;
+  const abort=s.aborted?.k===k&&s.time-s.aborted.at<.36?s.aborted:null;
+  const action=shot??cue??abort;
+  if(!action)return p;
+  const age=s.time-action.at;
+  const aim=shot?1-ease((age-.38)/.44):cue?ease((s.time-cue.start)/(cue.at-cue.start)):1-ease(age/.36);
+  // Preserve the direction of the initial turn as the walking pose
+  // crosses the +/- pi seam. The head leads the shoulders.
+  const desired=Math.atan2(action.end.x-p.x,action.end.z-p.z);
+  const yaw=turn(action.heading??p.yaw,desired,1);
+  const focus=Math.max(-.73,Math.min(.73,yaw-p.yaw));
+  const head=p.head*(1-aim)+(cue?focus*Math.sin(aim*Math.PI):0);
+  return {...p,yaw:mix(p.yaw,yaw,aim),head,aim,firing:shot?1-ease(age/.24):0};
 }
 export function defenders(s){return posts.map((_,i)=>soldier(s,i,beachSurface));}

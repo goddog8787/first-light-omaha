@@ -240,7 +240,7 @@ export function createLaunches(scene,ready,onFailure){
           infantry.add(camera,a.x,a.y+.18*(march?.fall??0),a.z,march?march.yaw+actor.turn*(1-march.pace):p.yaw+local.turn,
             march?.roll??(-p.roll*(1-local.off)+local.fall*.13+balance),
             p.pitch*(1-local.off)+local.fall*.18,actor.height*(1-local.fall*.33),march?.phase??local.gait,
-            march?.pace??local.pace,stoop,march?.head??(.36*local.sway+.10*breath),
+            march?.pace??local.pace,stoop,march?.head??local.head,
             i+id*12,false,march?.firing??0,march?0:1-local.off,march?.crouch??local.crouch,breath,low,
             march?.aim??0);
           continue;
@@ -266,7 +266,7 @@ export function createLaunches(scene,ready,onFailure){
         o.scale.set(.84,1.67+.22*((feet?.left.lift||0)+(feet?.right.lift||0)),1);o.updateMatrix();silhouettes.setMatrixAt(n,o.matrix);
       }
       infantry.add(camera,a.x,y,a.z,a.yaw,a.fall*(i%2?1.38:-1.36)+(1-a.fall)*a.lean,.08-.09*a.raised-.12*a.firing-.29*a.recoil,1.67+.065*Math.sin(i*7.7),feet?.phase??(time*(6.4+.7*Math.sin(i*1.4))+i),a.pace,a.brace*(1-a.fall),
-        (1-a.fall)*.15*Math.sin(time*1.23+i),170+i,true,a.firing,0,.47*a.recoil+(1-a.fall)*a.crouch,(1-a.fall)*Math.sin(time*1.91+i),0,a.raised,feet);
+        (1-a.fall)*a.head,170+i,true,a.firing,0,.47*a.recoil+(1-a.fall)*a.crouch,(1-a.fall)*Math.sin(time*1.91+i),0,a.raised,feet);
     });
     if(silhouettes.visible){silhouettes.instanceMatrix.needsUpdate=true;silhouettes.geometry.attributes.portrait.needsUpdate=true;}
     infantry.end();wakes.end();

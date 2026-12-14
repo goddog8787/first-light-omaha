@@ -1,4 +1,5 @@
-import {crossingSeconds} from './crossing.js';
+import {sceneBeats} from './strand-beats.js';
+import {crossingSeconds,ease} from './crossing.js';
 import {stand,travel,clear,free} from './footpaths.js';
 import {quayGuard} from './convoy.js';
 import {structures} from './harbor-layout.js';
@@ -35,7 +36,11 @@ function patrol(s,i,t){
   const rate=(s.veteran?1.21:1)/period;
   const u=(t*rate+i*.6180339)%1;
   const side=u<.5?0:1,v=(u*2)%1;
-  const edge=ends[side],r=Math.min(1,Math.min(v,1-v)*2.9);
+  // Make a fresh decision only at the home mark. The feet still finish
+  // every step, even when the next outing includes a longer watch.
+  const outing=Math.floor((t*rate+i*.6180339)*2);
+  const pause=.115*(1+Math.sin(outing*3.71+i*8.13));
+  const edge=ends[side],r=Math.max(0,Math.min(1,Math.min(v-pause,1-v)*2.9));
   // Pick a shorter reach per complete outing. Changing reach mid-step
   // would drag the planted foot as the boat approaches the beach.
   const reach=t+(1-v)/(2*rate)<crossingSeconds?.72:1;
@@ -43,14 +48,63 @@ function patrol(s,i,t){
   return {x:home.x+k*dx,z:home.z+k*dz,strip:{dx,dz,k,home},
     gait:4*r*(1-r)*Math.min(.82,Math.hypot(dx,dz)*.54),lean:Math.sign(dx)*Math.sin(v*6.283)*.16};
 }
+const delta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
+const cap=(v,m)=>Math.min(m,Math.max(-m,v));
+const sector=i=>Math.atan2(-lanes[i].home.x,-14-lanes[i].home.z);
+
+// Update attention only in the simulation. HUD, collision and both renderers
+// can read a pose repeatedly without advancing the character's reaction.
+export function updateLookouts(s,dt,height,canSee,target){
+  const beats=sceneBeats(s).live;
+  for(let i=0;i<bunkerStart;i++){
+    if(Number.isFinite(s.defeated[i])||(i>=18?!quayGuard(s,i):Number.isFinite(s.retreatAt)))continue;
+    const m=s.lookouts[i]??={yaw:sector(i),head:0,seen:-Infinity,next:0,visible:false,
+      clock:s.time-dt,shock:0,hiding:false,duck:0};
+    const hiding=s.quietUntil[i]>s.time;
+    const focused=s.windup?.id===i||s.time-s.firedAt[i]<.52;
+    const p=patrol(s,i,m.clock);
+    // Pause at the end of a step, never with a foot suspended mid-stride.
+    if(!(p.gait===0&&(hiding||focused||m.shock>.22)))m.clock+=dt;
+    if(s.time>=m.next||(m.hiding&&!hiding)){
+      m.next=s.time+.19+.13*(.5+.5*Math.sin(i*31.65));
+      m.visible=!hiding&&canSee(s,{x:p.x,y:height(p.x,p.z)+1.48,z:p.z},target);
+      if(m.visible){m.x=target.x;m.z=target.z;m.seen=s.time;}
+    }
+    let shock=0;
+    for(const b of beats){
+      if(b.age>2.2)continue;
+      const d=Math.hypot(b.x-p.x,b.z-p.z);
+      if(d>13)continue;
+      const age=b.age-.09-.018*d-.085*(1+Math.sin(8*i));
+      shock=Math.max(shock,(1-ease((d-2)/11))*ease(age/.16)*(1-ease((age-.45)/1.1)));
+    }
+    m.shock=shock;
+    m.duck=Math.min(1,Math.max(0,m.duck+dt*(hiding?6:-3.6)));
+    m.hiding=hiding;
+    const age=s.time-m.seen;
+    const idle=sector(i)+.42*Math.sin(s.time*.57+i*2.47);
+    const memory=1-ease((age-.64)/1.55);
+    const look=memory?Math.atan2(m.x-p.x,m.z-p.z):idle;
+    const searching=(!m.visible&&memory>0)?.39*Math.sin(age*4.1+i)*ease(age/.63):0;
+    const wanted=idle+memory*(delta(idle,look)+searching);
+    const error=delta(m.yaw,wanted);
+    const rate=focused?8.6:m.visible?4.25:1.84;
+    m.yaw+=cap(error*(1-Math.exp(-dt*(focused?21:6))),dt*rate);
+    const glance=cap(.78*error+.14*Math.sin(i*1.44+s.time*1.34),.76);
+    m.head+=(glance-m.head)*(1-Math.exp(-dt*13));
+  }
+}
 export function soldier(s,i,height){
   const [,pz]=posts[i],down=s.defeated[i];
   const bunker=bunkers[i-bunkerStart];
   const reinforcement=i>=18&&!bunker;
   const present=bunker?!Number.isFinite(s.retreatAt)&&!Number.isFinite(down):!reinforcement||quayGuard(s,i);
   const end=!reinforcement&&Number.isFinite(s.retreatAt)?s.retreatAt:Infinity;
-  const age=Math.max(0,s.time-end-i*.045),route=Number.isFinite(down)?0:Math.min(1,age/3.6);
-  const origin=bunker?{x:bunker.x,z:pz,gait:0,lean:0}:patrol(s,i,Math.min(s.time,down,end+i*.045));
+  const depart=end+i*.032+.24*(1+Math.sin(i*8.47));
+  const age=Math.max(0,s.time-depart),stride=ease(age/.46);
+  const route=Number.isFinite(down)?0:Math.min(1,age*stride/(3.5+.24*Math.sin(i*1.73)));
+  const mind=s.lookouts?.[i];
+  const origin=bunker?{x:bunker.x,z:pz,gait:0,lean:0}:patrol(s,i,Math.min(mind?.clock??s.time,down,depart));
   const pos=route&&!bunker?travel(s,400+i,origin,{x:origin.x+(i%2?4:-3),z:pz+9},route):origin;
   const {x,z}=pos;
   const y=bunker?height(bunker.x,bunker.z)+bunker.h*.745-1.17:height(x,z);
@@ -62,21 +116,24 @@ export function soldier(s,i,height){
   const elapsed=s.time-s.firedAt[i];
   const raised=hiding||Number.isFinite(down)||age>0?0:Math.max(ready,
     1-smooth(Math.max(0,Math.min(1,(elapsed-.36)/.34))));
-  const left=s.quietUntil[i]-s.time;
-  const hide=hiding?smooth(Math.min(1,left*4,Math.max(0,((s.veteran?1.23:1.9)-left)*7))):0;
-  const crouch=hide*.69+(.10+.11*(1+Math.cos(s.time*1.7+i*2.3)))*(1-raised)*(1-hide)*(1-origin.gait);
+  const hide=mind?ease(mind.duck):Number(hiding);
+  const shock=mind?.shock??0;
+  const rest=(.10+.11*(1+Math.cos(s.time*1.7+i*2.3)))*(1-origin.gait);
+  const crouch=Math.max(hide*.79,shock*.88,rest)*(1-raised);
   const progress=Number.isFinite(down)?Math.min(1,Math.max(0,(s.time-down)/(.53+.056*(i%4)))):0;
   const fall=progress*progress*(3-2*progress);
   const recoil=Math.sin(progress*Math.PI);
   const strip=!bunker&&!Number.isFinite(down)&&age===0?origin.strip:null;
-  let facing=Math.atan2(s.x-x,s.z-z);
+  let facing=mind?.yaw??Math.atan2(s.x-x,s.z-z);
   if(strip&&s.time<crossingSeconds){
     const angle=Math.atan2(-strip.home.x,-14-strip.home.z)-facing;
     facing+=Math.atan2(Math.sin(angle),Math.cos(angle))*smooth(Math.min(1,(crossingSeconds-s.time)/3));
   }
-  return {x,y,z,strip,yaw:Number.isFinite(down)?(s.restYaw?.[i]??i*2.4):age>0?(pos.yaw??0):facing,
-    bunker:!!bunker,pace:route>0?.93:fall?0:origin.gait,ready,crouch,lean:origin.lean,
-    firing,raised,brace:hiding?.85:.24+.34*raised,fall,recoil,visible:(present||s.time-down<2.1)&&route<1,active:present&&!Number.isFinite(down)&&!hiding&&age===0};
+  if(route>0)facing+=delta(facing,pos.yaw??0)*stride;
+  return {x,y,z,strip,yaw:Number.isFinite(down)?(s.restYaw?.[i]??i*2.4):facing,
+    bunker:!!bunker,pace:route>0?.93*stride:fall?0:origin.gait,ready,crouch,lean:origin.lean,
+    head:(mind?.head??.19*Math.sin(s.time*1.23+i))*(1-raised),
+    firing,raised,brace:.24+.34*raised+Math.max(.61*hide,.49*shock)*(1-raised),fall,recoil,visible:(present||s.time-down<2.1)&&route<1,active:present&&!Number.isFinite(down)&&!hiding&&age===0};
 }
 // Slab intersection of a finite segment and an axis-aligned piece of scenery.
 export function intersectsBox(a,b,box){

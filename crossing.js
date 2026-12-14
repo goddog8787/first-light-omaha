@@ -79,6 +79,24 @@ export function collapseTime(id,index){
   return Infinity;
 }
 const blocked=fleet.map(({id})=>passengers.filter(s=>Number.isFinite(collapseTime(id,s.seed))));
+// Neighbours exchange a look at different times. A nearby impact or a
+// missing seatmate interrupts it. Keep these cues out of the deck path.
+const pulse=(t,rise,hold,fade)=>ease(t/rise)*(1-ease((t-hold)/fade));
+const reactions=actors.map((actor,k)=>{
+  const id=Math.floor(k/seats),i=k%seats,seat=passengers[i];
+  const side=Math.sign(seat.x),row=i>>1;
+  const check=1.05+hash(id*6+row+410)*3.05+(side>0?.41:0);
+  const cues=[];
+  for(const [at,pan,kind] of approachCues){
+    const close=Math.sign(pan)===side,weight=hash(k*31+at);
+    if((!close&&weight<.47)||(kind==='pass'&&weight<.64))continue;
+    const strength=(kind==='clang'?1:kind==='wash'?.74:.43)*(close?1:.68)*(.54+.46*weight);
+    cues.push({at:at+.065+actor.delay*.63+.13*weight,pan,strength});
+  }
+  const mate=[i^1,i+2,i-2].find(j=>j>=0&&j<seats&&Number.isFinite(collapseTime(id,j)));
+  const lost=mate==null?Infinity:collapseTime(id,mate)+.19+actor.delay;
+  return {cues,check,lost,look:mate===undefined?0:Math.sign(passengers[mate].x-seat.x)||side};
+});
 export function passengerPose(id,index,t){
   const seat=passengers[index],actor=crewIdentity(id,index),fall=ease((t-collapseTime(id,index))/.67);
   const local=t-actor.delay,phase=t*actor.rate+actor.phase;
@@ -93,14 +111,31 @@ export function passengerPose(id,index,t){
   const pace=ease(distance/.45)*ease((16-seat.z+3.1*Math.sin(index*2.7)-distance)/.75);
   const walk=Math.sin(gait)*pace;
   const waiting=(1-fall)*(1-ease(distance/.84)),side=Math.sign(seat.x);
-  const flinch=[6.16,10.48,15.81,17.65].reduce((v,at)=>{
-    const age=local-at;return v+ease(age/.18)*(1-ease((age-.2)/.82));
-  },0);
   const sway=Math.sin(phase*.57+actor.phase);
-  const crouch=waiting*(actor.role===0?.61+.14*sway:actor.role===1?.05:.25+.13*sway);
-  const brace=pace*(.13+.09*actor.weight+.065*Math.cos(gait*2))+waiting*(.07+.42*crouch+.29*flinch+.06*Math.sin(phase));
+  const cue=reactions[id*seats+index];
+  let flinch=0,glance=0,shoulder=0;
+  if(waiting){
+    for(const event of cue.cues){
+      const age=t-event.at;
+      if(age<0||age>1.65)continue;
+      const shock=event.strength*pulse(age,.135,.21,.51+.49*actor.weight);
+      flinch=Math.max(flinch,shock);
+      glance+=event.pan*event.strength*pulse(age-.16,.22,.57,.61);
+    }
+    const check=pulse(t-cue.check,.28,.74,.45);
+    const grief=pulse(t-cue.lost,.29,.91,.62);
+    const ramp=id<shoreBoats?ease((local-17.9+.14*seat.z)/1.45):0;
+    const exchange=-side*check*(1-flinch);
+    glance=(glance*.62+exchange*.81+cue.look*grief*.95)*(1-ramp);
+    shoulder=(-side*.28*pulse(t-cue.check-.14,.31,.62,.54)+cue.look*.34*grief)*(1-ramp);
+    flinch=Math.max(flinch,.46*grief,ramp*(.34+.33*actor.weight));
+  }
+  const head=waiting*Math.max(-.93,Math.min(.93,glance+.12*sway))+.055*Math.sin(phase);
+  const rest=actor.role===0?.61+.14*sway:actor.role===1?.05:.25+.13*sway;
+  const crouch=waiting*Math.min(.94,rest+(.94-rest)*flinch);
+  const brace=pace*(.13+.09*actor.weight+.065*Math.cos(gait*2))+waiting*(.07+.42*crouch+.33*flinch+.06*Math.sin(phase));
   const launch=ease((z-hinge)/1.28);
-  const turn=launch*side*(.17+.18*actor.weight)+actor.turn+waiting*(seat.turn+(index<4?side*.56:actor.role===2?side*.29:-.17)+.12*sway);
+  const turn=launch*side*(.17+.18*actor.weight)+actor.turn+waiting*(seat.turn+(index<4?side*.56:actor.role===2?side*.29:-.17)+.12*sway+shoulder);
   const shift=waiting*side*(index<2?.123:.095*(actor.weight-.44));
   let bypass=0;
   if(clear>0)for(const obstacle of blocked[id]){
@@ -111,7 +146,7 @@ export function passengerPose(id,index,t){
   }
   return {x:seat.x+shift+side*(.15*fall-.54*bypass)+ease((z-rampEnd)/3.6)*(seat.x*1.4+Math.sin(index*2.2)*1.5),
     z,height:actor.height*(1-bend*.57),lean:fall*.96+Math.sin(phase)*.035+walk*.04,
-    gait,pace,crouch,brace,turn,phase,sway,waiting,
+    gait,pace,crouch,brace,turn,head,phase,sway,waiting,
     lift:.035*Math.abs(walk),off,walk,fall,bend};
 }
 

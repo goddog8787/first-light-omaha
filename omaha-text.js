@@ -122,7 +122,22 @@ guardsRepelled:'Guards repelled',landingCraft:'Landing craft',sectors:'Sectors',
   killToast:'+{pts}',
   swapWeapon:'Kit',
   kitSwitchHint:'1–3 Swap weapon',
-  livesLeft:'♥ {n}'
+  livesLeft:'♥ {n}',
+  crosshair:'Crosshair style',
+  crosshairColor:'Crosshair color',
+  chCross:'Classic Cross',
+  chTCross:'Open T-Sight',
+  chCircle:'Tactical Ring',
+  chDot:'Precision Dot',
+  chOpen:'Hollow Cross',
+  chIvory:'Ivory',
+  chGold:'Amber Gold',
+  chGreen:'Tactical Green',
+  chCyan:'Ice Cyan',
+  chRed:'Crimson Red',
+  chPreviewNote:'Expands while moving · Tightens when stopped',
+  assaultSurfAct:'ASSAULT · APPROACH',
+  assaultSurfObjective:'Brace for landing · Wave {w} ashore'
 };
 const zh={
   lossReport:'登陸傷亡 {n} 人',rollCall:'「三號艇，報數！」［耳機裡只剩浪聲。］',
@@ -247,7 +262,22 @@ guardsRepelled:'已擊退守軍',landingCraft:'登陸艇',shotsFired:'開火次�
   killToast:'+{pts}',
   swapWeapon:'換槍',
   kitSwitchHint:'1–3 鍵即時切槍',
-  livesLeft:'♥ {n}'
+  livesLeft:'♥ {n}',
+  crosshair:'準星樣式',
+  crosshairColor:'準星顏色',
+  chCross:'經典十字',
+  chTCross:'開放 T 型',
+  chCircle:'戰術圓環',
+  chDot:'極簡精準點',
+  chOpen:'無點十字',
+  chIvory:'象牙白',
+  chGold:'琥珀金',
+  chGreen:'戰術綠',
+  chCyan:'冰晶青',
+  chRed:'戰地紅',
+  chPreviewNote:'移動時擴散放大 · 停下時平滑收攏',
+  assaultSurfAct:'突擊搶灘 · 船團衝岸',
+  assaultSurfObjective:'抓穩船身準備搶灘 · 第 {w} 波敵軍在岸上'
 };
 const ellisKeys=new Set(['early','boatControls','boatLoss','boatLine','leadReply','ellisSurf','ellisCall','ellisLine']);
 const coxswainKeys=new Set(['boatRampSoon','landing']);

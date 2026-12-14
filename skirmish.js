@@ -33,18 +33,15 @@ export function spawnWave(s,wave=1){
   s.nextSupport=s.time+1.6;
 }
 
-export function configureAssault(s){
+export function configureAssault(s,seaRush=false){
   s.skirmish=true;
-  s.phase='wall';
-  s.time=26;
-  s.gateAt=26;
-  s.wallAt=26;
+  s.gateAt=seaRush?boatSeconds:26;
+  s.wallAt=seaRush?boatSeconds:26;
   s.waypoint=2;
   s.supplied=true;
+  s.leadReplied=true;
   s.flareCharge=true;
-  s.x=.4;s.z=6.5;
-  s.physicalY=walkingSurface(s.x,s.z);
-  s.checkpoint={x:.4,z:6.5};
+  s.assaultStart=seaRush?boatSeconds:26;
   s.health=100;
   s.score=0;
   s.streak=0;
@@ -52,6 +49,19 @@ export function configureAssault(s){
   s.bestStreak=0;
   s.lives=3;
   s.killsForFlare=0;
+  if(seaRush){
+    s.phase='boat';
+    s.time=15.5;
+    s.x=.98;s.z=-11.6;
+    s.physicalY=walkingSurface(s.x,s.z);
+    s.checkpoint={x:.98,z:-7.2};
+  }else{
+    s.phase='wall';
+    s.time=26;
+    s.x=.4;s.z=6.5;
+    s.physicalY=walkingSurface(s.x,s.z);
+    s.checkpoint={x:.4,z:6.5};
+  }
   spawnWave(s,1);
   return s;
 }

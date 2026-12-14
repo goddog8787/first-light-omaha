@@ -18,7 +18,7 @@ export function createMission(veteran=false,choice='dawn') {
     veteran,leadLock:0,leadReplied:false,delivered:0,convoy:null,expired:false,kit,ammo:kit.capacity,reloadUntil:0,jumpHeight:0,jumpSpeed:0,grounded:true,aim:0,supplied:false,flareAt:-Infinity,flareCharge:false,
     phase:'boat',waypoint:0,time:0,x:.98,z:fleet[0].start-2.33,health:100,control:0,secured:0,
     nextVolley:25,volley:0,windup:null,lastGuard:-Infinity,guardPhase:null,pressure:0,anchor:null,hits:[],lastHit:-10,recover:0,regroups:0,checkpoint:{x:.2,z:-8},
-    shake:0,move:0,flashAt:-10,shots:0,allyShots:0,allyKills:0,nextSupport:24,coverFire:[],
+    shake:0,move:0,moveSpread:0,shotBloom:0,spread:0,lastShotDir:null,flashAt:-10,shots:0,allyShots:0,allyKills:0,nextSupport:24,coverFire:[],
     losses:[],lost:0,burst:null,nextBurst:Infinity,burstIndex:0,
     lookouts:[],responses:[],allyCue:null,aborted:null,quietUntil:posts.map(()=>0), firedAt:posts.map(()=>-20), defeated:posts.map(()=>Infinity),
     enemyHP:posts.map(()=>2),lastImpact:null,restYaw:[], projectiles:[], breachAt:Infinity,answerAt:-10,retreatAt:Infinity,wallAt:Infinity,gateAt:Infinity,celebrate:0,
@@ -342,6 +342,13 @@ function capture(s,events) {
     s.phase='quay';s.retreatAt=s.time;s.burst=null;s.checkpoint={x:s.x,z:s.z};s.hits.length=s.projectiles.length=0;events.push('colorsUp');
   }
 }
+export function spreadCone(s){
+  const moveComp=Math.max(0,(s.moveSpread??0)-.03);
+  const sprayComp=Math.max(0,(s.shotBloom??0)-.16)*.75;
+  const eff=clamp((moveComp+sprayComp)*(1-.94*(s.aim??0)),0,1);
+  const maxRad=s.kit.id==='swift'?.064:s.kit.id==='frost'?.094:.076;
+  return eff*maxRad;
+}
 export function step(s,dt,input) {
   if(s.phase==='done')return [];
   s.time+=dt;
@@ -364,7 +371,7 @@ export function step(s,dt,input) {
     s.recover=Math.max(0,s.recover-dt);
     if(s.recover===0){
       Object.assign(s,s.checkpoint);s.physicalY=walkingSurface(s.x,s.z);
-      s.jumpHeight=s.jumpSpeed=s.reloadUntil=s.aim=0;s.ammo=s.kit.capacity;s.grounded=true;
+      s.jumpHeight=s.jumpSpeed=s.reloadUntil=s.aim=s.moveSpread=s.shotBloom=s.spread=0;s.ammo=s.kit.capacity;s.grounded=true;
       s.physics?.regroup(s);s.health=90;s.nextVolley=s.time+5;s.hits.length=0;
       s.nextBurst=s.time+4;
       events.push('backIn');
@@ -374,6 +381,7 @@ export function step(s,dt,input) {
   }
   s.signaling=Boolean(input.act&&(s.phase==='boat'||(s.phase==='gate'&&onObjective(s)&&!Number.isFinite(s.breachAt))||(s.phase==='convoy'&&['reply','buoy','light','trim','guide'].includes(s.convoy?.task))));
   if(s.phase==='boat'){
+    s.moveSpread=s.shotBloom=s.spread=0;
     const eye=passengerEye(s,false);s.x=eye.x;s.z=eye.z;
     advanceSquad(s);
     if(s.time>=2.5&&!s.leadReplied){
@@ -399,16 +407,32 @@ export function step(s,dt,input) {
   const speed=(input.steady||input.aim?2.4:4.15)*(water?.74:1);
   s.move=Math.min(1,Math.hypot(input.x,input.z));
   movePlayer(s,input.x*speed*dt,input.z*speed*dt,dt,input.jump);
+  const moveTarget=clamp(((s.move*.78*(input.steady?.52:1))+(s.grounded?0:.45))*(1-.90*s.aim),0,1);
+  const moveRate=moveTarget>s.moveSpread?9.2:(s.aim>.35?14:input.steady?9.5:6.8);
+  s.moveSpread+=(moveTarget-s.moveSpread)*(1-Math.exp(-dt*moveRate));
+  s.shotBloom*=Math.exp(-dt*5.2);
+  s.spread=clamp(s.moveSpread+s.shotBloom,0,1);
   if(input.fire&&!s.reloadUntil&&s.ammo>0&&s.time-s.flashAt>=s.kit.interval-1e-8){
     s.ammo--;
     s.flashAt=s.time;s.shots++;events.push('returnFire');
     if(!s.ammo)events.push('emptyChime');
     const eye={...bodyPoint(s),y:(s.physicalY??walkingSurface(s.x,s.z))+1.66};
     const yaw=input.yaw??0,pitch=input.pitch??0;
-    const {target,head,point,nearMiss}=pickGuard(s,eye,yaw,pitch);
-    const cosP=Math.cos(pitch),dir={x:Math.sin(yaw)*cosP,y:Math.sin(pitch),z:Math.cos(yaw)*cosP};
-    const rx=Math.cos(yaw),rz=-Math.sin(yaw),spread=1-s.aim;
-    const muzzleOrigin={x:eye.x+rx*(.16*spread)+dir.x*.62,y:eye.y-.09*spread-.02*s.aim+dir.y*.62,z:eye.z+rz*(.16*spread)+dir.z*.62};
+    const cone=spreadCone(s);
+    let shotYaw=yaw,shotPitch=pitch;
+    if(cone>1e-5){
+      const h1=Math.sin(s.shots*127.1+s.time*311.7+1.37)*43758.5453;
+      const h2=Math.sin(s.shots*269.5+s.time*183.3+4.91)*43758.5453;
+      const u1=h1-Math.floor(h1),u2=h2-Math.floor(h2);
+      const r=cone*(.28+.72*Math.sqrt(u1)),ang=u2*Math.PI*2;
+      shotYaw=yaw+Math.cos(ang)*r;
+      shotPitch=clamp(pitch+Math.sin(ang)*r,-1.16,1.12);
+    }
+    s.lastShotDir={yaw:shotYaw,pitch:shotPitch,cone};
+    const {target,head,point,nearMiss}=pickGuard(s,eye,shotYaw,shotPitch);
+    const cosP=Math.cos(shotPitch),dir={x:Math.sin(shotYaw)*cosP,y:Math.sin(shotPitch),z:Math.cos(shotYaw)*cosP};
+    const rx=Math.cos(shotYaw),rz=-Math.sin(shotYaw),hip=1-s.aim;
+    const muzzleOrigin={x:eye.x+rx*(.16*hip)+dir.x*.62,y:eye.y-.09*hip-.02*s.aim+dir.y*.62,z:eye.z+rz*(.16*hip)+dir.z*.62};
     const tracerEnd=point??{x:eye.x+dir.x*48,y:eye.y+dir.y*48,z:eye.z+dir.z*48};
     const dist=Math.hypot(tracerEnd.x-muzzleOrigin.x,tracerEnd.y-muzzleOrigin.y,tracerEnd.z-muzzleOrigin.z);
     s.playerTracers??=[];
@@ -427,6 +451,9 @@ export function step(s,dt,input) {
       events.push(head?'headHit':defeated?'finishHit':'bodyHit');
     }
     else if(nearMiss>=0)s.quietUntil[nearMiss]=s.time+(s.veteran?1.23:1.9);
+    const kick=s.kit.id==='swift'?.14:s.kit.id==='frost'?.22:.18;
+    s.shotBloom=Math.min(.48,s.shotBloom+kick*(1-.72*s.aim));
+    s.spread=clamp(s.moveSpread+s.shotBloom,0,1);
   }
   advanceSquad(s);
   updateLookouts(s,dt,beachSurface,clearPath,bodyPoint(s));

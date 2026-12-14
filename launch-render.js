@@ -239,6 +239,7 @@ export function createLaunches(scene,ready,onFailure){
   }).catch(err=>console.warn('Landing craft unavailable:',err.message));
   const silhouettes=crowd(atlas,7,posts.length);silhouettes.material.color.set(0x899592);scene.add(silhouettes);
   const o=new T.Object3D();
+  const chaos=n=>{const v=Math.sin(137.41+n*91.37)*43758.5453;return v-Math.floor(v);};
   let renderConvoy;
   function update(camera,state){
     if(state.convoy){renderConvoy??=harborLights(scene,boats[0].timber);renderConvoy(state);}else if(renderConvoy)renderConvoy(state);
@@ -258,29 +259,56 @@ export function createLaunches(scene,ready,onFailure){
       ramp.rotation.x=gate.angle;ramp.scale.y=gate.stretch;
       crew.visible=!infantry.ready;
       for(let i=0;i<passengers.length;i++){
-        const actor=crewIdentity(id,i),local=passengerPose(id,i,time);
+        const actor=crewIdentity(id,i),local=passengerPose(id,i,time),seed=i+id*12;
+        const w=local.waiting*(1-local.fall);
+        const r0=chaos(seed+1),r1=chaos(seed+7),r2=chaos(seed+13),r3=chaos(seed+19),r4=chaos(seed+29),r5=chaos(seed+37),r6=chaos(seed+43);
+        const side=Math.sign(local.x)||1;
+        const lx=local.fall||local.waiting<.05?local.x:local.x+w*((r0-.45)*.44);
+        const clampedX=local.waiting>.05?side*Math.min(1.21,Math.max(.60,side*lx)):local.x;
+        const lz=local.waiting>.05?Math.min(4.10,Math.max(-2.05,local.z+w*(r1-.5)*.46)):local.z;
         if(infantry.ready){
-          const base=deckPoint(p,local.x,passengerFoot(p,local,beachSurface),local.z);
-          const march=Number.isFinite(collapseTime(id,i))?null:squadAdvance(state,id,i,base);
-          const a=march??base;
-          if(local.off>.9||march)wakes.add(a,i+id*12,camera);
-          if(march)weather.stepSpray(march,i+id*12,camera);
+          const base=deckPoint(p,clampedX,passengerFoot(p,local,beachSurface),lz);
+          const rawMarch=Number.isFinite(collapseTime(id,i))?null:squadAdvance(state,id,i,base);
+          let a=rawMarch??base,mYaw,mRoll,mPitch,mHeight,mPhase,mPace,mStoop,mHead,mCrouch;
+          const heightScale=.94+.13*chaos(seed+53);
+          if(rawMarch){
+            const low=rawMarch.low??0,mw=(1-(rawMarch.fall??0))*(1-low),str=.4+.6*rawMarch.pace;
+            a={...rawMarch,x:rawMarch.x+mw*(r0-.5)*.34*str,z:rawMarch.z+mw*(r1-.5)*.30*str};
+            mYaw=rawMarch.yaw+actor.turn*(1-rawMarch.pace)+mw*(r2-.5)*.22*(1-(rawMarch.firing??0));
+            mRoll=(rawMarch.roll??0)+mw*((r6-.5)*.16+.055*Math.sin(rawMarch.phase*.5+seed));
+            mPitch=p.pitch*(1-local.off)+local.fall*.18+mw*(.06+.15*r4*rawMarch.pace);
+            mHeight=actor.height*heightScale;
+            mPhase=rawMarch.phase+r2*2.4;
+            mPace=rawMarch.pace;
+            mStoop=(rawMarch.brace??0)+mw*(.12+.24*r5+.14*rawMarch.pace);
+            mHead=Math.max(-.95,Math.min(.95,rawMarch.head+mw*(chaos(seed+61)-.5)*.32));
+            mCrouch=Math.max(0,Math.min(.95,(rawMarch.crouch??0)+mw*(r4-.32)*.28));
+          }else{
+            const yawJit=w*(r2<.38?-side*(.38+.52*r3):r2<.72?side*(.24+.44*r3):(r3-.5)*1.15);
+            const crouchShift=w*(r4<.42?.32+.34*r5:r4<.75?-.05+.24*r5:-.22)+w*.06*Math.sin(time*(.7+r5*.7)+seed);
+            const flinchWave=w*.055*Math.sin(time*(1.2+r1)+seed*2.1);
+            mYaw=p.yaw+local.turn+yawJit;
+            mRoll=-p.roll*(1-local.off)+local.fall*.13+local.waiting*(.028*local.sway+.026*Math.sin(local.phase))+w*((r6-.5)*.26)+flinchWave;
+            mPitch=p.pitch*(1-local.off)+local.fall*.18+w*(.04+.18*r4);
+            mHeight=actor.height*heightScale*(1-local.fall*.33);
+            mPhase=local.gait+r2*1.9;
+            mPace=local.pace;
+            mStoop=local.fall*.8+Math.max(0,local.bend)+local.brace+.07*local.pace+w*(.14+.34*r5);
+            mHead=Math.max(-1.02,Math.min(1.02,local.head+w*((chaos(seed+41)-.5)*.55+.16*Math.sin(time*(.65+r2*.8)+seed))));
+            mCrouch=Math.max(.04,Math.min(.96,local.crouch+crouchShift));
+          }
+          if(local.off>.9||rawMarch)wakes.add(a,seed,camera);
+          if(rawMarch)weather.stepSpray(a,seed,camera);
           const breath=Math.sin(local.phase);
-          const low=march?.low??0;
-          const stoop=march?.brace??(local.fall*.8+Math.max(0,local.bend)+local.brace+.07*local.pace);
-          const balance=local.waiting*(.028*local.sway+.026*breath);
-          infantry.add(camera,a.x,a.y+.18*(march?.fall??0),a.z,march?march.yaw+actor.turn*(1-march.pace):p.yaw+local.turn,
-            march?.roll??(-p.roll*(1-local.off)+local.fall*.13+balance),
-            p.pitch*(1-local.off)+local.fall*.18,actor.height*(1-local.fall*.33),march?.phase??local.gait,
-            march?.pace??local.pace,stoop,march?.head??local.head,
-            i+id*12,false,march?.firing??0,march?0:1-local.off,march?.crouch??local.crouch,breath,low,
-            march?.aim??0);
+          infantry.add(camera,a.x,a.y+.18*(rawMarch?.fall??0),a.z,mYaw,mRoll,mPitch,mHeight,mPhase,mPace,
+            mStoop,mHead,seed,false,rawMarch?.firing??0,rawMarch?0:1-local.off,mCrouch,breath,rawMarch?.low??0,
+            rawMarch?.aim??0);
           continue;
         }
-        const angle=Math.atan2(camera.position.x-root.position.x+local.x,camera.position.z-root.position.z-local.z)+p.yaw;
+        const angle=Math.atan2(camera.position.x-root.position.x+clampedX,camera.position.z-root.position.z-lz)+p.yaw;
         const idx=(Math.round((angle+local.turn)*8/Math.PI)+32)%16;
         crew.geometry.attributes.portrait.setXYZW(i,(idx%4)*.25,(3-Math.floor(idx/4))*.25,.25,.25);
-        o.position.set(-local.x,passengerFoot(p,local,beachSurface),local.z);o.rotation.set(0,angle,-local.lean,'YXZ');
+        o.position.set(-clampedX,passengerFoot(p,local,beachSurface),lz);o.rotation.set(0,angle,-local.lean,'YXZ');
         o.scale.set(local.height*.51,local.height*(1-.21*local.crouch),1);o.updateMatrix();crew.setMatrixAt(i,o.matrix);
       }
       if(crew.visible){crew.geometry.attributes.portrait.needsUpdate=true;crew.instanceMatrix.needsUpdate=true;}
@@ -302,10 +330,16 @@ export function createLaunches(scene,ready,onFailure){
         const side=i%2?1:-1,floor=scene.userData.guardFloor||beachSurface;
         const end=floor(a.x+side*1.48*Math.cos(a.yaw),a.z-side*1.48*Math.sin(a.yaw));
         roll=a.fall*side*(1.55-Math.atan2(end-y,1.48));
+      }else if(!a.bunker&&a.fall===0){
+        roll=(chaos(i+211)-.5)*.14;
       }
-      infantry.add(camera,a.x,y+.165*a.fall,a.drawZ,a.yaw,roll,
-        (.08-.09*a.raised-.12*a.firing)*(1-a.fall)-.29*a.recoil,1.67+.065*Math.sin(i*7.7),feet?.phase??(time*(6.4+.7*Math.sin(i*1.4))+i),a.pace,a.brace*(1-a.fall),
-        (1-a.fall)*a.head,170+i,true,a.firing,0,.47*a.recoil+(1-a.fall)*a.crouch,(1-a.fall)*a.breath,0,a.raised,feet,a.fall);
+      const gChaos=!a.bunker&&a.fall===0?1:0;
+      const gYaw=a.yaw+gChaos*(chaos(i+239)-.5)*.14*(1-a.raised);
+      const gBrace=a.brace*(1-a.fall)+gChaos*(.06+.18*chaos(i+223));
+      const gHead=(1-a.fall)*a.head+gChaos*.15*Math.sin(time*(.9+chaos(i+251))+i*2.1);
+      infantry.add(camera,a.x,y+.165*a.fall,a.drawZ,gYaw,roll,
+        (.08-.09*a.raised-.12*a.firing)*(1-a.fall)-.29*a.recoil,1.67+.065*Math.sin(i*7.7),feet?.phase??(time*(6.4+.7*Math.sin(i*1.4))+i),a.pace,gBrace,
+        gHead,170+i,true,a.firing,0,.47*a.recoil+(1-a.fall)*a.crouch,(1-a.fall)*a.breath,0,a.raised,feet,a.fall);
     });
     if(silhouettes.visible){silhouettes.instanceMatrix.needsUpdate=true;silhouettes.geometry.attributes.portrait.needsUpdate=true;}
     infantry.end();wakes.end();

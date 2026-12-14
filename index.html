@@ -11,8 +11,8 @@
 <meta property="og:image" content="./assets/greyhaven-cover.webp">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" media="(max-width:899px), (max-height:539px), (pointer:coarse)" href="./assets/greyhaven-cover.webp" as="image" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="./omaha.css?v=vanguard37">
-<link rel="stylesheet" href="./desktop.css?v=vanguard37">
+<link rel="stylesheet" href="./omaha.css?v=vanguard38">
+<link rel="stylesheet" href="./desktop.css?v=vanguard38">
 <style>[hidden]{display:none!important}</style>
 </head>
 <body>
@@ -29,7 +29,7 @@
     <h1 id="name">FIRST <em>LIGHT<span class="oldName">.</span></em></h1>
     <h2 data-t="subtitle">OPERATION NEPTUNE</h2>
     <p class="intro" data-t="intro">Land with the 29th, break through to the ridge and signal three boats into port. A cable crew aboard the second boat carries the only link inland.</p>
-    <div class="actions"><button id="playAssault" type="button" class="accent"><span data-t="playAssault">Quick Assault</span><kbd class="pc">Enter</kbd></button><button id="play" type="button" class="outline"><span data-t="playCampaign">Campaign</span></button><button id="chooseKit" class="outline" type="button">Kit · Dawn</button><button id="controlsButton" class="outline" type="button" data-t="controls">Controls</button></div>
+    <div class="actions"><button id="play" type="button" class="accent"><span data-t="playCampaign">Campaign</span><kbd class="pc">Enter</kbd></button><button id="playAssault" type="button" class="outline"><span data-t="playAssault">Quick Assault</span></button><button id="chooseKit" class="outline" type="button">Kit · Dawn</button><button id="controlsButton" class="outline" type="button" data-t="controls">Controls</button></div>
   </section>
   <footer id="homeFoot"><div id="modeSwitches"><button id="toggleDiff" class="chipBtn" type="button"></button><button id="toggleLight" class="chipBtn" type="button"></button><span id="modeRead" hidden></span></div><span data-t="shortGame">Single player · 3–5 min</span><span class="oldName" data-t="devices">Keyboard · touch</span><button id="historyButton" class="linkBtn" type="button" data-t="history">Historical notes</button></footer>
   <section id="hud" hidden aria-label="Game HUD">
@@ -51,7 +51,7 @@
     <div id="flareBadge" class="pc" hidden aria-hidden="true"></div>
     <div id="beamRing" hidden aria-hidden="true"></div>
     <div id="reloadRing" hidden aria-hidden="true"></div>
-    <div id="focus" aria-hidden="true"></div>
+    <div id="focus" aria-hidden="true" data-style="cross" data-color="ivory"><i class="ch-dot"></i><i class="ch-bar ch-t"></i><i class="ch-bar ch-r"></i><i class="ch-bar ch-b"></i><i class="ch-bar ch-l"></i><i class="ch-ring"></i></div>
     <div id="marker" hidden aria-hidden="true"><span>◇</span><b></b></div>
     <div id="spoken" aria-live="polite" hidden><span id="spokenTag"></span><span id="spokenLine"></span></div>
     <div id="actionPrompt" hidden><strong id="actionText"></strong><div><i id="actionBar"></i></div></div>
@@ -98,19 +98,22 @@
     <h2 id="settingsTitle" data-t="settings">Settings</h2>
     <div class="pc sections"><button class="outline" aria-pressed="true" id="visualTab" data-t="display" type="button">Display &amp; gameplay</button><button class="outline" id="touchTab" type="button" aria-pressed="false" data-t="touchTab">Touch controls</button></div>
     <div class="fields">
-      <label for="language" data-t="language">Language</label><select id="language"><option value="en">English</option><option value="zh">繁體中文</option></select>
-      <label for="quality" data-t="quality">Graphics</label><select id="quality"><option value="auto" data-t="auto">Auto</option><option value="high" data-t="high">High</option><option value="ultra" data-t="ultra">Ultra</option><option value="fast" data-t="fast">High FPS</option></select>
-      <label for="sound" data-t="sound">Audio</label><input id="sound" type="checkbox" checked>
-      <label for="music" data-t="music">Music</label><input id="music" type="checkbox" checked>
-      <label for="sensitivity"><span data-t="sensitivity">Look sensitivity</span><output class="pc" id="senseRead" for="sensitivity"></output></label><input id="sensitivity" type="range" min="35" max="225" step="5" value="100">
-      <label for="gyro" data-t="gyro">Gyroscope</label><select id="gyro"><option value="off" data-t="off">Off</option><option value="on" data-t="on">On</option></select>
-      <label for="padding" data-t="padding">Extra joystick range</label><input id="padding" type="range" min="0" max="64" step="2" value="18">
-      <label for="stickSize" data-t="stickSize">Joystick diameter</label><input id="stickSize" type="range" min="88" max="145" value="106">
-      <label for="stickInset" data-t="stickInset">Joystick horizontal offset</label><input id="stickInset" type="range" min="0" max="16" value="7">
-      <label for="meter" data-t="meter">Show FPS and resolution</label><input id="meter" type="checkbox">
-      <label for="veteran" data-t="veteran">Veteran · next run</label><input id="veteran" type="checkbox">
-      <label for="night" data-t="night">Moonlit lighting</label><input id="night" type="checkbox">
-      <label for="motion" data-t="motion">Reduce camera shake</label><input id="motion" type="checkbox">
+      <label class="displayField" for="language" data-t="language">Language</label><select class="displayField" id="language"><option value="en">English</option><option value="zh">繁體中文</option></select>
+      <label class="displayField" for="quality" data-t="quality">Graphics</label><select class="displayField" id="quality"><option value="auto" data-t="auto">Auto</option><option value="high" data-t="high">High</option><option value="ultra" data-t="ultra">Ultra</option><option value="fast" data-t="fast">High FPS</option></select>
+      <label class="displayField" for="crosshair" data-t="crosshair">Crosshair style</label><select class="displayField" id="crosshair"><option value="cross" data-t="chCross">Classic Cross</option><option value="tcross" data-t="chTCross">Open T-Sight</option><option value="circle" data-t="chCircle">Tactical Ring</option><option value="dot" data-t="chDot">Precision Dot</option><option value="open" data-t="chOpen">Hollow Cross</option></select>
+      <label class="displayField" for="crosshairColor" data-t="crosshairColor">Crosshair color</label><select class="displayField" id="crosshairColor"><option value="ivory" data-t="chIvory">Ivory</option><option value="gold" data-t="chGold">Amber Gold</option><option value="green" data-t="chGreen">Tactical Green</option><option value="cyan" data-t="chCyan">Ice Cyan</option><option value="red" data-t="chRed">Crimson Red</option></select>
+      <div class="displayField" id="crosshairPreview" aria-hidden="true"><div id="chPreviewBox"><div id="chPreviewReticle" class="chPreviewReticle" data-style="cross" data-color="ivory"><i class="ch-dot"></i><i class="ch-bar ch-t"></i><i class="ch-bar ch-r"></i><i class="ch-bar ch-b"></i><i class="ch-bar ch-l"></i><i class="ch-ring"></i></div></div><span data-t="chPreviewNote">Expands while moving · Tightens when stopped</span></div>
+      <label class="displayField" for="sound" data-t="sound">Audio</label><input class="displayField" id="sound" type="checkbox" checked>
+      <label class="displayField" for="music" data-t="music">Music</label><input class="displayField" id="music" type="checkbox" checked>
+      <label class="displayField touchField" for="sensitivity"><span data-t="sensitivity">Look sensitivity</span><output class="pc" id="senseRead" for="sensitivity"></output></label><input class="displayField touchField" id="sensitivity" type="range" min="35" max="225" step="5" value="100">
+      <label class="touchField" for="gyro" data-t="gyro">Gyroscope</label><select class="touchField" id="gyro"><option value="off" data-t="off">Off</option><option value="on" data-t="on">On</option></select>
+      <label class="touchField" for="padding" data-t="padding">Extra joystick range</label><input class="touchField" id="padding" type="range" min="0" max="64" step="2" value="18">
+      <label class="touchField" for="stickSize" data-t="stickSize">Joystick diameter</label><input class="touchField" id="stickSize" type="range" min="88" max="145" value="106">
+      <label class="touchField" for="stickInset" data-t="stickInset">Joystick horizontal offset</label><input class="touchField" id="stickInset" type="range" min="0" max="16" value="7">
+      <label class="displayField" for="meter" data-t="meter">Show FPS and resolution</label><input class="displayField" id="meter" type="checkbox">
+      <label class="displayField" for="veteran" data-t="veteran">Veteran · next run</label><input class="displayField" id="veteran" type="checkbox">
+      <label class="displayField" for="night" data-t="night">Moonlit lighting</label><input class="displayField" id="night" type="checkbox">
+      <label class="displayField" for="motion" data-t="motion">Reduce camera shake</label><input class="displayField" id="motion" type="checkbox">
     </div>
     <p id="presetHelp" class="pc"></p>
     <button id="customize" class="outline" type="button" data-t="customize">Customize touch controls</button>
@@ -174,60 +177,60 @@
 <script type="importmap">
 {
   "imports": {
-    "./feedback.js": "./feedback.js?v=vanguard37",
-    "./kits.js": "./kits.js?v=vanguard37",
-    "./armory.js": "./armory.js?v=vanguard37",
-    "./custom-skin.js": "./custom-skin.js?v=vanguard37",
-    "./glints.js": "./glints.js?v=vanguard37",
-    "./squadron.js": "./squadron.js?v=vanguard37",
-    "./airspace.js": "./airspace.js?v=vanguard37",
-    "./skirmish.js": "./skirmish.js?v=vanguard37",
+    "./feedback.js": "./feedback.js?v=vanguard38",
+    "./kits.js": "./kits.js?v=vanguard38",
+    "./armory.js": "./armory.js?v=vanguard38",
+    "./custom-skin.js": "./custom-skin.js?v=vanguard38",
+    "./glints.js": "./glints.js?v=vanguard38",
+    "./squadron.js": "./squadron.js?v=vanguard38",
+    "./airspace.js": "./airspace.js?v=vanguard38",
+    "./skirmish.js": "./skirmish.js?v=vanguard38",
 
-    "./strand-beats.js": "./strand-beats.js?v=vanguard37",
-    "./film.js": "./film.js?v=vanguard37",
-    "./gpu-film.js": "./gpu-film.js?v=vanguard37",
-    "./weather.js": "./weather.js?v=vanguard37",
-    "./cases.js": "./cases.js?v=vanguard37",
-    "./footpaths.js": "./footpaths.js?v=vanguard37",
-    "./visibility.js": "./visibility.js?v=vanguard37",
-    "./opening.js": "./opening.js?v=vanguard37",
-    "./surface.js": "./surface.js?v=vanguard37",
-    "./jobs.js": "./jobs.js?v=vanguard37",
-    "./spray.js": "./spray.js?v=vanguard37",
-    "./swell.js": "./swell.js?v=vanguard37",
-    "./pacing.js": "./pacing.js?v=vanguard37",
-    "./touch-layout.js": "./touch-layout.js?v=vanguard37",
-    "./beach-fallback.js": "./beach-fallback.js?v=vanguard37",
-    "./beach-props.js": "./beach-props.js?v=vanguard37",
-    "./tripo-models.js": "./tripo-models.js?v=vanguard37",
-    "./terrain.js": "./terrain.js?v=vanguard37",
-    "./footing.js": "./footing.js?v=vanguard37",
-    "./battlefield.js": "./battlefield.js?v=vanguard37",
-    "./beach.js": "./beach.js?v=vanguard37",
-    "./convoy.js": "./convoy.js?v=vanguard37",
-    "./harbor-lights.js": "./harbor-lights.js?v=vanguard37",
-    "./campaign.js": "./campaign.js?v=vanguard37",
-    "./carried-prop.js": "./carried-prop.js?v=vanguard37",
-    "./crossing-audio.js": "./crossing-audio.js?v=vanguard37",
-    "./crossing.js": "./crossing.js?v=vanguard37",
-    "./flotation.js": "./flotation.js?v=vanguard37",
-    "./garrison.js": "./garrison.js?v=vanguard37",
-    "./gyro.js": "./gyro.js?v=vanguard37",
-    "./harbor-canvas.js": "./harbor-canvas.js?v=vanguard37",
-    "./harbor-layout.js": "./harbor-layout.js?v=vanguard37",
-    "./harbor-render.js": "./harbor-render.js?v=vanguard37",
-    "./infantry.js": "./infantry.js?v=vanguard37",
-    "./launch-canvas.js": "./launch-canvas.js?v=vanguard37",
-    "./launch-render.js": "./launch-render.js?v=vanguard37",
-    "./littoral.js": "./littoral.js?v=vanguard37",
-    "./mission.js": "./mission.js?v=vanguard37",
-    "./omaha-text.js": "./omaha-text.js?v=vanguard37",
-    "./physics.js": "./physics.js?v=vanguard37",
-    "./strand-canvas.js": "./strand-canvas.js?v=vanguard37",
-    "./strand-render.js": "./strand-render.js?v=vanguard37"
+    "./strand-beats.js": "./strand-beats.js?v=vanguard38",
+    "./film.js": "./film.js?v=vanguard38",
+    "./gpu-film.js": "./gpu-film.js?v=vanguard38",
+    "./weather.js": "./weather.js?v=vanguard38",
+    "./cases.js": "./cases.js?v=vanguard38",
+    "./footpaths.js": "./footpaths.js?v=vanguard38",
+    "./visibility.js": "./visibility.js?v=vanguard38",
+    "./opening.js": "./opening.js?v=vanguard38",
+    "./surface.js": "./surface.js?v=vanguard38",
+    "./jobs.js": "./jobs.js?v=vanguard38",
+    "./spray.js": "./spray.js?v=vanguard38",
+    "./swell.js": "./swell.js?v=vanguard38",
+    "./pacing.js": "./pacing.js?v=vanguard38",
+    "./touch-layout.js": "./touch-layout.js?v=vanguard38",
+    "./beach-fallback.js": "./beach-fallback.js?v=vanguard38",
+    "./beach-props.js": "./beach-props.js?v=vanguard38",
+    "./tripo-models.js": "./tripo-models.js?v=vanguard38",
+    "./terrain.js": "./terrain.js?v=vanguard38",
+    "./footing.js": "./footing.js?v=vanguard38",
+    "./battlefield.js": "./battlefield.js?v=vanguard38",
+    "./beach.js": "./beach.js?v=vanguard38",
+    "./convoy.js": "./convoy.js?v=vanguard38",
+    "./harbor-lights.js": "./harbor-lights.js?v=vanguard38",
+    "./campaign.js": "./campaign.js?v=vanguard38",
+    "./carried-prop.js": "./carried-prop.js?v=vanguard38",
+    "./crossing-audio.js": "./crossing-audio.js?v=vanguard38",
+    "./crossing.js": "./crossing.js?v=vanguard38",
+    "./flotation.js": "./flotation.js?v=vanguard38",
+    "./garrison.js": "./garrison.js?v=vanguard38",
+    "./gyro.js": "./gyro.js?v=vanguard38",
+    "./harbor-canvas.js": "./harbor-canvas.js?v=vanguard38",
+    "./harbor-layout.js": "./harbor-layout.js?v=vanguard38",
+    "./harbor-render.js": "./harbor-render.js?v=vanguard38",
+    "./infantry.js": "./infantry.js?v=vanguard38",
+    "./launch-canvas.js": "./launch-canvas.js?v=vanguard38",
+    "./launch-render.js": "./launch-render.js?v=vanguard38",
+    "./littoral.js": "./littoral.js?v=vanguard38",
+    "./mission.js": "./mission.js?v=vanguard38",
+    "./omaha-text.js": "./omaha-text.js?v=vanguard38",
+    "./physics.js": "./physics.js?v=vanguard38",
+    "./strand-canvas.js": "./strand-canvas.js?v=vanguard38",
+    "./strand-render.js": "./strand-render.js?v=vanguard38"
   }
 }
 </script>
-<script type="module" src="./campaign.js?v=vanguard37"></script>
+<script type="module" src="./campaign.js?v=vanguard38"></script>
 </body>
 </html>

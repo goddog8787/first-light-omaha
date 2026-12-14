@@ -182,9 +182,9 @@ export function animateShader(material,portrait=false){
         vec3 canvas=mix(vec3(.104,.108,.067),vec3(.04,.055,.043),kitTone.y);
         diffuseColor.rgb=mix(diffuseColor.rgb,canvas,cover*(kitTone.z<.5?.88:.08));
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.196,.158,.091),strap*.83);
-        float hem=localVertex.y+.028*sin(localVertex.x*54.+kitTone.z)*cos(localVertex.z*27.);
-        float damp=1.-smoothstep(.19+.18*kitTone.y,.31+.18*kitTone.y,hem);
-        diffuseColor.rgb*=mix(vec3(1.),vec3(.49,.52,.55),damp);
+        float hem=localVertex.y+.036*sin(localVertex.x*54.+kitTone.z)*cos(localVertex.z*27.);
+        float damp=1.-smoothstep(.16+.26*kitTone.y,.30+.28*kitTone.w+.20*kitTone.y,hem);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.44,.47,.49),damp);
         diffuseColor.rgb*=1.-.15*webbing;
       `).replace('#include <opaque_fragment>',`
         float edge=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
@@ -360,7 +360,7 @@ export function createInfantry(scene,ready,onFailure) {
         brace*=1-low;pace*=1-low;crouch=(1-low)*Math.min(1,crouch+low*1.75);
         head*=1-low*.58;
       }
-      const width=.978+.067*Math.sin(seed*40);
+      const width=.925+.145*Math.sin(seed*40);
       if(feet&&distance<8100&&feet.weight>.5){
         // Anchor contact darkening to each sole, including distant patrols.
         const floor=scene.userData.guardFloor||beachSurface;

@@ -6,7 +6,7 @@ import {enableLayoutEditor} from './touch-layout.js';
 import {guardsLeft,vessel,passages,activeLamp} from './convoy.js';
 import {fleet,passengerEye,boatPose,deckPoint,lampPulse} from './crossing.js';
 import {crossingAudio} from './crossing-audio.js';
-import {createMission,step,walkingSurface,leadLaunch,objective,onObjective,clearPath,shoreCount,ridgeCount,shoreGoal,ridgeGoal,hitAngle,hitLife,project,boatSeconds} from './mission.js';
+import {createMission,step,walkingSurface,leadLaunch,objective,onObjective,clearPath,shoreCount,ridgeCount,shoreGoal,ridgeGoal,hitAngle,hitLife,project,boatSeconds,spreadCone} from './mission.js';
 import {defenders} from './garrison.js';
 import {bunkers,bunkerStart} from './battlefield.js';
 import {sectorOrder,pier,wire,structures} from './harbor-layout.js';
@@ -15,8 +15,9 @@ import {createCanvas} from './beach-fallback.js';
 import {createGyro} from './gyro.js';
 import {configureAssault,spawnWave,waveRemaining,skipCrossing,switchKit,scoreAssaultKill,aimAssistDelta} from './skirmish.js';
 
+const boatPace=1.95;
 const ui=Object.fromEntries([...document.querySelectorAll('[id]')].map(el=>[el.id,el]));
-const defaults={language:/^zh/i.test(navigator.language)?'zh':'en',meter:false,quality:'auto',sound:true,music:true,sensitivity:100,gyro:'off',padding:18,stickSize:106,stickInset:7,night:false,veteran:false,motion:matchMedia('(prefers-reduced-motion:reduce)').matches};
+const defaults={language:/^zh/i.test(navigator.language)?'zh':'en',meter:false,quality:'auto',crosshair:'cross',crosshairColor:'ivory',sound:true,music:true,sensitivity:100,gyro:'off',padding:18,stickSize:106,stickInset:7,night:false,veteran:false,motion:matchMedia('(prefers-reduced-motion:reduce)').matches};
 const options={...defaults};
 try{
   const stored=JSON.parse(localStorage.getItem('omaha-settings')||'{}');
@@ -24,6 +25,8 @@ try{
 }catch{}
 if(!['en','zh'].includes(options.language))options.language='en';
 if(!['auto','high','fast','ultra'].includes(options.quality))options.quality='auto';
+if(!['cross','tcross','circle','dot','open'].includes(options.crosshair))options.crosshair='cross';
+if(!['ivory','gold','green','cyan','red'].includes(options.crosshairColor))options.crosshairColor='ivory';
 let savedQuality=options.quality,savedVeteran=options.veteran;
 const difficulty=new URLSearchParams(location.search).get('difficulty');
 if(difficulty==='veteran'||difficulty==='regular')options.veteran=difficulty==='veteran';
@@ -190,6 +193,8 @@ function updateSettings(){
   ui.stick.style.setProperty('--stick-size',clamp(options.stickSize,88,145)+'px');
   ui.stick.style.setProperty('--stick-inset',clamp(options.stickInset,0,16)+'vw');
   ui.stick.style.setProperty('--pad',options.padding+'px');ui.app.dataset.lowMotion=String(options.motion);
+  ui.focus.dataset.style=options.crosshair;ui.focus.dataset.color=options.crosshairColor;
+  if(ui.chPreviewReticle){ui.chPreviewReticle.dataset.style=options.crosshair;ui.chPreviewReticle.dataset.color=options.crosshairColor;}
   ui.gyroStatus.textContent=lastGyro?t(lastGyro):'';
   syncMute();
 }
@@ -427,28 +432,28 @@ function begin(userGesture,assault=false){
   if(!gpuDisabled)warmAssets(true);
   const selected=loadout.select();
   gesture=userGesture;state=createMission(options.veteran,selected.id);state.skin=selected.skin;
-  if(assault)configureAssault(state);
+  if(assault)configureAssault(state,true);
   before=performance.now();openingBeat=-1;statsAt=0;
   const mission=state;
   ui.viewport.dataset.physics='loading';
   import('./physics.js').then(m=>m.createPhysics()).then(physics=>{
     if(state!==mission){physics.dispose();return;}
     mission.physics=physics;
-    if(mission.skirmish)physics.regroup(mission);
+    if(mission.skirmish&&mission.phase!=='boat')physics.regroup(mission);
     ui.viewport.dataset.physics='rapier';
   }).catch(()=>{if(state===mission)ui.viewport.dataset.physics='fallback';});
-  if(assault){
+  if(state.phase==='boat'){
+    const eye=passengerEye(state,options.motion);
+    Object.assign(camera,{x:eye.x,y:eye.y,z:eye.z,yaw:assault?.05:.20,fov:63,pitch:assault?-.03:-.050,roll:eye.roll,deckPitch:eye.pitch});
+    ui.app.dataset.cinema=String(!options.motion);
+  }else{
     Object.assign(camera,{x:state.x,y:walkingSurface(state.x,state.z)+1.66,z:state.z,yaw:0,fov:63,pitch:-.02,roll:0,deckPitch:0});
     ui.app.dataset.cinema='false';
-  }else{
-    const eye=passengerEye(state,options.motion);
-    Object.assign(camera,{x:eye.x,y:eye.y,z:eye.z,yaw:.20,fov:63,pitch:-.050,roll:eye.roll,deckPitch:eye.pitch});
-    ui.app.dataset.cinema=String(!options.motion);
   }
   lastCameraYaw=camera.yaw;
   soundscape?.reset();
   resetInput();setMode('play');useCanvas();updateHud();
-  if(assault)showToast('assaultWave','gold',2.0,{w:1});
+  if(assault)showToast(state.phase==='boat'?'assaultSurfAct':'assaultWave','gold',2.0,{w:1});
   else introBeat();
   if(!mobile&&userGesture)requestLock();
   requestAnimationFrame(()=>{if(mode==='play')enableGpu();});
@@ -471,7 +476,7 @@ function menu(){
   ui.chapterCard.hidden=true;ui.tacticalToast.hidden=true;ui.braceBadge.hidden=true;ui.flareBadge.hidden=true;ui.reloadRing.hidden=true;
   ui.skipBoat.hidden=true;ui.swapKit.hidden=true;ui.ammoPips.hidden=true;ui.streakHud.hidden=true;
   ui.spoken.hidden=true;ui.spoken.dataset.live='false';
-  setMode('title');ui.playAssault.focus();
+  setMode('title');ui.play.focus();
 }
 function time(value){
   return String(Math.floor(value/60)).padStart(2,'0')+':'+String(Math.floor(value%60)).padStart(2,'0');
@@ -479,7 +484,7 @@ function time(value){
 function finish(){
   resetInput();setMode('done');if(document.pointerLockElement)document.exitPointerLock();
   delete ui.app.dataset.cinema;
-  ui.resultTime.textContent=time(state.skirmish?Math.max(0,state.time-26):state.time);
+  ui.resultTime.textContent=time(state.skirmish?Math.max(0,state.time-(state.assaultStart??26)):state.time);
   ui.resultShots.textContent=String(state.shots);
   ui.resultRegroups.textContent=String(state.regroups);
   if(state.skirmish){
@@ -547,7 +552,7 @@ function speak(key,seconds=2.8,extra={}){
   ui.spoken.dataset.channel=channel;
   ui.spoken.dataset.live='true';
   ui.spoken.hidden=false;
-  noticeUntil=state.time+Math.min(seconds,3.2);
+  noticeUntil=state.time+(state?.phase==='boat'?Math.min(seconds*1.45,4.5):Math.min(seconds,3.2));
   activePriority=priority;
   if(options.sound&&['ellis','squad','coxswain','harbor'].includes(channel))soundscape?.radioClick(channel==='ellis');
   state.commsLog??=[];
@@ -659,7 +664,7 @@ function cycleKit(id){
 }
 document.addEventListener('keydown',e=>{
   if(mode==='title'&&e.code==='Enter'&&!e.repeat&&e.target===document.body&&!document.querySelector('dialog[open]')){
-    e.preventDefault();launch(e,false,true);return;
+    e.preventDefault();launch(e,false,false);return;
   }
   if(mode!=='play')return;
   if(e.code==='Tab'&&!mobile){e.preventDefault();if(!e.repeat)pause();return;}
@@ -767,9 +772,14 @@ function quickKeys(s){
 }
 function updateHud(){
   const s=state,p=s.skirmish?null:objective(s),phase=s.phase==='done'?'won':s.phase;
+  ui.hud.dataset.stage=s.phase;
   if(!mobile)quickKeys(s);
   ui.hud.dataset.kit=s.kit.id;
-  if(s.skirmish){
+  if(s.skirmish&&phase==='boat'){
+    ui.act.textContent=t('assaultSurfAct')+(s.veteran?' · '+t('expert'):'');
+    ui.objective.textContent=t('assaultSurfObjective',{w:s.wave??1});
+    ui.tracking.textContent=t('boatAct')+' · '+time(Math.ceil(Math.max(0,(boatSeconds-s.time)/boatPace)));
+  }else if(s.skirmish){
     const left=waveRemaining(s);
     ui.act.textContent=t('assaultAct',{w:s.wave??1})+(s.veteran?' · '+t('expert'):'');
     ui.objective.textContent=t('assaultObjective',{n:left});
@@ -782,7 +792,7 @@ function updateHud(){
     }
     if(s.veteran)ui.act.textContent+=' · '+t('expert');
     ui.tracking.textContent=p?t(p.label)+' · '+t('distance',{n:Math.ceil(Math.hypot(s.x-p.x,s.z-p.z))}):
-      phase==='boat'?time(Math.ceil(Math.max(0,boatSeconds-s.time))):t('victoryProgress');
+      phase==='boat'?time(Math.ceil(Math.max(0,(boatSeconds-s.time)/boatPace))):t('victoryProgress');
   }
   const inside=!s.skirmish&&onObjective(s);
   ui.actionPrompt.hidden=!inside||!!s.recover;
@@ -802,7 +812,7 @@ function updateHud(){
   ui.steady.hidden=phase!=='boat'&&!armed;
   const caption=t(phase==='boat'?'braceDeck':'steady');
   if(ui.steady.textContent!==caption)ui.steady.textContent=caption;
-  ui.skipBoat.hidden=s.skirmish||phase!=='boat';
+  ui.skipBoat.hidden=phase!=='boat';
   ui.swapKit.hidden=!armed||!!s.recover;
   if(!ui.swapKit.hidden){
     const kitLabel=options.language==='zh'?s.kit.zh:s.kit.en;
@@ -873,14 +883,16 @@ function updateHud(){
     const label=renderer?.hardware?(fpsVal?fpsVal+' FPS':'… FPS')+'  ·  '+meter.resolution+(meter.postfx==='webgpu'?'  ·  GL2+WebGPU':'  ·  GL2'):'Canvas';
     if(ui.frameMeter.textContent!==label)ui.frameMeter.textContent=label;
   }
-  ui.clock.textContent=time(s.skirmish?Math.max(0,s.time-26):s.time);
+  ui.clock.textContent=time(s.skirmish?Math.max(0,s.time-(s.assaultStart??26)):s.time);
   const hp=Math.ceil(s.health),low=hp>0&&hp<40;
   ui.health.textContent=hp;ui.vitals.setAttribute('aria-valuenow',hp);
   ui.vitals.dataset.hit=String(s.time-s.lastHit<.35);
   ui.vitals.dataset.low=String(low||hp===0);
   ui.healthLabel.textContent=t(hp===0?'recovering':low?'lowHealth':'hpLabel');
   ui.nerve.style.width=hp+'%';
-  if(s.skirmish){
+  if(phase==='boat'){
+    ui.count.textContent=String(fleet.length);ui.counterLabel.textContent=t('landingCraft');
+  }else if(s.skirmish){
     ui.count.textContent=String(waveRemaining(s));
     ui.counterLabel.textContent=t('assaultAct',{w:s.wave??1});
   }else if(phase==='wall'||phase==='head'){
@@ -888,8 +900,6 @@ function updateHud(){
     ui.counterLabel.textContent=t('guardsRepelled');
   }else if(phase==='convoy'||phase==='quay'||phase==='won'){
     ui.count.textContent=s.delivered+' / 3';ui.counterLabel.textContent=t('berthed');
-  }else if(phase==='boat'){
-    ui.count.textContent=String(fleet.length);ui.counterLabel.textContent=t('landingCraft');
   }else{
     ui.count.textContent=s.secured+' / '+sectorOrder.length;ui.counterLabel.textContent=t('sectors');
   }
@@ -1008,13 +1018,15 @@ function frame(now){
   // A quick down/up can fall entirely between animation frames.
   const holding=input.fire;
   input.fire=holding||firePress;
-  const steps=Math.ceil(dt/(state.physics?1/45:.045));
+  const simDt=state.phase==='boat'?dt*boatPace:dt;
+  const steps=Math.ceil(simDt/(state.physics?1/45:.045));
   for(let i=0;i<steps;i++){
     const shots=state.shots;
     input.yaw=camera.yaw;input.pitch=camera.pitch;
-    events.push(...step(state,dt/steps,input));
+    events.push(...step(state,simDt/steps,input));
     if(state.shots!==shots){
-      const contact=scenery(state,input.yaw,input.pitch);
+      const shotDir=state.lastShotDir??{yaw:input.yaw,pitch:input.pitch};
+      const contact=scenery(state,shotDir.yaw,shotDir.pitch);
       if(contact){
         state.scenery=contact;
         const latest=state.playerTracers?.at(-1);
@@ -1024,7 +1036,7 @@ function frame(now){
         if(options.sound)soundscape?.surface(contact);
       }
     }
-    recoil(state,camera,dt/steps,state.shots!==shots,options.motion);
+    recoil(state,camera,simDt/steps,state.shots!==shots,options.motion);
     input.fire=holding;input.jump=input.reload=input.flare=false;
   }
   if(steps)firePress=jumpPress=reloadPress=flarePress=false;
@@ -1032,9 +1044,11 @@ function frame(now){
   state.night=options.night;camera.fov=63-21*state.aim;
   ui.app.dataset.cinema=String((state.phase==='boat'||state.phase==='won')&&!options.motion);
   if(state.phase==='boat'){
-    introBeat();
-    if(!shownBoatCard&&state.time>=3.7){shownBoatCard=true;showChapterCard('boat');}
-    if(!playedBoatSoon&&state.time>=17.5){playedBoatSoon=true;speak('boatRampSoon',4.2);}
+    if(!state.skirmish){
+      introBeat();
+      if(!shownBoatCard&&state.time>=3.7){shownBoatCard=true;showChapterCard('boat');}
+      if(!playedBoatSoon&&state.time>=17.5){playedBoatSoon=true;speak('boatRampSoon',4.2);}
+    }
   }else if(['wall','gate','head','quay','convoy'].includes(state.phase)){
     showChapterCard(state.phase);
   }
@@ -1147,7 +1161,8 @@ function frame(now){
     if(options.sound)soundscape?.signal(event);
     if(event==='gateTaken')wash(.41,.88,290);
     if(event==='landing'){
-      wash(.24,.79,490);
+      wash(.24,.79,490);statsAt=0;
+      if(state.skirmish)showToast('assaultWave','gold',2.0,{w:1});
       if(!options.motion&&Math.abs(camera.yaw)>.55)landingAlignUntil=state.time+.6;
     }
     if(event==='onCourse'){wash(.065,.29,960);showToast('toastBoost','gold',2.0);continue;}
@@ -1155,7 +1170,7 @@ function frame(now){
     if(event==='lineReady'&&state.leadReplied){speak('ellisLine');continue;}
     speak(event);
   }
-  if(state.skirmish&&!state.recover&&waveRemaining(state)===0){
+  if(state.skirmish&&state.phase!=='boat'&&!state.recover&&waveRemaining(state)===0){
     const cleared=state.wave??1;
     state.health=Math.min(100,state.health+35);
     state.ammo=state.kit.capacity;state.reloadUntil=0;state.flareCharge=true;
@@ -1181,8 +1196,14 @@ function frame(now){
   const braceText=t('toastBrace');
   ui.braceBadge.hidden=!input.steady||!!state.recover||state.phase==='won';
   if(!ui.braceBadge.hidden&&ui.braceBadge.textContent!==braceText)ui.braceBadge.textContent=braceText;
-  const spread=Math.round((state.move??0)*7+(state.time-state.flashAt<.16?8:0));
-  ui.focus.style.setProperty('--spread',spread+'px');
+  const vh=ui.viewport.clientHeight||innerHeight||720;
+  const pxPerRad=(vh*.5)/Math.tan(camera.fov*Math.PI/360);
+  const conePx=spreadCone(state)*pxPerRad;
+  const kickPx=(state.shotBloom??0)*(mobile?18:26)*(1-.75*state.aim);
+  const spreadPx=state.phase==='boat'?0:clamp(conePx+kickPx,0,Math.min(64,vh*.135));
+  ui.focus.style.setProperty('--spread',spreadPx.toFixed(2)+'px');
+  ui.focus.style.setProperty('--bloom',clamp(state.spread??0,0,1).toFixed(3));
+  ui.focus.dataset.reloading=String(Boolean(state.reloadUntil&&state.reloadUntil>state.time));
 
   const shake=options.motion?0:state.shake;
   const gait=state.bodyMotion,phase=(gait?.steps??0)*Math.PI;

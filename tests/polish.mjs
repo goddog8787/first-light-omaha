@@ -170,12 +170,50 @@ function aimAt(s,id,head){
   assert.equal(boat.phase,'wall');
   assert.equal(boat.flareCharge,true);
 
-  for(const k of ['playAssault','playCampaign','skipBoat','assaultAct','assaultObjective','assaultWave','assaultCleared','swapWeapon']){
-    assert.notEqual(getText('en',k),k);
-    assert.notEqual(getText('zh',k),k);
-    assert.notEqual(getText('en',k),getText('zh',k));
+  for(const k of ['playAssault','playCampaign','skipBoat','assaultAct','assaultObjective','assaultWave','assaultCleared','swapWeapon','crosshair','crosshairColor','chCross','chTCross','chCircle','chDot','chOpen','chIvory','chGold','chGreen','chCyan','chRed','chPreviewNote','assaultSurfAct','assaultSurfObjective']){
+    assert.notEqual(getText('en',k),k,'Missing EN key: '+k);
+    assert.notEqual(getText('zh',k),k,'Missing ZH key: '+k);
+    assert.notEqual(getText('en',k),getText('zh',k),'ZH equals EN: '+k);
   }
 }
 
-console.log('Polish telemetry, tracers, bunker/nearMiss cues, bilingual speechMeta, WebAudio, and Quick Assault passed.');
+// 5. Dynamic movement spread bloom, smooth stop recovery, ballistic deviation, and Assault sea rush
+{
+  const {spreadCone}=await import('../mission.js');
+  const {configureAssault,waveRemaining}=await import('../skirmish.js');
+  const s=Object.assign(createMission(false,'dawn'),{
+    time:40,phase:'wall',x:1,z:12,nextSupport:Infinity,nextVolley:Infinity,nextBurst:Infinity
+  });
+  assert.equal(spreadCone(s),0);
 
+  // Moving smoothly expands spread and deviates shots away from dead center
+  for(let i=0;i<28;i++)step(s,1/60,{x:1,z:0});
+  assert.ok(s.moveSpread>.4,'Movement should smoothly open crosshair spread');
+  assert.ok(spreadCone(s)>.02,'Spread cone must be active while running');
+  const aimYaw=.12,aimPitch=-.04;
+  step(s,1/60,{x:1,z:0,fire:true,yaw:aimYaw,pitch:aimPitch});
+  const dev=Math.hypot(s.lastShotDir.yaw-aimYaw,s.lastShotDir.pitch-aimPitch);
+  assert.ok(dev>1e-4,'Moving hipfire shot must deviate inside the bloom cone');
+
+  // Stopping contracts spread monotonically and restores pinpoint accuracy
+  let prevSpread=s.spread;
+  for(let i=0;i<60;i++){
+    step(s,1/60,idle);
+    assert.ok(s.spread<=prevSpread+1e-9,'Spread must contract smoothly when stopped');
+    prevSpread=s.spread;
+  }
+  assert.equal(spreadCone(s),0,'Stopping cleanly closes the spread cone');
+  step(s,1/60,{...idle,fire:true,yaw:aimYaw,pitch:aimPitch});
+  assert.ok(Math.hypot(s.lastShotDir.yaw-aimYaw,s.lastShotDir.pitch-aimPitch)<1e-9,'Stopped settled shot hits dead-center');
+
+  // Assault seaRush starts on ocean craft and lands into Wave 1 ashore
+  const rush=configureAssault(createMission(false,'dawn'),true);
+  assert.equal(rush.phase,'boat');
+  assert.equal(rush.time,15.5);
+  assert.ok(waveRemaining(rush)>=8);
+  for(let i=0;i<500&&rush.phase==='boat';i++)step(rush,1/60,idle);
+  assert.equal(rush.phase,'wall');
+  assert.ok(waveRemaining(rush)>=8);
+}
+
+console.log('Polish telemetry, spread dispersion, bunkers/nearMiss, bilingual speechMeta, WebAudio, and Quick Assault passed.');

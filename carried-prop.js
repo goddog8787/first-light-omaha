@@ -318,16 +318,16 @@ export function createCarriedProp(view){
       }
     }
 
-    const aim=state.aim??0;
+    const aim=state.aim??0,runCant=(state.moveSpread??0)*(1-aim);
     const signaling=state.phase==='convoy'&&state.convoy.task!=='guard'&&!aim&&age>.35;
     lowered=quiet?Number(signaling):lowered+(Number(signaling)-lowered)*(1-Math.exp(-elapsed*11));
     const twist=kick*Math.sin(state.shots*2.39);
-    holder.position.set(.255*(1-aim)+sway+.009*twist-.037*load+.041*adjust,
-      -.244-.115*lowered-.11*signalRaise+(custom?.123:frost.visible?.171:.205)*aim-.068*load+.058*adjust+bob+.008*kick,
-      -.46+kick*.069+.039*load-.05*adjust);
-    holder.rotation.set(.075*(1-aim)+kick*(.129-.079*aim)-.062*load+.102*adjust,
-      .13*(1-aim)+.12*load+.019*twist+.58*sway,
-      -.06*(1-aim)-load*.59+.17*adjust+.054*twist+1.7*sway);
+    holder.position.set(.255*(1-aim)+sway-.016*runCant+.009*twist-.037*load+.041*adjust,
+      -.244-.014*runCant-.115*lowered-.11*signalRaise+(custom?.123:frost.visible?.171:.205)*aim-.068*load+.058*adjust+bob+.008*kick,
+      -.46+.018*runCant+kick*.069+.039*load-.05*adjust);
+    holder.rotation.set(.075*(1-aim)-.048*runCant+kick*(.129-.079*aim)-.062*load+.102*adjust,
+      .13*(1-aim)+.085*runCant+.12*load+.019*twist+.58*sway,
+      -.06*(1-aim)+.145*runCant-load*.59+.17*adjust+.054*twist+1.7*sway);
     smoke(state,holder,tip,custom?state.skin.glintY:0,size,quiet);
   },
   dispose(){

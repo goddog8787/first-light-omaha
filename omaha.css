@@ -769,3 +769,38 @@ dd{margin:0;color:var(--muted)}select{background:#253831;padding:5px 7px;color:v
   #toast{bottom:150px}
   #skeleton{top:50px}
 }
+
+/* ===== Cover design v51: centering + overflow fixes ===== */
+#homeFoot{align-items:center;height:auto;min-height:72px}
+.footRow{justify-content:center;width:100%}
+#homeMeta{justify-content:center;width:100%}
+#modeSwitches{margin:0}
+.footBtn{margin:0}
+#historyButton{font-size:12.5px}
+.footSep{height:18px;background:#e8cf9e80;margin:0 3px}
+.introPanel{width:fit-content;max-width:min(520px,92vw)}
+#briefWrap{bottom:216px}
+#briefPanel{max-height:54vh}
+#toast{bottom:228px}
+@media(max-width:620px){
+  #tripoButton [data-t]{display:none}
+  #tripoButton{padding:0 9px}
+  .tripoIcon{font-size:15px;margin:0}
+  #settingsButton{font-size:0;padding:0 9px}
+  #settingsButton::before{font-size:16px;margin-right:0}
+  #likeCount{right:-6px}
+  #historyButton{font-size:11px}
+  #briefWrap{bottom:214px}
+  #toast{bottom:224px}
+}
+@media(max-height:530px){
+  #cover{background-position:58% 42%}
+  #home h1{font-size:clamp(38px,12vh,52px)}
+  .subWrap{justify-content:flex-start}
+  .subWrap .subRule:first-child{display:none}
+  .introPanel{max-width:min(400px,58vw)}
+  #home .actions{left:0;right:0;margin-inline:auto;transform:none;flex-direction:column;width:min(620px,94vw)}
+  #homeFoot{min-height:58px}
+  #briefWrap{bottom:148px}
+  #toast{bottom:158px}
+}

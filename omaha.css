@@ -804,3 +804,27 @@ dd{margin:0;color:var(--muted)}select{background:#253831;padding:5px 7px;color:v
   #briefWrap{bottom:148px}
   #toast{bottom:158px}
 }
+
+/* ===== Cover design v52: correct ids, panel cap, landscape actions ===== */
+#home .introPanel{width:fit-content}
+.footSep{width:2px;height:20px;background:#e8cf9e99}
+#briefPanel{max-height:min(54vh,470px)}
+.dg{font-variant-numeric:lining-nums tabular-nums}
+@media(max-width:620px){
+  #tripoLabButton{font-size:0;padding:0 9px}
+  #tripoLabButton::before{content:"⬡";font-size:15px;color:#e8cf9e}
+  #settingsButton{font-size:0;color:transparent;padding:0 9px}
+  #settingsButton::before{font-size:16px;margin-right:0;color:#f0e6cc}
+  #briefPanel{max-height:min(50vh,440px)}
+}
+@media(max-height:530px){
+  #mast{padding-right:16px}
+  #likeCount{right:-4px}
+  #home{bottom:64px}
+  #home .actions{left:auto;right:24px;width:344px;bottom:4px;margin-inline:0}
+  #play{min-height:50px;font-size:18px}
+  .subRow button{min-height:42px;font-size:13px}
+  #homeFoot{min-height:54px}
+  #briefWrap{bottom:150px}
+  #toast{bottom:160px}
+}

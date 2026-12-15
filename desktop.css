@@ -202,3 +202,7 @@
   #homeFoot{height:auto;min-height:76px}
   .introPanel{max-width:min(540px,92vw)}
 }
+
+@media (min-width:900px) and (min-height:540px) and (pointer:fine), (min-width:900px) and (min-height:540px) and (pointer:none){
+  #home .introPanel{width:fit-content}
+}

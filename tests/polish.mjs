@@ -330,4 +330,131 @@ function aimAt(s,id,head){
   assert.ok(mk.pts>300&&mk.count===2);
 }
 
-console.log('Polish telemetry, spread dispersion, bunkers/nearMiss, bunker arcs, bilingual speechMeta, WebAudio, frag grenades, and Quick Assault passed.');
+// 8. v42 Naval Barrage, Tactical Crouch, Wave Modifiers, Localization & Audio Cues
+{
+  const {chargeBarrage,barrageTarget,spreadCone,extent}=await import('../mission.js');
+  const {waveModifier,scoreBarrageMulti,configureAssault:confAssault}=await import('../skirmish.js');
+
+  // 8a. chargeBarrage clamping and single ready event
+  const s=createMission(false,'dawn');
+  const evs=[];
+  chargeBarrage(s,60,evs);
+  assert.equal(s.barrageCharge,60);
+  assert.deepEqual(evs,[]);
+  chargeBarrage(s,80,evs);
+  assert.equal(s.barrageCharge,100);
+  assert.deepEqual(evs,['barrageReady']);
+  chargeBarrage(s,20,evs);
+  assert.equal(s.barrageCharge,100);
+  assert.equal(evs.length,1);
+
+  // 8b. barrageTarget beach bounds and lower crouched origin
+  s.phase='wall';s.x=0;s.z=6;s.crouch=0;
+  const tStand=barrageTarget(s,0,-0.08);
+  s.crouch=1;
+  const tCrouch=barrageTarget(s,0,-0.08);
+  assert.ok(Math.abs(tStand.x)<=extent.x-3&&tStand.z>=4&&tStand.z<=48);
+  assert.ok(tCrouch.z<tStand.z);
+
+  // 8c. Tactical Crouch lowers spreadCone, dampens incoming damage, and clears on jump
+  const cs=Object.assign(createMission(false,'dawn'),{
+    time:42,phase:'wall',waypoint:1,x:2,z:14,nextSupport:Infinity,nextVolley:Infinity,nextBurst:Infinity
+  });
+  for(let i=0;i<15;i++)step(cs,1/30,{x:0,z:1,yaw:0,pitch:0,crouch:false});
+  const standSpread=spreadCone(cs);
+  for(let i=0;i<20;i++)step(cs,1/30,{x:0,z:1,yaw:0,pitch:0,crouch:true});
+  assert.ok(cs.crouch>0.85);
+  assert.ok(spreadCone(cs)<standSpread);
+
+  // Incoming projectile damage reduction while crouched
+  const makeDmgProbe=(crouching)=>{
+    const ty=walkingSurface(2,14)+1.23-(crouching?0.42:0);
+    const p=Object.assign(createMission(false,'dawn'),{
+      time:42,phase:'wall',waypoint:1,x:2,z:14,nextSupport:Infinity,nextVolley:Infinity,nextBurst:Infinity,
+      crouch:crouching?1:0,
+      projectiles:[{id:0,origin:{x:2,y:ty,z:14.4},end:{x:2,y:ty,z:13.6},at:42,duration:.03,processed:false,progress:0}]
+    });
+    step(p,1/30,{...idle,yaw:0,pitch:0,crouch:crouching});
+    return 100-p.health;
+  };
+  const dmgStand=makeDmgProbe(false),dmgCrouch=makeDmgProbe(true);
+  assert.ok(dmgStand>10&&dmgCrouch<dmgStand);
+
+  // Jumping resets crouch
+  step(cs,1/30,{...idle,yaw:0,pitch:0,crouch:true,jump:true});
+  assert.ok(cs.crouch<0.85);
+
+  // 8d. 3-shell Naval Barrage execution, zero self-damage, and target eliminations
+  const bState=Object.assign(createMission(false,'dawn'),{
+    time:45,phase:'wall',waypoint:2,x:0,z:12,barrageCharge:100,nextSupport:Infinity,nextVolley:Infinity,nextBurst:Infinity
+  });
+  const firstGuard=soldier(bState,0,beachSurface);
+  const {yaw:aimYaw,pitch:aimPitch}=aimAt(bState,0,false);
+  const callEvs=step(bState,1/30,{...idle,yaw:aimYaw,pitch:aimPitch,barrage:true});
+  assert.ok(callEvs.includes('barrageCalled'));
+  assert.equal(bState.barrageCharge,0);
+  assert.equal(bState.barragesCalled,1);
+  assert.ok(bState.barrage&&bState.barrage.shells.length===3);
+  // Put barrage target near active guard 0 while standing inside the blast radius to prove zero self-damage
+  bState.barrage.x=firstGuard.x;bState.barrage.z=firstGuard.z;
+  for(const sh of bState.barrage.shells){sh.x=firstGuard.x;sh.z=firstGuard.z;}
+  bState.x=firstGuard.x;bState.z=firstGuard.z;bState.health=100;
+  const simEvs=[...callEvs];
+  for(let i=0;i<110;i++)simEvs.push(...step(bState,1/30,{...idle,yaw:aimYaw,pitch:aimPitch}));
+  assert.equal(simEvs.filter(e=>e==='barrageWhistle').length,3);
+  assert.equal(simEvs.filter(e=>e==='barrageImpact').length,3);
+  assert.ok(simEvs.includes('barrageKill'));
+  assert.equal(bState.health,100);
+  assert.equal(bState.barrage,null);
+
+  // 8e. Quick Assault waveModifier & scoreBarrageMulti
+  assert.equal(waveModifier(1),'vanguard');
+  assert.equal(waveModifier(2),'crossfire');
+  assert.equal(waveModifier(3),'heavy');
+  assert.equal(waveModifier(4),'counterattack');
+  const ba=confAssault(createMission(false,'dawn'));
+  assert.equal(ba.barrageCharge,50);
+  const bm=scoreBarrageMulti(ba,2);
+  assert.ok(bm&&bm.pts>0&&bm.count===2);
+
+  // 8f. v42 bilingual localization parity & harbor speechMeta
+  const v42Keys=[
+    'tripoLabTitle','tripoLabLead','tm_ally','tmd_ally','tm_guard','tmd_guard',
+    'tm_craft','tmd_craft','tm_tank','tmd_tank','tm_car','tmd_car','tm_mortar','tmd_mortar',
+    'tm_wire','tmd_wire','tm_bags','tmd_bags','tm_steel','tmd_steel','tm_teeth','tmd_teeth',
+    'barrageControl','barrageReadyToast','barrageCallToast','barrageCharging','barrageCalledLine',
+    'kfBarrage','barragesLabel','crouchControl','toastCrouch','toastCrouchBrace',
+    'photoControl','photoQuickSaved','mod_vanguard','mod_crossfire','mod_heavy','mod_counterattack',
+    'chapterOneEyebrow','chapterOneTitle','chapterOneBody','chapterOneAssaultTitle','chapterOneAssaultBody',
+    'saveCard','cardSaved','historyMemory'
+  ];
+  for(const k of v42Keys){
+    const enVal=getText('en',k,{n:50,size:'1280 × 720'}),zhVal=getText('zh',k,{n:50,size:'1280 × 720'});
+    assert.notEqual(enVal,k,`Missing en key: ${k}`);
+    assert.notEqual(zhVal,k,`Missing zh key: ${k}`);
+    assert.notEqual(enVal,zhVal,`Untranslated zh key: ${k}`);
+  }
+  assert.equal(speechMeta('barrageCalledLine').channel,'harbor');
+
+  // 8g. All 6 new v42 WebAudio procedural cues execute cleanly
+  const mockParam=()=>({value:0,setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}});
+  const mockNode=()=>({
+    gain:mockParam(),frequency:mockParam(),Q:mockParam(),pan:mockParam(),
+    threshold:mockParam(),knee:mockParam(),ratio:mockParam(),attack:mockParam(),release:mockParam(),
+    type:'lowpass',buffer:null,connect(){return this;},disconnect(){},start(){},stop(){}
+  });
+  const mockCtx={
+    currentTime:0,sampleRate:48000,destination:mockNode(),
+    createDynamicsCompressor:mockNode,createGain:mockNode,createOscillator:mockNode,
+    createBiquadFilter:mockNode,createBufferSource:mockNode,createStereoPanner:mockNode
+  };
+  const sfx=crossingAudio(mockCtx,{});
+  sfx.barrageReady();
+  sfx.barrageCall();
+  sfx.barrageWhistle(-0.4);
+  sfx.barrageImpact(0.3,12,false);
+  sfx.crouchCloth(true);
+  sfx.photoShutter();
+}
+
+console.log('Polish telemetry, spread dispersion, bunkers/nearMiss, bunker arcs, bilingual speechMeta, WebAudio, frag grenades, Quick Assault, Naval Barrage, and Tactical Crouch passed.');

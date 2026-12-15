@@ -396,7 +396,7 @@ export function createHarbor(scene) {
   tracerAlpha.magFilter=tracerAlpha.minFilter=T.LinearFilter;tracerAlpha.needsUpdate=true;
   const tracerGeo=new T.CylinderGeometry(.019,.004,1,6,1,true);
   const tracerMat=new T.MeshBasicMaterial({color:0xffffff,alphaMap:tracerAlpha,transparent:true,opacity:.92,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,side:T.DoubleSide});
-  const tracerPool=new T.InstancedMesh(tracerGeo,tracerMat,26);
+  const tracerPool=new T.InstancedMesh(tracerGeo,tracerMat,30);
   tracerPool.frustumCulled=false;tracerPool.count=0;tracerPool.renderOrder=3;
   tracerPool.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(tracerPool);
   const tObj=new T.Object3D(),tA=new T.Vector3(),tB=new T.Vector3(),tDir=new T.Vector3(),tEye=new T.Vector3(),tCol=new T.Color();
@@ -504,9 +504,20 @@ export function createHarbor(scene) {
         const bx=p.origin.x+(p.end.x-p.origin.x)*u1,by=p.origin.y+(p.end.y-p.origin.y)*u1,bz=p.origin.z+(p.end.z-p.origin.z)*u1;
         tCount=emitTracer(tCount,ax,ay,az,bx,by,bz,p.head?0xfff6cf:0xffe29e,1.15,1.15);
       }
+      if(s.barrage){
+        for(const shell of s.barrage.shells){
+          if(tCount>=26||s.time<shell.at-.44||s.time>shell.at)continue;
+          const u=Math.max(0,Math.min(1,(s.time-(shell.at-.44))/.44));
+          const u0=Math.max(0,u-.32);
+          const sx=shell.x-16,sy=shell.y+56,sz=shell.z-64;
+          const ax=sx+(shell.x-sx)*u0,ay=sy+(shell.y-sy)*u0,az=sz+(shell.z-sz)*u0;
+          const bx=sx+(shell.x-sx)*u,by=sy+(shell.y-sy)*u,bz=sz+(shell.z-sz)*u;
+          tCount=emitTracer(tCount,ax,ay,az,bx,by,bz,0xffd27a,3.4,2.2);
+        }
+      }
       if(s.phase!=='won'){
         const plane=flight(s.time);
-        for(let a=0;a<4&&tCount<26;a++){
+        for(let a=0;a<4&&tCount<30;a++){
           const period=1.15+a*.27,phase=((s.time*.85+a*.41)%period)/period;
           if(phase>.78)continue;
           const cycle=Math.floor((s.time*.85+a*.41)/period);

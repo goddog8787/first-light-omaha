@@ -4,8 +4,12 @@ import {kits,profile} from './kits.js';
 
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 
+export const waveModifier=w=>w<=1?'vanguard':w===2?'crossfire':w===3?'heavy':'counterattack';
+const modBonus=m=>m==='counterattack'?1.5:m==='crossfire'||m==='heavy'?1.25:1;
+
 export function spawnWave(s,wave=1){
   s.wave=wave;
+  s.waveModifier=waveModifier(wave);
   const infantryPool=[];
   for(let i=0;i<18;i++)infantryPool.push(i);
   const bunkerCount=Math.min(bunkers.length,wave===1?1:wave===2?2:3);
@@ -42,6 +46,7 @@ export function configureAssault(s,seaRush=false){
   s.leadReplied=true;
   s.flareCharge=true;
   s.frags=3;s.grenades=[];s.blasts=[];
+  s.barrageCharge=50;s.barrage=null;s.barragesCalled=0;
   s.assaultStart=seaRush?boatSeconds:26;
   s.health=100;
   s.score=0;
@@ -105,7 +110,7 @@ export function scoreAssaultKill(s,{head=false,bunker=false}){
   else s.streak=1;
   s.streakUntil=s.time+6.5;
   if(s.streak>s.bestStreak)s.bestStreak=s.streak;
-  const mult=Math.min(3,1+(s.streak-1)*.25);
+  const mult=Math.min(3,1+(s.streak-1)*.25)*modBonus(s.waveModifier);
   const base=bunker?250:head?180:100;
   const pts=Math.round(base*mult);
   s.score+=pts;
@@ -122,6 +127,16 @@ export function scoreAssaultKill(s,{head=false,bunker=false}){
 }
 
 export function scoreFragMulti(s,count){
+  if(!s.skirmish||count<1)return null;
+  let pts=0,grantedFlare=false,grantedFrag=false;
+  for(let i=0;i<count;i++){
+    const r=scoreAssaultKill(s,{head:count>=2,bunker:false});
+    if(r){pts+=r.pts;if(r.grantedFlare)grantedFlare=true;if(r.grantedFrag)grantedFrag=true;}
+  }
+  return {pts,streak:s.streak,count,grantedFlare,grantedFrag};
+}
+
+export function scoreBarrageMulti(s,count){
   if(!s.skirmish||count<1)return null;
   let pts=0,grantedFlare=false,grantedFrag=false;
   for(let i=0;i<count;i++){

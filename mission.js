@@ -23,7 +23,8 @@ export function createMission(veteran=false,choice='dawn') {
     lookouts:[],responses:[],allyCue:null,aborted:null,quietUntil:posts.map(()=>0), firedAt:posts.map(()=>-20), defeated:posts.map(()=>Infinity),
     enemyHP:posts.map(()=>2),lastImpact:null,restYaw:[], projectiles:[], breachAt:Infinity,answerAt:-10,retreatAt:Infinity,wallAt:Infinity,gateAt:Infinity,celebrate:0,
     headshots:0,playerKills:0,playerHits:0,bunkersCleared:0,playerTracers:[],lastNearMissAt:-10,nearMissOrigin:null,signaling:false,
-    frags:2,grenades:[],blasts:[],lastFragAt:-10,lastFragKills:0
+    frags:2,grenades:[],blasts:[],lastFragAt:-10,lastFragKills:0,
+    crouch:0,barrageCharge:0,barrage:null,barragesCalled:0,lastBarrageKills:0
   };
 }
 const approach={
@@ -62,8 +63,26 @@ export function clearPath(s,a,b){
   }
   return true;
 }
-const bodyPoint=s=>({x:s.x,y:(s.physicalY??walkingSurface(s.x,s.z))+1.23,z:s.z});
+const bodyPoint=s=>({x:s.x,y:(s.physicalY??walkingSurface(s.x,s.z))+1.23-.42*(s.crouch??0),z:s.z});
 export function originOf(a){return a.bunker?{x:a.x,y:a.y+1.24,z:a.z+.12}:{x:a.x+Math.sin(a.yaw)*.42,y:a.y+1.24,z:a.z+Math.cos(a.yaw)*.42};}
+export function chargeBarrage(s,amount,events){
+  const prev=s.barrageCharge??0;
+  const next=clamp(prev+amount,0,100);
+  s.barrageCharge=next;
+  if(prev<100&&next>=100)events?.push('barrageReady');
+}
+export function barrageTarget(s,yaw=0,pitch=0){
+  const eyeY=(s.physicalY??walkingSurface(s.x,s.z))+1.66-.54*(s.crouch??0);
+  const cp=Math.cos(pitch),dx=Math.sin(yaw)*cp,dy=Math.sin(pitch),dz=Math.cos(yaw)*cp;
+  let tx=s.x+Math.sin(yaw)*28,tz=s.z+Math.cos(yaw)*28;
+  for(let d=10;d<=56;d+=.75){
+    const px=s.x+dx*d,py=eyeY+dy*d,pz=s.z+dz*d;
+    if(py<=walkingSurface(px,pz)){tx=px;tz=pz;break;}
+  }
+  tx=clamp(tx,-extent.x+3,extent.x-3);
+  tz=clamp(tz,4,48);
+  return {x:tx,y:walkingSurface(tx,tz),z:tz};
+}
 // Only the simulation awards support hits. Both renderers read the same short history.
 function damage(s,id,a,head){
   if(Number.isFinite(s.defeated[id]))return false;
@@ -314,7 +333,7 @@ function battle(s,input,events){
     }
     p.processed=true;
     if(!clearPath(s,p.origin,target))continue;
-    const amount=Math.min(s.health,(p.burst?8:14)*(input.steady?.5:1));
+    const amount=Math.min(s.health,(p.burst?8:14)*(input.steady?.5:1)*(1-.25*(s.crouch??0)));
     s.lastHit=s.time;s.health=Math.max(0,s.health-amount);s.shake=input.steady?.2:.37;
     s.hits.push({at:s.time,origin:p.origin,source:p.id,x:s.x,z:s.z,amount});events.push('incoming');
     reactNearby(s,s,-1);
@@ -351,7 +370,7 @@ function capture(s,events) {
 export function spreadCone(s){
   const moveComp=Math.max(0,(s.moveSpread??0)-.03);
   const sprayComp=Math.max(0,(s.shotBloom??0)-.16)*.75;
-  const eff=clamp((moveComp+sprayComp)*(1-.94*(s.aim??0)),0,1);
+  const eff=clamp((moveComp+sprayComp)*(1-.94*(s.aim??0))*(1-.42*(s.crouch??0)),0,1);
   const maxRad=s.kit.id==='swift'?.064:s.kit.id==='frost'?.094:.076;
   return eff*maxRad;
 }
@@ -371,14 +390,15 @@ export function step(s,dt,input) {
   }
   while(s.playerTracers?.length&&s.time-s.playerTracers[0].at>.35)s.playerTracers.shift();
   while(s.hits.length&&s.time-s.hits[0].at>=hitLife)s.hits.shift();
-  while(s.blasts?.length&&s.time-s.blasts[0].at>2.4)s.blasts.shift();
+  while(s.blasts?.length&&s.time-s.blasts[0].at>3.3)s.blasts.shift();
   if(s.phase==='boat'||s.recover>0)updateLookouts(s,dt,beachSurface,null,null);
   if(s.recover>0){
     s.signaling=false;
     s.recover=Math.max(0,s.recover-dt);
     if(s.recover===0){
       Object.assign(s,s.checkpoint);s.physicalY=walkingSurface(s.x,s.z);
-      s.jumpHeight=s.jumpSpeed=s.reloadUntil=s.aim=s.moveSpread=s.shotBloom=s.spread=0;s.ammo=s.kit.capacity;s.grounded=true;
+      s.jumpHeight=s.jumpSpeed=s.reloadUntil=s.aim=s.moveSpread=s.shotBloom=s.spread=s.crouch=0;s.ammo=s.kit.capacity;s.grounded=true;
+      s.barrage=null;
       if(s.grenades)s.grenades.length=0;
       s.physics?.regroup(s);s.health=90;s.nextVolley=s.time+5;s.hits.length=0;
       s.nextBurst=s.time+4;
@@ -389,7 +409,7 @@ export function step(s,dt,input) {
   }
   s.signaling=Boolean(input.act&&(s.phase==='boat'||(s.phase==='gate'&&onObjective(s)&&!Number.isFinite(s.breachAt))||(s.phase==='convoy'&&['reply','buoy','light','trim','guide'].includes(s.convoy?.task))));
   if(s.phase==='boat'){
-    s.moveSpread=s.shotBloom=s.spread=0;
+    s.moveSpread=s.shotBloom=s.spread=s.crouch=0;
     const eye=passengerEye(s,false);s.x=eye.x;s.z=eye.z;
     advanceSquad(s);
     if(s.time>=2.5&&!s.leadReplied){
@@ -407,6 +427,52 @@ export function step(s,dt,input) {
   }
   if(input.flare&&s.flareCharge){
     s.flareCharge=false;s.flareAt=s.time;s.flareX=s.x;s.flareZ=s.z+9;events.push('lightUp');
+  }
+  if(input.barrage&&(s.barrageCharge??0)>=100&&!s.barrage){
+    const tgt=barrageTarget(s,input.yaw??0,input.pitch??0);
+    s.barrageCharge=0;s.barragesCalled=(s.barragesCalled??0)+1;
+    const offs=[[-3.4,-1.8,1.15],[3.2,1.1,1.58],[.3,3.3,2.02]];
+    s.barrage={
+      x:tgt.x,y:tgt.y,z:tgt.z,calledAt:s.time,
+      shells:offs.map(([ox,oz,delay])=>{
+        const sx=clamp(tgt.x+ox,-extent.x+1.5,extent.x-1.5);
+        const sz=clamp(tgt.z+oz,2,50);
+        return {x:sx,y:walkingSurface(sx,sz),z:sz,at:s.time+delay,whistled:false,hit:false};
+      })
+    };
+    events.push('barrageCalled');
+  }
+  if(s.barrage){
+    for(const shell of s.barrage.shells){
+      if(!shell.whistled&&s.time>=shell.at-.48){shell.whistled=true;events.push('barrageWhistle');}
+      if(!shell.hit&&s.time>=shell.at){
+        shell.hit=true;
+        const water=shell.z<0&&deckHeight(shell.x,shell.z)===null;
+        s.blasts??=[];s.blasts.push({x:shell.x,y:shell.y,z:shell.z,at:s.time,water,heavy:true,scale:1.85});
+        events.push('barrageImpact');
+        let bKills=0;
+        for(let i=0;i<posts.length;i++){
+          if(Number.isFinite(s.defeated[i]))continue;
+          const a=soldier(s,i,beachSurface);
+          if(!a.visible)continue;
+          const dist=Math.hypot(a.x-shell.x,(a.drawZ??a.z)-shell.z,(a.y+1.0)-shell.y);
+          if(dist<=(a.bunker?10.5:9.5)){
+            if(damage(s,i,a,true)){
+              bKills++;s.playerKills=(s.playerKills??0)+1;
+              if(i>=bunkerStart){s.bunkersCleared=(s.bunkersCleared??0)+1;events.push('bunkerCleared');}
+            }
+          }
+        }
+        if(bKills>0){
+          s.lastBarrageKills=bKills;
+          s.lastImpact={x:shell.x,y:shell.y+1.2,z:shell.z,head:bKills>=2,defeated:true,at:s.time};
+          events.push('barrageKill');
+        }
+        const pd=Math.hypot(s.x-shell.x,s.z-shell.z);
+        if(pd<36)s.shake=Math.max(s.shake,Math.min(.78,1.85/(1+pd*.18)));
+      }
+    }
+    if(s.time>s.barrage.calledAt+3.1)s.barrage=null;
   }
   if(input.frag&&(s.frags??0)>0&&s.time-(s.lastFragAt??-10)>.7){
     s.frags--;s.lastFragAt=s.time;
@@ -461,6 +527,7 @@ export function step(s,dt,input) {
         if(fragKills>0){
           s.lastFragKills=fragKills;
           s.lastImpact={x:g.x,y:g.y+1,z:g.z,head:fragKills>=2,defeated:true,at:s.time};
+          if(!s.barrage)chargeBarrage(s,Math.min(75,fragKills*30),events);
           events.push('fragKill');
         }
         const pd=Math.hypot(s.x-g.x,s.z-g.z);
@@ -473,10 +540,13 @@ export function step(s,dt,input) {
   if(s.reloadUntil&&s.time>=s.reloadUntil){s.ammo=s.kit.capacity;s.reloadUntil=0;}
   if(!s.reloadUntil&&s.ammo<s.kit.capacity&&(input.reload||(!s.ammo&&input.fire))){s.reloadUntil=s.time+s.kit.refill;events.push('refillStart');}
   s.aim+=((input.aim&&!s.reloadUntil?1:0)-s.aim)*(1-Math.exp(-dt*16));
-  const speed=(input.steady||input.aim?2.4:4.15)*(water?.74:1);
+  const wantCrouch=!input.jump&&Boolean(input.crouch)&&s.grounded;
+  s.crouch=clamp((s.crouch??0)+((wantCrouch?1:0)-(s.crouch??0))*(1-Math.exp(-dt*12)),0,1);
+  const speed=(input.steady||input.aim?2.4:4.15)*(water?.74:1)*(1-.34*s.crouch);
   s.move=Math.min(1,Math.hypot(input.x,input.z));
   movePlayer(s,input.x*speed*dt,input.z*speed*dt,dt,input.jump);
-  const moveTarget=clamp(((s.move*.78*(input.steady?.52:1))+(s.grounded?0:.45))*(1-.90*s.aim),0,1);
+  if(!s.grounded)s.crouch=clamp((s.crouch??0)-dt*8,0,1);
+  const moveTarget=clamp(((s.move*.78*(input.steady?.52:1))+(s.grounded?0:.45))*(1-.90*s.aim)*(1-.42*s.crouch),0,1);
   const moveRate=moveTarget>s.moveSpread?9.2:(s.aim>.35?14:input.steady?9.5:6.8);
   s.moveSpread+=(moveTarget-s.moveSpread)*(1-Math.exp(-dt*moveRate));
   s.shotBloom*=Math.exp(-dt*5.2);
@@ -485,7 +555,7 @@ export function step(s,dt,input) {
     s.ammo--;
     s.flashAt=s.time;s.shots++;events.push('returnFire');
     if(!s.ammo)events.push('emptyChime');
-    const eye={...bodyPoint(s),y:(s.physicalY??walkingSurface(s.x,s.z))+1.66};
+    const eye={...bodyPoint(s),y:(s.physicalY??walkingSurface(s.x,s.z))+1.66-.54*(s.crouch??0)};
     const yaw=input.yaw??0,pitch=input.pitch??0;
     const cone=spreadCone(s);
     let shotYaw=yaw,shotPitch=pitch;
@@ -516,12 +586,13 @@ export function step(s,dt,input) {
       if(defeated){
         s.playerKills=(s.playerKills??0)+1;
         if(target>=bunkerStart){s.bunkersCleared=(s.bunkersCleared??0)+1;events.push('bunkerCleared');}
+        if(!s.barrage)chargeBarrage(s,target>=bunkerStart?55:head?50:35,events);
       }
       events.push(head?'headHit':defeated?'finishHit':'bodyHit');
     }
     else if(nearMiss>=0)s.quietUntil[nearMiss]=s.time+(s.veteran?1.23:1.9);
     const kick=s.kit.id==='swift'?.14:s.kit.id==='frost'?.22:.18;
-    s.shotBloom=Math.min(.48,s.shotBloom+kick*(1-.72*s.aim));
+    s.shotBloom=Math.min(.48,s.shotBloom+kick*(1-.72*s.aim)*(1-.28*s.crouch));
     s.spread=clamp(s.moveSpread+s.shotBloom,0,1);
   }
   advanceSquad(s);
@@ -545,7 +616,7 @@ export function step(s,dt,input) {
   const current=objective(s);
   if(current&&onObjective(s)&&!current.seconds){
     s.waypoint++;
-    if(current.label==='wreckName'&&!s.supplied){s.supplied=true;s.flareCharge=true;s.frags=Math.min(3,(s.frags??0)+1);s.ammo=s.kit.capacity;s.health=Math.min(100,s.health+30);s.reloadUntil=0;events.push('resupply');}
+    if(current.label==='wreckName'&&!s.supplied){s.supplied=true;s.flareCharge=true;s.frags=Math.min(3,(s.frags??0)+1);s.ammo=s.kit.capacity;s.health=Math.min(100,s.health+30);s.reloadUntil=0;events.push('resupply');chargeBarrage(s,40,events);}
     else events.push(current.label==='surfName'?(s.leadReplied?'ellisSurf':'lostSurf'):'ridgeCall');
     return events;
   }

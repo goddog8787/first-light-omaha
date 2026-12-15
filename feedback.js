@@ -19,7 +19,7 @@ export function recoil(s,view,dt,fired,quiet){
   const r=s.recoil??={up:0,side:0,lag:0,cross:0,tail:0,y:0,x:0,roll:0};
   if(fired){
     const phase=s.shots*2.39+.31;
-    const power=k.kick*(1-.29*s.aim)*(quiet?.25:1)*(.99+.045*Math.sin(phase*1.31));
+    const power=k.kick*(1-.29*s.aim)*(1-.32*(s.crouch??0))*(quiet?.25:1)*(.99+.045*Math.sin(phase*1.31));
     const lift=.119*power,side=k.sway*power*(.22+Math.sin(phase));
     r.up+=lift*.78;r.tail+=lift*.22;r.lag+=lift;
     r.side+=side;r.cross+=side;
@@ -91,7 +91,7 @@ export function handMotion(s,quiet){
 // Cosmetic scene contacts never change the simulation or the hit marker.
 export function scenery(s,yaw,pitch){
   if(s.lastImpact?.at===s.flashAt)return null;
-  const eye={x:s.x,y:(s.physicalY??deckHeight(s.x,s.z)??beachSurface(s.x,s.z))+1.66,z:s.z};
+  const eye={x:s.x,y:(s.physicalY??deckHeight(s.x,s.z)??beachSurface(s.x,s.z))+1.66-.54*(s.crouch??0),z:s.z};
   const dir={x:Math.sin(yaw)*Math.cos(pitch),y:Math.sin(pitch),z:Math.cos(yaw)*Math.cos(pitch)};
   const at=d=>({x:eye.x+dir.x*d,y:eye.y+dir.y*d,z:eye.z+dir.z*d});
   const limit=68;

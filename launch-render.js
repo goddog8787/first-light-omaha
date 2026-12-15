@@ -337,9 +337,10 @@ export function createLaunches(scene,ready,onFailure){
       const gYaw=a.yaw+gChaos*(chaos(i+239)-.5)*.14*(1-a.raised);
       const gBrace=a.brace*(1-a.fall)+gChaos*(.06+.18*chaos(i+223));
       const gHead=(1-a.fall)*a.head+gChaos*.15*Math.sin(time*(.9+chaos(i+251))+i*2.1);
+      const hitFlash=state.lastImpact?.id===i&&time-state.lastImpact.at>=0&&time-state.lastImpact.at<.22?1-(time-state.lastImpact.at)/.22:0;
       infantry.add(camera,a.x,y+.165*a.fall,a.drawZ,gYaw,roll,
         (.08-.09*a.raised-.12*a.firing)*(1-a.fall)-.29*a.recoil,1.67+.065*Math.sin(i*7.7),feet?.phase??(time*(6.4+.7*Math.sin(i*1.4))+i),a.pace,gBrace,
-        gHead,170+i,true,a.firing,0,.47*a.recoil+(1-a.fall)*a.crouch,(1-a.fall)*a.breath,0,a.raised,feet,a.fall);
+        gHead,170+i,true,a.firing,0,.47*a.recoil+(1-a.fall)*a.crouch,(1-a.fall)*a.breath,0,a.raised,feet,a.fall,hitFlash);
     });
     if(silhouettes.visible){silhouettes.instanceMatrix.needsUpdate=true;silhouettes.geometry.attributes.portrait.needsUpdate=true;}
     infantry.end();wakes.end();

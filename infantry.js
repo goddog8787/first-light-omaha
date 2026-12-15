@@ -342,7 +342,7 @@ export function createInfantry(scene,ready,onFailure) {
       shade.count=0;for(const m of batches)m.count=0;
       for(const m of equipment)m.count=0;
     },
-    add(camera,x,y,z,yaw,roll,pitch,height,phase,pace,brace,head,seed,german=false,firing=0,aboard=0,crouch=0,breath=0,low=0,aim=0,feet=null,fall=0){
+    add(camera,x,y,z,yaw,roll,pitch,height,phase,pace,brace,head,seed,german=false,firing=0,aboard=0,crouch=0,breath=0,low=0,aim=0,feet=null,fall=0,hitFlash=0){
       if(!readyForFrames)return;
       const distance=(camera.position.x+x)**2+(camera.position.z-z)**2;
       // Fade the entire instance, including props, when the camera enters a body.
@@ -445,6 +445,7 @@ export function createInfantry(scene,ready,onFailure) {
       const value=.78+.28*(.5+.5*Math.cos(seed*3.4));
       if(german)color.setRGB(value*.95,value*.98,value);
       else color.setRGB(value,value*(.978+.018*Math.sin(seed)),value*.96);
+      if(hitFlash>0){color.r=Math.min(1.38,color.r+hitFlash*.38);color.g=Math.min(1.25,color.g+hitFlash*.20);}
       m.setColorAt(i,color);
       m.geometry.attributes.movement.setXYZW(i,phase,pace,brace,head);
     },

@@ -264,7 +264,8 @@ export function createWeather(scene,cloud){
       }
       for(let i=0;i<(ultra?20:9);i++){
         const u=frac(t*.116+hash(i+145)),x=hash(i+33)*108-54+u*8,z=-16+hash(i)*15+u*3;
-        puff(x,waveHeight(x,z,t)+.27,z,4+u*8,.7+u*1.2,.06,.78*dim,.85*dim,.88*dim,.155*Math.sin(u*3.14),3.1+hash(i));
+        const warmFog=night?.85:1.04;
+        puff(x,waveHeight(x,z,t)+.27,z,4+u*8,.7+u*1.2,.06,.78*dim*warmFog,.85*dim,.88*dim*(night?1:.90),.155*Math.sin(u*3.14),3.1+hash(i));
       }
       for(const b of sceneBeats(s).live){
         if(b.age>1.5)continue;
@@ -312,18 +313,32 @@ export function createWeather(scene,cloud){
           }
         }
       }
-      // Ballistic blast clods & water plumes from detonated Mk II frags.
+      // Red/amber marking flare smoke for active naval barrage.
+      if(s.barrage&&!calm){
+        const ba=t-s.barrage.calledAt;
+        if(ba>=0&&ba<2.4){
+          const fade=Math.min(1,ba*4)*Math.max(0,1-ba/2.4);
+          puff(s.barrage.x,s.barrage.y+.25,s.barrage.z,2.4,1.6,t,1,.36,.12,.55*fade,1);
+          for(let i=0;i<12;i++){
+            const mu=frac(t*.62+i/12);
+            puff(s.barrage.x+Math.sin(t*2+i)*.45+mu*1.4,s.barrage.y+.3+mu*5.2,s.barrage.z+Math.cos(i*2.4)*.45,
+              .9+mu*2.2,1.1+mu*2.5,t*.4+i,1,.34*dim,.14*dim,(1-mu)*Math.min(1,mu*6)*.72*fade,3.1+i*.04);
+          }
+        }
+      }
+      // Ballistic blast clods & water plumes from detonated Mk II frags and naval barrage shells.
       for(const b of s.blasts??[]){
-        const age=t-b.at;
-        if(age<0||age>1.45)continue;
-        const life=1-age/1.45,by0=b.y??ground(b.x,b.z);
-        for(let i=0;i<(ultra?24:14);i++){
-          const ang=i*2.39996+b.at*5,hSpeed=2.2+(i%5)*1.15,v0=5.8+(i%4)*1.5;
+        const age=t-b.at,life=b.heavy?2.1:1.45,sc=b.heavy?1.65:1;
+        if(age<0||age>life)continue;
+        const lifeFade=1-age/life,by0=b.y??ground(b.x,b.z);
+        const cnt=b.heavy?(ultra?36:22):(ultra?24:14);
+        for(let i=0;i<cnt;i++){
+          const ang=i*2.39996+b.at*5,hSpeed=(2.2+(i%5)*1.15)*sc,v0=(5.8+(i%4)*1.5)*sc;
           const cx=b.x+Math.cos(ang)*hSpeed*age,cz=b.z+Math.sin(ang)*hSpeed*age;
           const cy=Math.max(by0-.15,by0+v0*age-4.9*age*age);
           const c=b.water?(.86+.08*(i%2)):(.28+.18*(i%3));
-          puff(cx,cy,cz,b.water?.38:.24,b.water?.52:.26,age*8+i,
-            c*dim,c*(b.water?.96:.78)*dim,c*(b.water?1.04:.62)*dim,life*(b.water?.68:.78),b.water?0:2);
+          puff(cx,cy,cz,(b.water?.38:.24)*sc,(b.water?.52:.26)*sc,age*8+i,
+            c*dim,c*(b.water?.96:.78)*dim,c*(b.water?1.04:.62)*dim,lifeFade*(b.water?.68:.78),b.water?0:2);
         }
       }
     }

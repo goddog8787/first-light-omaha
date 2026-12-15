@@ -439,6 +439,48 @@ export function crossingAudio(ctx,noise){
       if(n>=3)tones.push([1760,.36,.032]);
       ring(now,0,tones);
     },
+    barrageReady(){
+      const now=ctx.currentTime;
+      ring(now,0,[[660,.16,.055],[990,.28,.065],[1320,.34,.04]]);
+    },
+    barrageCall(){
+      const now=ctx.currentTime;
+      texture(now,.16,.11,2600,1200,.095,2.2,.003);
+      ring(now,.16,[[1040,.04,.028],[1480,.06,.024]]);
+      for(const d of [.22,.36,.51]){
+        thump(now+d,-.12,48,19,.34,.22);
+        texture(now+d,-.12,.68,260,68,.24,.65,.025);
+      }
+    },
+    barrageWhistle(pan=0){
+      const now=ctx.currentTime;
+      texture(now,pan,.46,1900,390,.14,4.2,.06);
+      const osc=ctx.createOscillator(),env=ctx.createGain();
+      const lr=ctx.createStereoPanner?.()??ctx.createGain();
+      if(lr.pan)lr.pan.value=Math.max(-1,Math.min(1,pan));
+      osc.type='sine';osc.frequency.setValueAtTime(920,now);
+      osc.frequency.exponentialRampToValueAtTime(280,now+.46);
+      env.gain.setValueAtTime(.0001,now);
+      env.gain.exponentialRampToValueAtTime(.045,now+.12);
+      env.gain.exponentialRampToValueAtTime(.0001,now+.46);
+      osc.connect(env).connect(lr).connect(mix);
+      osc.onended=()=>{osc.disconnect();env.disconnect();lr.disconnect();};
+      osc.start(now);osc.stop(now+.47);
+    },
+    barrageImpact(pan=0,d=14,water=false){
+      const now=ctx.currentTime;
+      thump(now,pan,42,14,.55,Math.min(.78,1.25/(1+.035*d)));
+      impact(now,pan,Math.min(1.2,1.65/(1+.04*d)),water);
+      if(d<18)ring(now+.03,0,[[1680,.55,.038]]);
+    },
+    crouchCloth(down=true){
+      texture(ctx.currentTime,0,.12,down?520:380,down?280:640,.055,1.1,.02);
+    },
+    photoShutter(){
+      const now=ctx.currentTime;
+      texture(now,0,.045,3200,900,.095,1.4,.002);
+      ring(now+.035,0,[[2100,.04,.045],[3600,.03,.025]]);
+    },
     lampClick(pulseOn=true,lockFraction=0){
       const now=ctx.currentTime;
       ring(now,-.08,[[pulseOn?1420:1120,.03,.03],[480+360*lockFraction,.09,.018]]);

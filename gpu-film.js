@@ -94,6 +94,12 @@ fn haze(uv:vec2f)->vec3f{return textureSampleLevel(glow,linearSampler,uv,0.).rgb
     let halo=exp(-sunDist*sunDist*6.5)*.16;
     c+=(shaft*.062+vec3f(halo))*rayTint*p.sunVis*(1.-p.night*.42)*(vec3f(1.)-clamp(c,vec3f(0.),vec3f(1.))*.55);
   }
+  if(p.sunVis>.01 || p.blastPulse>.05){
+    let hOff=vec2f(18./max(1.,p.size.x),0.);
+    let streak=(haze(clamp(uv+hOff,vec2f(.002),vec2f(.998)))+haze(clamp(uv-hOff,vec2f(.002),vec2f(.998))))*.5;
+    let stTint=mix(vec3f(1.,.78,.44),vec3f(.56,.74,1.),p.night);
+    c+=streak*stTint*(.18*p.sunVis+.26*min(1.,p.blastPulse));
+  }
   if(p.lowPulse>.01){
     c=mix(c,c*vec3f(1.12,.72,.68),smoothstep(.45,1.85,edge)*p.lowPulse*.40);
   }
@@ -182,7 +188,8 @@ export function gpuFilm(container,source){
       const suppress=(!calm&&nmAge>=0&&nmAge<.72)?Math.pow(1-nmAge/.72,1.6):0;
       const aimFocus=s.aim??0;
       const lb=s.blasts?.at(-1),bAge=lb?s.time-lb.at:9;
-      const blastPulse=(!calm&&bAge>=0&&bAge<.42)?Math.pow(1-bAge/.42,1.5):0;
+      const bDur=lb?.heavy?.66:.42;
+      const blastPulse=(!calm&&bAge>=0&&bAge<bDur)?Math.pow(1-bAge/bDur,1.4)*(lb?.heavy?1.25:1):0;
       params.set([w,h,calm?0:s.time,+!!s.night,calm?0:b.wet,calm?0:b.shock,calm?0:b.flash,quality==='auto'?.12:.22,low,hitPulse,suppress,aimFocus,sunScreen?sunScreen.x:.5,sunScreen?sunScreen.yGPU:.5,(!calm&&sunScreen)?sunScreen.vis:0,blastPulse]);
       const q=device.queue;
       q.writeBuffer(buffer,0,params);

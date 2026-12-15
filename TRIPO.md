@@ -58,3 +58,11 @@ High and Ultra stream seven sets of source geometry and material maps after the 
 | Wire | 14,060 | 1536 | 768 |
 
 The aircraft and particle effects are procedural. The game's shared clock synchronizes each flyover with a stereo engine pass. Run `node tests/surfaces.mjs` to verify the packed index buffers, bow clearance and texture containers.
+
+## Tripo 3D Lab · Interactive Showcase
+
+Open **Tripo 3D Lab** directly from the title screen to inspect all 10 runtime Tripo GLB models in a dedicated WebGL2 PBR turntable stage before deploying:
+
+- **Full cast coverage**: `ally-detail` / `ally`, `guard-detail` / `guard` (with normal maps & baked AO), `craft`, `tank`, `car`, `mortar`, `wire`, `bags`, `steel`, and `teeth`.
+- **LOD & inspection fidelity**: Automatically hides the `Distant` sub-mesh on multi-LOD models so close-up triangle/vertex telemetry and wireframe view reflect pure high-detail geometry.
+- **Interactive studio controls**: Orbit/drag & scroll/pinch zoom, auto-turntable toggle, wireframe overlay, 3 lighting rigs (**Dawn**, **Moonlight**, **Studio**), bilingual EN/ZH captions, Armory deep-link, and deterministic WebGL resource disposal on dialog close.

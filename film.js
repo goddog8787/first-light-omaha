@@ -93,6 +93,12 @@ export function createFilm(renderer){
         float halo=exp(-sunDist*sunDist*6.5)*.16;
         c+=(shaft*.065+halo)*rayTint*sun.z*(1.-night*.42)*(1.-clamp(c,0.,1.)*.55);
       }
+      if(sun.z>.01||blastPulse>.05){
+        vec2 hOff=vec2(18./max(1.,size.x),0.);
+        vec3 streak=(glowSample(clamp(uv+hOff,vec2(.002),vec2(.998)))+glowSample(clamp(uv-hOff,vec2(.002),vec2(.998))))*.5;
+        vec3 stTint=mix(vec3(1.,.78,.44),vec3(.56,.74,1.),night);
+        c+=streak*stTint*(.18*sun.z+.26*min(1.,blastPulse));
+      }
       c+=glint+effect.w*vec3(.135,.101,.058);
       if(lowPulse>.01){
         c=mix(c,c*vec3(1.12,.72,.68),smoothstep(.45,1.85,edge)*lowPulse*.42);
@@ -132,7 +138,8 @@ export function createFilm(renderer){
       const suppress=(!calm&&nmAge>=0&&nmAge<.72)?Math.pow(1-nmAge/.72,1.6):0;
       const aimFocus=s.aim??0;
       const lb=s.blasts?.at(-1),bAge=lb?s.time-lb.at:9;
-      const blastPulse=(!calm&&bAge>=0&&bAge<.42)?Math.pow(1-bAge/.42,1.5):0;
+      const bDur=lb?.heavy?.66:.42;
+      const blastPulse=(!calm&&bAge>=0&&bAge<bDur)?Math.pow(1-bAge/bDur,1.4)*(lb?.heavy?1.25:1):0;
       uniforms.combat.value.set(hitPulse,suppress,aimFocus,blastPulse);
       uniforms.sun.value.set(sunScreen?sunScreen.x:.5,sunScreen?sunScreen.yGL:.5,(!calm&&sunScreen)?sunScreen.vis:0);
       renderer.copyFramebufferToTexture(frame);

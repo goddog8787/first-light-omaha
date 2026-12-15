@@ -13,7 +13,7 @@ import {sectorOrder,pier,wire,structures} from './harbor-layout.js';
 import {getText,speechMeta} from './omaha-text.js';
 import {createCanvas} from './beach-fallback.js';
 import {createGyro} from './gyro.js';
-import {configureAssault,spawnWave,waveRemaining,skipCrossing,switchKit,scoreAssaultKill,scoreFragMulti,aimAssistDelta} from './skirmish.js';
+import {configureAssault,spawnWave,waveRemaining,skipCrossing,switchKit,scoreAssaultKill,scoreFragMulti,scoreBarrageMulti,aimAssistDelta} from './skirmish.js';
 
 const boatPace=1.95;
 const ui=Object.fromEntries([...document.querySelectorAll('[id]')].map(el=>[el.id,el]));
@@ -42,8 +42,8 @@ const keys=new Set(),held=[];
 const camera={x:0,y:1.64,z:-63,yaw:0,pitch:0,fov:63};
 let renderer=null,mode='title',state=null,mobile=coarse,pending=false,gesture=false,gpuPromise=null,gpuDisabled=false;
 let before=0,noticeUntil=0,openingBeat=-1,statsAt=0,heartbeatAt=0,lookDrag=null,stick={x:0,z:0},touchAct=false,touchSteady=false,touchFire=false,mouseFire=false;
-let aimed=false,mouseAim=false,firePress=false,jumpPress=false,reloadPress=false,flarePress=false,fragPress=false;
-let wasAimed=false,wasBreath=false,feedRows=[];
+let aimed=false,mouseAim=false,firePress=false,jumpPress=false,reloadPress=false,flarePress=false,fragPress=false,barragePress=false,crouched=false,pendingPhoto=false;
+let wasAimed=false,wasBreath=false,feedRows=[],tripoLab=null,tripoPromise=null,lastSummary=null;
 let audio=null,noise=null,lastGyro='',soundscape=null;
 let pendingSpeech=null,activePriority=0,toastUntil=0,cardUntil=0,lastCardPhase='',shownBoatCard=false;
 let playedBoatSoon=false,playedShermanNear=false,lastBreachSec=99,lastConvoyIndex=0,lastCableTick=0,lastLampPulse=false;
@@ -198,6 +198,7 @@ function updateSettings(){
   if(ui.chPreviewReticle){ui.chPreviewReticle.dataset.style=options.crosshair;ui.chPreviewReticle.dataset.color=options.crosshairColor;}
   ui.gyroStatus.textContent=lastGyro?t(lastGyro):'';
   syncMute();
+  tripoLab?.refresh(t);
 }
 function syncMute(){
   ui.muteHud.setAttribute('aria-pressed',String(!options.sound));
@@ -325,7 +326,7 @@ function moveLook(dx,dy){
   turn(dx*gain,dy*gain);
 }
 function resetInput(){
-  aimed=mouseAim=firePress=jumpPress=reloadPress=flarePress=fragPress=wasAimed=wasBreath=false;keys.clear();touchAct=touchSteady=touchFire=mouseFire=false;lookDrag=null;
+  aimed=mouseAim=firePress=jumpPress=reloadPress=flarePress=fragPress=barragePress=pendingPhoto=wasAimed=wasBreath=false;keys.clear();touchAct=touchSteady=touchFire=mouseFire=false;lookDrag=null;
   for(const clear of held)clear();
   stick={x:0,z:0};ui.stick.firstElementChild.style.transform='';
 }
@@ -442,12 +443,15 @@ function begin(userGesture,assault=false){
   pendingSpeech=null;activePriority=0;toastUntil=0;cardUntil=0;lastCardPhase='';shownBoatCard=false;
   playedBoatSoon=false;playedShermanNear=false;lastBreachSec=99;lastConvoyIndex=0;lastCableTick=0;lastLampPulse=false;
   landingAlignUntil=0;liveFps=0;prevRenderAt=0;lastPipCap=0;lastPipAmmo=-1;fovKick=sprintFov=0;
-  wasAimed=wasBreath=false;fragPress=false;feedRows=[];renderKillFeed();
+  wasAimed=wasBreath=crouched=false;fragPress=barragePress=false;feedRows=[];renderKillFeed();
   delete ui.hud.dataset.scope;delete ui.hud.dataset.breath;
   ui.chapterCard.hidden=true;delete ui.chapterCard.dataset.show;
   ui.arrival.hidden=true;
   ui.tacticalToast.hidden=true;ui.braceBadge.hidden=true;ui.flareBadge.hidden=true;ui.reloadRing.hidden=true;
   ui.skipBoat.hidden=true;ui.swapKit.hidden=true;ui.ammoPips.hidden=true;ui.streakHud.hidden=true;ui.fragHud.hidden=true;
+  if(ui.barrageHud)ui.barrageHud.hidden=true;
+  if(ui.crouch)ui.crouch.hidden=true;
+  if(ui.barrage)ui.barrage.hidden=true;
   ui.spoken.hidden=true;ui.spoken.dataset.live='false';ui.spokenTag.textContent='';ui.spokenLine.textContent='';
   // Start transfers before physics initialization, Canvas setup and the first WebGL frame.
   if(!gpuDisabled)warmAssets(true);
@@ -494,11 +498,14 @@ function menu(){
   if(ui.paused.open)ui.paused.close();if(ui.result.open)ui.result.close();
   resetInput();state?.physics?.dispose();state=null;renderer?.dispose();renderer=null;
   delete ui.app.dataset.cinema;fovKick=sprintFov=0;
-  wasAimed=wasBreath=false;fragPress=false;feedRows=[];renderKillFeed();
+  wasAimed=wasBreath=crouched=false;fragPress=barragePress=false;feedRows=[];renderKillFeed();
   delete ui.hud.dataset.scope;delete ui.hud.dataset.breath;
   if(ui.compassThreats)for(const b of ui.compassThreats.children)b.style.opacity=0;
   ui.chapterCard.hidden=true;ui.tacticalToast.hidden=true;ui.braceBadge.hidden=true;ui.flareBadge.hidden=true;ui.reloadRing.hidden=true;
   ui.skipBoat.hidden=true;ui.swapKit.hidden=true;ui.ammoPips.hidden=true;ui.streakHud.hidden=true;ui.fragHud.hidden=true;
+  if(ui.barrageHud)ui.barrageHud.hidden=true;
+  if(ui.crouch)ui.crouch.hidden=true;
+  if(ui.barrage)ui.barrage.hidden=true;
   ui.spoken.hidden=true;ui.spoken.dataset.live='false';
   setMode('title');ui.play.focus();
 }
@@ -506,9 +513,16 @@ function time(value){
   return String(Math.floor(value/60)).padStart(2,'0')+':'+String(Math.floor(value%60)).padStart(2,'0');
 }
 function finish(){
+  crouched=false;barragePress=false;
+  if(ui.barrageHud)ui.barrageHud.hidden=true;
+  if(ui.crouch)ui.crouch.hidden=true;
+  if(ui.barrage)ui.barrage.hidden=true;
+  if(ui.cardStatus)ui.cardStatus.hidden=true;
   resetInput();setMode('done');if(document.pointerLockElement)document.exitPointerLock();
   delete ui.app.dataset.cinema;
-  ui.resultTime.textContent=time(state.skirmish?Math.max(0,state.time-(state.assaultStart??26)):state.time);
+  const elapsedSec=state.skirmish?Math.max(0,state.time-(state.assaultStart??26)):state.time;
+  const accStr=state.shots?Math.round(((state.playerHits??0)/state.shots)*100)+'%':'—';
+  ui.resultTime.textContent=time(elapsedSec);
   ui.resultShots.textContent=String(state.shots);
   ui.resultRegroups.textContent=String(state.regroups);
   if(state.skirmish){
@@ -529,8 +543,15 @@ function finish(){
     const gradeKey=(state.wave??1)>=4?'gradeS':(state.wave??1)>=3?'gradeA':(state.wave??1)>=2?'gradeB':'gradeC';
     ui.gradeValue.textContent=t(gradeKey);
     ui.resultHeadshots.textContent=String(state.headshots??0);
-    ui.resultAccuracy.textContent=state.shots?Math.round(((state.playerHits??0)/state.shots)*100)+'%':'—';
+    ui.resultAccuracy.textContent=accStr;
     ui.resultBunkers.textContent=String(state.bunkersCleared??0);
+    if(ui.chapterOneTeaser){
+      ui.chapterOneTeaser.hidden=false;
+      ui.c1Eyebrow.textContent=t('chapterOneEyebrow');
+      ui.c1Title.textContent=t('chapterOneAssaultTitle');
+      ui.c1Body.textContent=t('chapterOneAssaultBody');
+    }
+    lastSummary={skirmish:true,expired:false,veteran:state.veteran,wave:state.wave??1,score:state.score??0,time:time(elapsedSec),shots:state.shots,regroups:state.regroups,headshots:state.headshots??0,acc:accStr,bunkers:String(state.bunkersCleared??0),barrages:state.barragesCalled??0,grade:t(gradeKey),stars:0};
     wash(.11,.84,370);show(ui.result);
     return;
   }
@@ -540,6 +561,7 @@ function finish(){
   ui.endingText.textContent=t(state.expired?'lateStory':state.leadReplied?'lampEnding':'harborEnding',{n:state.delivered});
   const awards=[['earlyStar',state.leadReplied],['beamStar',state.convoy?.clean===3],['cleanStar',state.regroups===0]];
   ui.honours.hidden=ui.record.hidden=ui.gradeRow.hidden=ui.combatStats.hidden=state.expired;
+  let gradeLabel='gradeC',earned=0;
   if(!state.expired){
     const slot='first-light-best-'+(state.veteran?'veteran':'regular');
     let best=state.time;
@@ -549,14 +571,23 @@ function finish(){
       localStorage.setItem(slot,String(best));
     }catch{}
     ui.record.textContent=t(state.veteran?'expert':'regular')+' · '+t('personalBest',{time:time(best)});
-    const earned=awards.filter(([,ok])=>ok).length;
+    earned=awards.filter(([,ok])=>ok).length;
     const bunkersCount=state.bunkersCleared??0;
-    const gradeKey=earned===3&&state.regroups===0&&bunkersCount>=2?'gradeS':earned>=2?'gradeA':earned>=1?'gradeB':'gradeC';
-    ui.gradeValue.textContent=t(gradeKey);
+    gradeLabel=earned===3&&state.regroups===0&&bunkersCount>=2?'gradeS':earned>=2?'gradeA':earned>=1?'gradeB':'gradeC';
+    ui.gradeValue.textContent=t(gradeLabel);
     ui.resultHeadshots.textContent=String(state.headshots??0);
-    ui.resultAccuracy.textContent=state.shots?Math.round(((state.playerHits??0)/state.shots)*100)+'%':'—';
+    ui.resultAccuracy.textContent=accStr;
     ui.resultBunkers.textContent=bunkersCount+' / '+bunkers.length;
   }
+  if(ui.chapterOneTeaser){
+    ui.chapterOneTeaser.hidden=state.expired;
+    if(!state.expired){
+      ui.c1Eyebrow.textContent=t('chapterOneEyebrow');
+      ui.c1Title.textContent=t('chapterOneTitle');
+      ui.c1Body.textContent=t('chapterOneBody');
+    }
+  }
+  lastSummary={skirmish:false,expired:state.expired,veteran:state.veteran,time:time(elapsedSec),shots:state.shots,regroups:state.regroups,headshots:state.headshots??0,acc:accStr,bunkers:(state.bunkersCleared??0)+' / '+bunkers.length,barrages:state.barragesCalled??0,grade:t(gradeLabel),stars:earned};
   ui.honours.replaceChildren(...awards.map(([key,ok])=>{
     const label=document.createElement('span');label.dataset.earned=String(ok);
     label.textContent=(ok?'★ ':'☆ ')+t(key);return label;
@@ -637,12 +668,27 @@ bindHeld(ui.aim,e=>{aimed=!aimed;aimX=e.clientX;aimY=e.clientY;},e=>{
 heldLook(ui.assist,on=>{if(on&&ui.assist.dataset.flare==='true')flarePress=true;else touchAct=on;});
 heldLook(ui.fire,on=>{touchFire=on;if(on)firePress=true;});
 bindHeld(ui.steady,()=>{touchSteady=true;},null,()=>{touchSteady=false;});
+function triggerBarrage(){
+  if(!state||mode!=='play'||state.phase==='boat'||state.recover>0)return;
+  const ch=Math.floor(state.barrageCharge??0);
+  if(state.barrage){showToast('barrageCallToast','gold',1.2);return;}
+  if(ch<100){showToast('barrageCharging','gold',1.3,{n:ch});return;}
+  barragePress=true;
+}
 bindHeld(ui.frag,()=>{
   if(state&&state.phase!=='boat'&&!state.recover){
     if((state.frags??0)<=0)showToast('fragOut','gold',1.2);
     else fragPress=true;
   }
 },null,()=>{});
+bindHeld(ui.crouch,()=>{
+  if(state&&state.phase!=='boat'&&!state.recover){
+    crouched=!crouched;
+    if(options.sound)soundscape?.crouchCloth?.(crouched);
+    haptic(10);
+  }
+},null,()=>{});
+bindHeld(ui.barrage,()=>{triggerBarrage();},null,()=>{});
 // PointerDown/Up only report the first and last held mouse buttons.
 // Mouse events keep the two buttons independent when the user chords them.
 let buttonTime=-Infinity,lockX=0,lockY=0;
@@ -696,6 +742,7 @@ document.addEventListener('keydown',e=>{
   if(mode==='title'&&e.code==='Enter'&&!e.repeat&&e.target===document.body&&!document.querySelector('dialog[open]')){
     e.preventDefault();launch(e,false,false);return;
   }
+  if(mode==='paused'&&ui.paused.open&&!e.repeat&&e.code==='KeyP'){e.preventDefault();captureStill();return;}
   if(mode!=='play')return;
   if(e.code==='Tab'&&!mobile){e.preventDefault();if(!e.repeat)pause();return;}
   if(e.code==='Escape'){e.preventDefault();pause();return;}
@@ -705,6 +752,15 @@ document.addEventListener('keydown',e=>{
   if(!e.repeat&&e.code==='KeyF')firePress=true;
   if(!e.repeat&&e.code==='KeyR')reloadPress=true;
   if(!e.repeat&&e.code==='KeyQ')aimed=!aimed;
+  if(!e.repeat&&e.code==='KeyB')triggerBarrage();
+  if(!e.repeat&&(e.code==='KeyC'||e.code==='ControlLeft')&&!e.metaKey&&!e.altKey){
+    if(state.phase!=='boat'&&!state.recover){
+      crouched=!crouched;
+      if(options.sound)soundscape?.crouchCloth?.(crouched);
+      statsAt=0;
+    }
+  }
+  if(!e.repeat&&e.code==='KeyP'){e.preventDefault();if(!capturing)pendingPhoto=true;return;}
   if(!e.repeat&&e.code==='KeyG'){
     if(state.phase!=='boat'&&!state.recover){
       if((state.frags??0)<=0)showToast('fragOut','gold',1.2);
@@ -737,6 +793,15 @@ ui.fragHud?.addEventListener('click',e=>{
   if((state.frags??0)<=0){showToast('fragOut','gold',1.2);return;}
   fragPress=true;
 });
+ui.barrageHud?.addEventListener('click',e=>{e.stopPropagation();triggerBarrage();});
+async function openTripoLab(){
+  if(!tripoLab){
+    tripoPromise??=import('./tripo-lab.js').then(m=>m.createTripoLab(ui,()=>options.language,show,close,()=>ui.chooseKit?.click())).catch(err=>{tripoPromise=null;throw err;});
+    try{tripoLab=await tripoPromise;}catch{return;}
+  }
+  tripoLab.open(t);
+}
+ui.tripoLabButton?.addEventListener('click',openTripoLab);
 ui.settingsButton.addEventListener('click',()=>show(ui.settings));
 ui.controlsButton.addEventListener('click',()=>show(ui.controls));
 ui.historyButton.addEventListener('click',()=>show(ui.history));
@@ -746,15 +811,19 @@ ui.pause.addEventListener('pointerdown',e=>{
   e.preventDefault();pause();
 });
 ui.pause.addEventListener('click',pause);
-ui.saveStill.addEventListener('click',async()=>{
-  if(mode!=='paused'||!state||!renderer||ui.saveStill.disabled)return;
-  const snapshot=state;
-  ui.saveStill.disabled=true;ui.photoStatus.hidden=false;ui.photoStatus.textContent=t('preparingPhoto');
+let capturing=false;
+async function captureFromCanvas(snapshot,fromKey=false){
+  if(capturing||!snapshot||!renderer)return;
+  capturing=true;
+  if(ui.saveStill)ui.saveStill.disabled=true;
+  if(!fromKey&&ui.photoStatus){ui.photoStatus.hidden=false;ui.photoStatus.textContent=t('preparingPhoto');}
   try{
-    // Render on demand. Read before the browser discards its WebGL back buffer.
-    renderer.render(camera,state);
-    const {canvas}=renderer,size=canvas.width+' × '+canvas.height;
-    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+    const {canvas}=renderer,w=canvas.width,h=canvas.height,size=w+' × '+h;
+    const out=document.createElement('canvas');out.width=w;out.height=h;
+    const ctx2d=out.getContext('2d');
+    if(!ctx2d)throw Error('No 2D context');
+    ctx2d.drawImage(canvas,0,0);
+    const blob=await new Promise(resolve=>out.toBlob(resolve,'image/png'));
     if(!blob?.size)throw Error('Empty frame');
     if(state!==snapshot)return;
     const link=document.createElement('a');
@@ -762,9 +831,80 @@ ui.saveStill.addEventListener('click',async()=>{
     link.download='first-light-'+snapshot.phase+'-'+Math.floor(snapshot.time*1000)+'.png';
     document.body.append(link);link.click();link.remove();
     setTimeout(()=>URL.revokeObjectURL(link.href),60000);
-    ui.photoStatus.textContent=t('photoSaved',{size});
-  }catch{ui.photoStatus.textContent=t('photoFailed');}
-  finally{ui.saveStill.disabled=false;}
+    if(options.sound)soundscape?.photoShutter?.();
+    if(fromKey)showToast('photoQuickSaved','gold',1.8,{size});
+    else if(ui.photoStatus){ui.photoStatus.hidden=false;ui.photoStatus.textContent=t('photoSaved',{size});}
+  }catch{
+    if(fromKey)showToast('photoFailed','gold',1.8);
+    else if(ui.photoStatus){ui.photoStatus.hidden=false;ui.photoStatus.textContent=t('photoFailed');}
+  }
+  finally{capturing=false;if(ui.saveStill)ui.saveStill.disabled=false;}
+}
+function captureStill(){
+  if(capturing||mode!=='paused'||!state||!renderer)return;
+  renderer.render(camera,state);
+  return captureFromCanvas(state,false);
+}
+ui.saveStill.addEventListener('click',()=>captureStill());
+ui.saveCard?.addEventListener('click',async()=>{
+  if(!lastSummary||ui.saveCard.disabled)return;
+  ui.saveCard.disabled=true;
+  try{
+    const c=document.createElement('canvas');c.width=1200;c.height=630;
+    const g=c.getContext('2d'),zh=options.language==='zh';
+    const bg=g.createLinearGradient(0,0,1200,630);
+    bg.addColorStop(0,'#0b1518');bg.addColorStop(.55,'#152324');bg.addColorStop(1,'#292016');
+    g.fillStyle=bg;g.fillRect(0,0,1200,630);
+    const sun=g.createRadialGradient(990,90,20,990,90,520);
+    sun.addColorStop(0,'rgba(242,195,134,0.28)');sun.addColorStop(1,'rgba(242,195,134,0)');
+    g.fillStyle=sun;g.fillRect(0,0,1200,630);
+    g.strokeStyle='rgba(242,195,134,0.52)';g.lineWidth=2;g.strokeRect(26,26,1148,578);
+    g.strokeStyle='rgba(211,214,199,0.18)';g.lineWidth=1;g.strokeRect(36,36,1128,558);
+    g.fillStyle='#f2c386';g.font='700 18px ui-monospace,Consolas,monospace';
+    g.fillText(t(lastSummary.skirmish?'assaultTag':lastSummary.expired?'lateTag':'endTag').toUpperCase(),68,84);
+    g.fillStyle='#f4f0e5';g.font='700 44px system-ui,-apple-system,sans-serif';
+    g.fillText(zh?'奧馬哈：天光初現 · 嘉獎紀念卡':'FIRST LIGHT · NEPTUNE VANGUARD',68,142);
+    g.fillStyle='#bac7bf';g.font='600 22px system-ui,-apple-system,sans-serif';
+    const sub=ui.resultTitle.textContent+'  ·  '+t(lastSummary.veteran?'expert':'regular');
+    g.fillText(sub,68,184);
+    // Right grade medallion
+    g.save();g.translate(1035,136);
+    g.beginPath();g.arc(0,0,66,0,Math.PI*2);g.fillStyle='rgba(58,43,19,0.72)';g.fill();
+    g.lineWidth=3;g.strokeStyle='#f2c386';g.stroke();
+    g.textAlign='center';g.textBaseline='middle';
+    g.fillStyle='#ffe8ba';g.font='800 50px system-ui,-apple-system,sans-serif';
+    g.fillText(lastSummary.grade,0,lastSummary.skirmish||lastSummary.expired?0:-8);
+    if(!lastSummary.skirmish&&!lastSummary.expired){
+      g.fillStyle='#f2c386';g.font='700 18px system-ui,sans-serif';
+      g.fillText('★'.repeat(lastSummary.stars)+'☆'.repeat(3-lastSummary.stars),0,36);
+    }
+    g.restore();
+    // 6-tile combat & tactical summary grid
+    const labels=zh?['作戰時間','命中率','爆頭次數','摧毀碉堡',t('barragesLabel'),'重整次數']:['TIME','ACCURACY','HEADSHOTS','BUNKERS',t('barragesLabel'),'REGROUPS'];
+    const vals=[lastSummary.time,lastSummary.acc,String(lastSummary.headshots),lastSummary.bunkers,String(lastSummary.barrages??0),String(lastSummary.regroups)];
+    for(let i=0;i<6;i++){
+      const col=i%3,row=Math.floor(i/3),x=68+col*360,y=246+row*126;
+      g.fillStyle='rgba(12,22,25,0.78)';g.fillRect(x,y,338,104);
+      g.strokeStyle='rgba(242,195,134,0.3)';g.lineWidth=1;g.strokeRect(x,y,338,104);
+      g.fillStyle='#a8b7af';g.font='700 15px ui-monospace,Consolas,monospace';g.fillText(labels[i],x+22,y+34);
+      g.fillStyle='#f6f2e6';g.font='700 34px ui-monospace,Consolas,monospace';g.fillText(vals[i],x+22,y+78);
+    }
+    // Footer strip
+    g.fillStyle='#f2c386';g.font='700 16px ui-monospace,Consolas,monospace';
+    g.fillText('TRIPOTHON S1.5 · CHAPTER ZERO · TRIPO 3D × WEBGL2 / WEBGPU',68,554);
+    g.textAlign='right';g.fillStyle='#b8c4bc';
+    g.fillText('goddog8787.github.io/first-light-omaha',1132,554);
+    const blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'));
+    if(!blob?.size)throw Error('Card export failed');
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(blob);
+    link.download='first-light-commendation-'+(lastSummary.skirmish?'assault':'chapter-zero')+'.png';
+    document.body.append(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+    if(options.sound)soundscape?.photoShutter?.();
+    if(ui.cardStatus){ui.cardStatus.hidden=false;ui.cardStatus.textContent=t('cardSaved');}
+  }catch{}
+  finally{ui.saveCard.disabled=false;}
 });
 ui.pauseControls.addEventListener('click',()=>show(ui.controls,ui.paused));
 ui.pauseSettings.addEventListener('click',()=>show(ui.settings,ui.paused));
@@ -813,7 +953,8 @@ function quickKeys(s){
   const index=phases.indexOf(s.phase);
   ui.hud.dataset.stage=s.phase;
   for(let i=0;i<phases.length;i++)ui.phaseStrip.children[i].className=i===index?'active':index<0||i<index?'complete':'';
-  const tag=[options.language,s.phase,s.convoy?.task,s.leadReplied,s.flareCharge,!!s.reloadUntil,s.ammo===0,(s.frags??0)>0,document.pointerLockElement===ui.viewport].join();
+  const bReadyHud=Math.floor(s.barrageCharge??0)>=100&&!s.barrage;
+  const tag=[options.language,s.phase,s.convoy?.task,s.leadReplied,s.flareCharge,!!s.reloadUntil,s.ammo===0,(s.frags??0)>0,bReadyHud,document.pointerLockElement===ui.viewport].join();
   if(tipKey===tag)return;
   tipKey=tag;
   const key=(code,text)=>{
@@ -827,14 +968,16 @@ function quickKeys(s){
     if(!s.leadReplied)entries.push(key('E','quickSignal'));
     entries.push(key('Shift','braceDeck'));
   }else if(s.skirmish){
-    entries.push(key('RMB','aim'),key('LMB','quickFire'),key('R','reload'),key('1-3','swapWeapon'));
+    entries.push(key('RMB','aim'),key('LMB','quickFire'),key('R','reload'),key('C','crouch'),key('1-3','swapWeapon'));
     if((s.frags??0)>0)entries.push(key('G','frag'));
+    if(bReadyHud)entries.push(key('B','barrage'));
     if(s.flareCharge)entries.push(key('X','flare'));
   }else if(s.phase==='gate'||s.phase==='convoy'&&s.convoy?.task!=='guard'){
     entries.push(key('WASD','quickMove'),key('E','actButton'));
   }else if(index>=0){
-    entries.push(key('RMB','aim'),key('LMB','quickFire'),key('R','reload'),key('1-3','swapWeapon'));
+    entries.push(key('RMB','aim'),key('LMB','quickFire'),key('R','reload'),key('C','crouch'),key('1-3','swapWeapon'));
     if((s.frags??0)>0)entries.push(key('G','frag'));
+    if(bReadyHud)entries.push(key('B','barrage'));
     if(s.flareCharge)entries.push(key('X','flare'));
   }
   ui.tips.replaceChildren(...entries);
@@ -850,7 +993,7 @@ function updateHud(){
     ui.tracking.textContent=t('boatAct')+' · '+time(Math.ceil(Math.max(0,(boatSeconds-s.time)/boatPace)));
   }else if(s.skirmish){
     const left=waveRemaining(s);
-    ui.act.textContent=t('assaultAct',{w:s.wave??1})+(s.veteran?' · '+t('expert'):'');
+    ui.act.textContent=t('assaultAct',{w:s.wave??1})+' · '+t('mod_'+(s.waveModifier||'vanguard'))+(s.veteran?' · '+t('expert'):'');
     ui.objective.textContent=t('assaultObjective',{n:left});
     ui.tracking.textContent=t('livesLeft',{n:s.lives??3})+' · '+t('guardsRepelled')+' '+(s.playerKills??0);
   }else{
@@ -910,6 +1053,21 @@ function updateHud(){
   ui.frag.dataset.empty=String(frags<=0);
   const fragText=t('frag')+'\n'+frags;
   if(ui.frag.textContent!==fragText)ui.frag.textContent=fragText;
+  if(ui.crouch){ui.crouch.hidden=!armed||!!s.recover;ui.crouch.setAttribute('aria-pressed',String(crouched));}
+  const bCharge=Math.min(100,Math.floor(s.barrageCharge??0)),bReady=bCharge>=100&&!s.barrage;
+  const bVal=s.barrage?(options.language==='zh'?'齊射':'LIVE'):bCharge+'%';
+  if(ui.barrageHud){
+    ui.barrageHud.hidden=!armed||!!s.recover;
+    ui.barrageHud.style.setProperty('--barrage-pct',bCharge+'%');
+    ui.barrageHud.dataset.ready=String(bReady);
+    if(ui.barragePct)ui.barragePct.textContent=bVal;
+  }
+  if(ui.barrage){
+    ui.barrage.hidden=!armed||!!s.recover;
+    ui.barrage.dataset.ready=String(bReady);
+    const bText=t('barrage')+'\n'+bVal;
+    if(ui.barrage.textContent!==bText)ui.barrage.textContent=bText;
+  }
   const streakActive=s.skirmish&&(s.streak??0)>=2&&s.time<=(s.streakUntil??0);
   ui.streakHud.hidden=!s.skirmish;
   if(s.skirmish){
@@ -1090,7 +1248,8 @@ function frame(now){
   const x=(lr*Math.cos(camera.yaw)+fb*Math.sin(camera.yaw))/divisor;
   const z=(fb*Math.cos(camera.yaw)-lr*Math.sin(camera.yaw))/divisor;
   const events=[];
-  const input={x,z,yaw:camera.yaw,pitch:camera.pitch,act:keys.has('KeyE')||touchAct,fire:keys.has('KeyF')||touchFire||mouseFire,aim:aimed||mouseAim,jump:jumpPress,flare:flarePress,frag:fragPress,reload:reloadPress,steady:keys.has('ShiftLeft')||keys.has('ShiftRight')||touchSteady};
+  if(state.recover>0||state.phase==='boat'||jumpPress)crouched=false;
+  const input={x,z,yaw:camera.yaw,pitch:camera.pitch,act:keys.has('KeyE')||touchAct,fire:keys.has('KeyF')||touchFire||mouseFire,aim:aimed||mouseAim,jump:jumpPress,flare:flarePress,frag:fragPress,barrage:barragePress,crouch:crouched,reload:reloadPress,steady:keys.has('ShiftLeft')||keys.has('ShiftRight')||touchSteady};
   const armedFrame=['wall','gate','head','quay','convoy'].includes(state.phase)&&!state.recover;
   if(armedFrame&&input.aim!==wasAimed){
     wasAimed=input.aim;
@@ -1124,9 +1283,9 @@ function frame(now){
       }
     }
     recoil(state,camera,simDt/steps,state.shots!==shots,options.motion);
-    input.fire=holding;input.jump=input.reload=input.flare=input.frag=false;
+    input.fire=holding;input.jump=input.reload=input.flare=input.frag=input.barrage=false;
   }
-  if(steps)firePress=jumpPress=reloadPress=flarePress=fragPress=false;
+  if(steps)firePress=jumpPress=reloadPress=flarePress=fragPress=barragePress=false;
   bodyMotion(state,camera,dt);
   fovKick*=Math.exp(-dt*14);
   const targetSprint=(!options.motion&&state.phase!=='boat'&&state.aim<.15&&(state.bodyMotion?.pace??0)>.35&&fb>.25)?2.4*state.bodyMotion.pace:0;
@@ -1257,6 +1416,42 @@ function frame(now){
       }
       statsAt=0;continue;
     }
+    if(event==='barrageReady'){
+      if(options.sound)soundscape?.barrageReady?.();
+      showToast('barrageReadyToast','gold',2.2);
+      statsAt=0;continue;
+    }
+    if(event==='barrageCalled'){
+      if(options.sound)soundscape?.barrageCall?.();
+      haptic([24,20,36]);
+      showToast('barrageCallToast','gold',2.2);
+      if(!state.skirmish)speak('barrageCalledLine',3.0);
+      statsAt=0;continue;
+    }
+    if(event==='barrageWhistle'){
+      const b=state.barrage;
+      if(options.sound)soundscape?.barrageWhistle?.(b?Math.sin(hitAngle(b,state.x,state.z,camera.yaw)):0);
+      continue;
+    }
+    if(event==='barrageImpact'){
+      const bl=state.blasts?.at(-1);
+      if(options.sound)soundscape?.barrageImpact?.(bl?Math.sin(hitAngle(bl,state.x,state.z,camera.yaw)):0,bl?Math.hypot(bl.x-state.x,bl.z-state.z):14,bl?.water);
+      haptic([42,26,58]);wash(.46,1.15,310);statsAt=0;continue;
+    }
+    if(event==='barrageKill'){
+      const n=state.lastBarrageKills||1;
+      pushKill('barrage',n>1?`${t('kfBarrage')} ×${n}`:t('kfBarrage'));
+      if(n>=2&&options.sound)soundscape?.multiKill?.(n);
+      if(state.skirmish){
+        const extra=Math.max(0,n-bunkerKillsThisFrame);
+        const r=extra>0?scoreBarrageMulti(state,extra):null;
+        if(r&&n>=2)showToast(n===2?'doubleKill':n===3?'tripleKill':'multiKill','gold',1.9,{n,pts:r.pts});
+        else if(r)showToast('kfBarrage','gold',1.6,{n,pts:r.pts});
+      }else if(n>=2){
+        showToast(n===2?'doubleKill':n===3?'tripleKill':'multiKill','gold',1.9,{n});
+      }
+      statsAt=0;continue;
+    }
     if(event==='bodyHit'){if(options.sound)soundscape?.hitConfirm(false,false);haptic(12);continue;}
     if(event==='finishHit'){
       if(options.sound)soundscape?.hitConfirm(false,true);
@@ -1348,8 +1543,9 @@ function frame(now){
     feedRows=feedRows.filter(r=>r.until>state.time);
     renderKillFeed();
   }
-  const braceText=t('toastBrace');
-  ui.braceBadge.hidden=!input.steady||!!state.recover||state.phase==='won';
+  const isCrouched=(state.crouch??0)>.35;
+  const braceText=t(input.steady&&isCrouched?'toastCrouchBrace':isCrouched?'toastCrouch':'toastBrace');
+  ui.braceBadge.hidden=!(input.steady||isCrouched)||!!state.recover||state.phase==='won';
   if(!ui.braceBadge.hidden&&ui.braceBadge.textContent!==braceText)ui.braceBadge.textContent=braceText;
   const vh=ui.viewport.clientHeight||innerHeight||720;
   const pxPerRad=(vh*.5)/Math.tan(camera.fov*Math.PI/360);
@@ -1369,7 +1565,7 @@ function frame(now){
     Object.assign(camera,{x:eye.x,y:eye.y,z:eye.z,deckPitch:eye.pitch,roll:eye.roll});
   }else{
     camera.x=state.x;camera.z=state.z;camera.roll=0;camera.deckPitch=0;
-    camera.y=(state.physicalY??walkingSurface(state.x,state.z))+1.66+
+    camera.y=(state.physicalY??walkingSurface(state.x,state.z))+1.66-.54*(state.crouch??0)+
       (options.motion?0:-Math.cos(2*phase)*walk*.023-.107*(gait?.dip??0)+Math.cos(state.time*31)*shake*.07);
   }
   if(state.phase==='won'&&!input.x&&!input.z&&!options.motion){
@@ -1409,7 +1605,9 @@ function frame(now){
   }else if(ui.focus.dataset.hit){
     delete ui.focus.dataset.hit;ui.focus.style.removeProperty('--confirm');ui.focus.style.removeProperty('--hit-scale');
   }
-  renderer.render(camera,state);marker();damageHud();flareHud();
+  renderer.render(camera,state);
+  if(pendingPhoto){pendingPhoto=false;captureFromCanvas(state,true);}
+  marker();damageHud();flareHud();
 }
 requestAnimationFrame(frame);
 

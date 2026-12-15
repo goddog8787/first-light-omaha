@@ -11,8 +11,8 @@
 <meta property="og:image" content="./assets/greyhaven-cover.webp">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" media="(max-width:899px), (max-height:539px), (pointer:coarse)" href="./assets/greyhaven-cover.webp" as="image" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="./omaha.css?v=vanguard41">
-<link rel="stylesheet" href="./desktop.css?v=vanguard41">
+<link rel="stylesheet" href="./omaha.css?v=vanguard42">
+<link rel="stylesheet" href="./desktop.css?v=vanguard42">
 <style>[hidden]{display:none!important}</style>
 </head>
 <body>
@@ -23,7 +23,7 @@
   <header id="mast"><span class="wordmark"><i></i><svg class="pc crest" viewBox="0 0 56 56" fill="none" stroke="currentColor" aria-hidden="true">
     <circle cx="28" cy="28" r="21" stroke-width="1.5"/><circle cx="28" cy="28" r="17" stroke-dasharray="1 3.45"/>
     <path fill="currentColor" stroke="none" d="M28 0l5 23 23 5-23 5-5 23-5-23-23-5 23-5z"/><path fill="#20282a" stroke="none" d="M28 7v21h21L33 24zM7 28h21v21l-5-17z"/></svg>
-    <span class="oldName">FIRST LIGHT</span><span class="pc" data-t="chapter">Chapter Zero</span></span><button class="pc outline" id="expand" type="button" data-t-aria="full" aria-label="Fullscreen" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 8V2h6m4 0h6v6m0 4v6h-6m-4 0H2v-6"/></svg></button><button id="settingsButton" class="outline" type="button" data-t="settings">Settings</button></header>
+    <span class="oldName">FIRST LIGHT</span><span class="pc" data-t="chapter">Chapter Zero</span></span><button class="pc outline" id="expand" type="button" data-t-aria="full" aria-label="Fullscreen" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 8V2h6m4 0h6v6m0 4v6h-6m-4 0H2v-6"/></svg></button><button id="tripoLabButton" class="outline" type="button" data-t="tripoLab">Tripo 3D Lab</button><button id="settingsButton" class="outline" type="button" data-t="settings">Settings</button></header>
   <section id="home" aria-labelledby="name">
     <p class="eyebrow" data-t="titleDate">DOG GREEN · 6 JUNE 1944 · 06:30</p>
     <h1 id="name">FIRST <em>LIGHT<span class="oldName">.</span></em></h1>
@@ -51,6 +51,7 @@
     <span id="ammo" hidden></span>
     <div id="ammoPips" hidden aria-hidden="true"></div>
     <button id="fragHud" type="button" hidden><span data-t="frag">FRAG</span><b id="fragCount">2</b><kbd class="pc">G</kbd></button>
+    <button id="barrageHud" type="button" hidden><span data-t="barrage">BARRAGE</span><b id="barragePct">0%</b><kbd class="pc">B</kbd></button>
     <div id="flareBadge" class="pc" hidden aria-hidden="true"></div>
     <div id="beamRing" hidden aria-hidden="true"></div>
     <div id="reloadRing" hidden aria-hidden="true"></div>
@@ -70,6 +71,8 @@
       <div id="look" aria-hidden="true"></div>
       <div id="touchLayer">
         <div id="stick" class="touch-control stick" data-t-aria="move" aria-label="Move"><i></i></div>
+        <button id="crouch" class="touch-control" type="button" data-t="crouch" aria-pressed="false" hidden>Crouch</button>
+        <button id="barrage" class="touch-control" type="button" data-t="barrage" hidden>Barrage</button>
         <button id="assist" class="touch-control assist" type="button" data-t="actButton">Use</button>
         <button id="fire" class="touch-control fire" type="button" data-t="fire" hidden>Fire</button>
         <button id="aim" class="touch-control" type="button" data-t="aim" aria-pressed="false" hidden>Aim</button>
@@ -80,6 +83,15 @@
       </div>
     </div>
   </section>
+  <dialog id="tripoDialog" aria-labelledby="tripoLabTitle">
+    <div class="tripoHead"><div><h2 id="tripoLabTitle" data-t="tripoLabTitle">Tripo 3D Studio Showcase</h2><p id="tripoLabLead" data-t="tripoLabLead"></p></div><button class="outline tripoClose" type="button" data-close data-t="back">Back</button></div>
+    <div id="tripoModels" role="tablist" aria-label="Tripo 3D Models"></div>
+    <div id="tripoStage"><span id="tripoOrbitHint" data-t="tripoOrbitHint">Drag to orbit · Scroll to zoom</span><span id="tripoFallbackMsg" data-t="tripoFallback">WebGL2 preview unavailable.</span></div>
+    <div id="tripoTools"><button id="tripoLightDawn" class="chipBtn" type="button" data-t="tripoLightDawn" aria-pressed="true">Dawn</button><button id="tripoLightMoon" class="chipBtn" type="button" data-t="tripoLightMoon" aria-pressed="false">Moon</button><button id="tripoLightStudio" class="chipBtn" type="button" data-t="tripoLightStudio" aria-pressed="false">Studio</button><button id="tripoWire" class="chipBtn" type="button" data-t="tripoWireframe" aria-pressed="false">Wireframe</button><button id="tripoAuto" class="chipBtn" type="button" data-t="tripoAutoSpin" aria-pressed="true">Auto-rotate</button><button id="tripoZoomIn" class="chipBtn" type="button" aria-label="Zoom in">+</button><button id="tripoZoomOut" class="chipBtn" type="button" aria-label="Zoom out">−</button></div>
+    <p id="tripoStats"></p>
+    <p id="tripoDesc"></p>
+    <div class="actions"><button id="tripoOpenArmory" type="button" class="accent" data-t="tripoOpenArmory">Import Custom Weapon GLB</button><button type="button" class="outline" data-close data-t="done">Done</button></div>
+  </dialog>
   <dialog id="kitDialog" aria-labelledby="kitTitle">
     <h2 id="kitTitle"></h2><p id="kitRule"></p>
     <div id="kitList"></div>
@@ -134,7 +146,7 @@
   </dialog>
   <dialog id="controls" aria-labelledby="controlsTitle">
     <h2 id="controlsTitle" data-t="controls">Controls</h2>
-    <dl><dt>W A S D</dt><dd data-t="move">Move</dd><dt data-t="mouse">Mouse / swipe</dt><dd data-t="look">Look around</dd><dt>E</dt><dd data-t="useWinch">Hold to signal the engineers</dd><dt>Space</dt><dd data-t="jump">Jump</dd><dt>R</dt><dd data-t="reload">Reload</dd><dt>RMB / Q</dt><dd data-t="aim">Aim</dd><dt>G</dt><dd data-t="fragControl">Throw Mk II frag grenade</dd><dt>X</dt><dd data-t="flare">Flare</dd><dt>1 – 3</dt><dd data-t="swapWeapon">Switch weapon</dd><dt>Shift</dt><dd data-t="holdSteady">Brace against incoming fire</dd><dt data-t="mousePrimary">Left click / F</dt><dd data-t="fireControl">Fire once ashore</dd><dt class="pc">Esc / Tab</dt><dd class="pc" data-t="orders">Pause &amp; mission log</dd></dl>
+    <dl><dt>W A S D</dt><dd data-t="move">Move</dd><dt data-t="mouse">Mouse / swipe</dt><dd data-t="look">Look around</dd><dt>E</dt><dd data-t="useWinch">Hold to signal the engineers</dd><dt>Space</dt><dd data-t="jump">Jump</dd><dt>C</dt><dd data-t="crouchControl">Toggle tactical crouch</dd><dt>R</dt><dd data-t="reload">Reload</dd><dt>RMB / Q</dt><dd data-t="aim">Aim</dd><dt>G</dt><dd data-t="fragControl">Throw Mk II frag grenade</dd><dt>B</dt><dd data-t="barrageControl">Call naval barrage</dd><dt>X</dt><dd data-t="flare">Flare</dd><dt>1 – 3</dt><dd data-t="swapWeapon">Switch weapon</dd><dt>Shift</dt><dd data-t="holdSteady">Brace against incoming fire</dd><dt>P</dt><dd data-t="photoControl">Quick HUD-free screenshot</dd><dt data-t="mousePrimary">Left click / F</dt><dd data-t="fireControl">Fire once ashore</dd><dt class="pc">Esc / Tab</dt><dd class="pc" data-t="orders">Pause &amp; mission log</dd></dl>
     <p class="pc" data-t="desktopHelp">Watch the gold diamond on your compass. To answer a flashing boat, face its light and hold E. You can check your route with Tab.</p><p class="oldName" data-t="controlHelp">Take the ridge, then reach the pier to guide three landing craft. Face the flashing boat and hold E or Signal to reply. Light the buoys, reconnect the cable and defend the pier. Earn stars by answering the lead boat, guiding each craft for 70% of its guidance time and finishing without regrouping. On touchscreens, drag on Fire to turn.</p>
     <button class="accent" data-close type="button" data-t="back">Back</button>
   </dialog>
@@ -158,6 +170,7 @@
     <h2 id="historyTitle" data-t="history">Historical notes</h2>
     <p data-t="historyFact">On 6 June 1944, Allied troops landed on five Normandy beaches. Omaha saw the heaviest Allied losses of the five.</p>
     <p data-t="historyFiction">You play a fictional engineer attached to the 29th Infantry Division. The ridge, defenders and events in this chapter were created for the game.</p>
+    <p data-t="historyMemory">Built for Tripothon S1.5: Chapter Zero as a non-gory tribute to courage, coordination, and coastal signaling.</p>
     <ul class="source-list">
       <li><a target="_blank" rel="noopener" href="https://www.nationalww2museum.org/d-day-timeline">The National WWII Museum · D-Day Timeline</a></li>
       <li><a target="_blank" rel="noopener" href="https://www.nationalww2museum.org/media/press-releases/d-day-fact-sheet-0">The National WWII Museum · D-Day Fact Sheet</a></li>
@@ -175,66 +188,69 @@
     <div id="gradeRow" hidden><span id="gradeLabel" data-t="gradeLabel">COMMENDATION</span><strong id="gradeValue"></strong></div>
     <div class="results"><div><b id="resultTime"></b><span data-t="elapsed">ELAPSED</span></div><div><b id="resultShots"></b><span data-t="shotsFired">SHOTS FIRED</span></div><div><b id="resultRegroups"></b><span data-t="regroups">REGROUPS</span></div></div>
     <div id="combatStats" hidden class="results"><div><b id="resultHeadshots"></b><span data-t="headshotsLabel">HEADSHOTS</span></div><div><b id="resultAccuracy"></b><span data-t="accuracyLabel">ACCURACY</span></div><div><b id="resultBunkers"></b><span data-t="bunkersLabel">CASEMATE</span></div></div>
-    <div class="actions"><button id="replay" type="button" class="accent" data-t="replay">Replay</button><button id="resultHistory" type="button" class="outline" data-t="history">Historical notes</button><button id="resultMenu" class="outline" type="button" data-t="menu">Main menu</button></div>
+    <div id="chapterOneTeaser" hidden><span id="c1Eyebrow"></span><strong id="c1Title"></strong><p id="c1Body"></p></div>
+    <div class="actions"><button id="replay" type="button" class="accent" data-t="replay">Replay</button><button id="saveCard" type="button" class="outline" data-t="saveCard">Save share card</button><button id="resultHistory" type="button" class="outline" data-t="history">Historical notes</button><button id="resultMenu" class="outline" type="button" data-t="menu">Main menu</button></div>
+    <p id="cardStatus" role="status" hidden></p>
   </dialog>
 </main>
 <script type="importmap">
 {
   "imports": {
-    "./feedback.js": "./feedback.js?v=vanguard41",
-    "./kits.js": "./kits.js?v=vanguard41",
-    "./armory.js": "./armory.js?v=vanguard41",
-    "./custom-skin.js": "./custom-skin.js?v=vanguard41",
-    "./glints.js": "./glints.js?v=vanguard41",
-    "./squadron.js": "./squadron.js?v=vanguard41",
-    "./airspace.js": "./airspace.js?v=vanguard41",
-    "./skirmish.js": "./skirmish.js?v=vanguard41",
+    "./tripo-lab.js": "./tripo-lab.js?v=vanguard42",
+    "./feedback.js": "./feedback.js?v=vanguard42",
+    "./kits.js": "./kits.js?v=vanguard42",
+    "./armory.js": "./armory.js?v=vanguard42",
+    "./custom-skin.js": "./custom-skin.js?v=vanguard42",
+    "./glints.js": "./glints.js?v=vanguard42",
+    "./squadron.js": "./squadron.js?v=vanguard42",
+    "./airspace.js": "./airspace.js?v=vanguard42",
+    "./skirmish.js": "./skirmish.js?v=vanguard42",
 
-    "./strand-beats.js": "./strand-beats.js?v=vanguard41",
-    "./film.js": "./film.js?v=vanguard41",
-    "./gpu-film.js": "./gpu-film.js?v=vanguard41",
-    "./weather.js": "./weather.js?v=vanguard41",
-    "./cases.js": "./cases.js?v=vanguard41",
-    "./footpaths.js": "./footpaths.js?v=vanguard41",
-    "./visibility.js": "./visibility.js?v=vanguard41",
-    "./opening.js": "./opening.js?v=vanguard41",
-    "./surface.js": "./surface.js?v=vanguard41",
-    "./jobs.js": "./jobs.js?v=vanguard41",
-    "./spray.js": "./spray.js?v=vanguard41",
-    "./swell.js": "./swell.js?v=vanguard41",
-    "./pacing.js": "./pacing.js?v=vanguard41",
-    "./touch-layout.js": "./touch-layout.js?v=vanguard41",
-    "./beach-fallback.js": "./beach-fallback.js?v=vanguard41",
-    "./beach-props.js": "./beach-props.js?v=vanguard41",
-    "./tripo-models.js": "./tripo-models.js?v=vanguard41",
-    "./terrain.js": "./terrain.js?v=vanguard41",
-    "./footing.js": "./footing.js?v=vanguard41",
-    "./battlefield.js": "./battlefield.js?v=vanguard41",
-    "./beach.js": "./beach.js?v=vanguard41",
-    "./convoy.js": "./convoy.js?v=vanguard41",
-    "./harbor-lights.js": "./harbor-lights.js?v=vanguard41",
-    "./campaign.js": "./campaign.js?v=vanguard41",
-    "./carried-prop.js": "./carried-prop.js?v=vanguard41",
-    "./crossing-audio.js": "./crossing-audio.js?v=vanguard41",
-    "./crossing.js": "./crossing.js?v=vanguard41",
-    "./flotation.js": "./flotation.js?v=vanguard41",
-    "./garrison.js": "./garrison.js?v=vanguard41",
-    "./gyro.js": "./gyro.js?v=vanguard41",
-    "./harbor-canvas.js": "./harbor-canvas.js?v=vanguard41",
-    "./harbor-layout.js": "./harbor-layout.js?v=vanguard41",
-    "./harbor-render.js": "./harbor-render.js?v=vanguard41",
-    "./infantry.js": "./infantry.js?v=vanguard41",
-    "./launch-canvas.js": "./launch-canvas.js?v=vanguard41",
-    "./launch-render.js": "./launch-render.js?v=vanguard41",
-    "./littoral.js": "./littoral.js?v=vanguard41",
-    "./mission.js": "./mission.js?v=vanguard41",
-    "./omaha-text.js": "./omaha-text.js?v=vanguard41",
-    "./physics.js": "./physics.js?v=vanguard41",
-    "./strand-canvas.js": "./strand-canvas.js?v=vanguard41",
-    "./strand-render.js": "./strand-render.js?v=vanguard41"
+    "./strand-beats.js": "./strand-beats.js?v=vanguard42",
+    "./film.js": "./film.js?v=vanguard42",
+    "./gpu-film.js": "./gpu-film.js?v=vanguard42",
+    "./weather.js": "./weather.js?v=vanguard42",
+    "./cases.js": "./cases.js?v=vanguard42",
+    "./footpaths.js": "./footpaths.js?v=vanguard42",
+    "./visibility.js": "./visibility.js?v=vanguard42",
+    "./opening.js": "./opening.js?v=vanguard42",
+    "./surface.js": "./surface.js?v=vanguard42",
+    "./jobs.js": "./jobs.js?v=vanguard42",
+    "./spray.js": "./spray.js?v=vanguard42",
+    "./swell.js": "./swell.js?v=vanguard42",
+    "./pacing.js": "./pacing.js?v=vanguard42",
+    "./touch-layout.js": "./touch-layout.js?v=vanguard42",
+    "./beach-fallback.js": "./beach-fallback.js?v=vanguard42",
+    "./beach-props.js": "./beach-props.js?v=vanguard42",
+    "./tripo-models.js": "./tripo-models.js?v=vanguard42",
+    "./terrain.js": "./terrain.js?v=vanguard42",
+    "./footing.js": "./footing.js?v=vanguard42",
+    "./battlefield.js": "./battlefield.js?v=vanguard42",
+    "./beach.js": "./beach.js?v=vanguard42",
+    "./convoy.js": "./convoy.js?v=vanguard42",
+    "./harbor-lights.js": "./harbor-lights.js?v=vanguard42",
+    "./campaign.js": "./campaign.js?v=vanguard42",
+    "./carried-prop.js": "./carried-prop.js?v=vanguard42",
+    "./crossing-audio.js": "./crossing-audio.js?v=vanguard42",
+    "./crossing.js": "./crossing.js?v=vanguard42",
+    "./flotation.js": "./flotation.js?v=vanguard42",
+    "./garrison.js": "./garrison.js?v=vanguard42",
+    "./gyro.js": "./gyro.js?v=vanguard42",
+    "./harbor-canvas.js": "./harbor-canvas.js?v=vanguard42",
+    "./harbor-layout.js": "./harbor-layout.js?v=vanguard42",
+    "./harbor-render.js": "./harbor-render.js?v=vanguard42",
+    "./infantry.js": "./infantry.js?v=vanguard42",
+    "./launch-canvas.js": "./launch-canvas.js?v=vanguard42",
+    "./launch-render.js": "./launch-render.js?v=vanguard42",
+    "./littoral.js": "./littoral.js?v=vanguard42",
+    "./mission.js": "./mission.js?v=vanguard42",
+    "./omaha-text.js": "./omaha-text.js?v=vanguard42",
+    "./physics.js": "./physics.js?v=vanguard42",
+    "./strand-canvas.js": "./strand-canvas.js?v=vanguard42",
+    "./strand-render.js": "./strand-render.js?v=vanguard42"
   }
 }
 </script>
-<script type="module" src="./campaign.js?v=vanguard41"></script>
+<script type="module" src="./campaign.js?v=vanguard42"></script>
 </body>
 </html>

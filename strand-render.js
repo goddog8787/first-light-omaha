@@ -38,10 +38,11 @@ const atmosphere=`
       return sky*vec3(.101,.157,.26)*lunarLift+vec3(.44,.61,.87)*(.42*bloom+1.65*core)*lunarLift;
     }
     float haze=(1.-smoothstep(.015,.43,h))*(1.-smoothstep(.0,.56,1.-facing));
+    float horizonGlow=pow(1.-smoothstep(0.,.24,h),2.2)*(.45+.55*facing);
     sky=mix(sky,vec3(.95,.75,.52),mix(.34,.60,dawnProgress)*haze);
     vec3 solar=mix(vec3(1.,.676,.38),vec3(1.,.78,.46),dawnProgress);
     vec3 skyTint=mix(vec3(.67,.75,.83),vec3(.78,.81,.83),dawnProgress);
-    return sky*skyTint+solar*(.238*pow(facing,9.)+1.65*bloom+16.*core);
+    return sky*skyTint+solar*(.238*pow(facing,9.)+1.65*bloom+16.*core)+vec3(.14,.085,.042)*horizonGlow*mix(.65,1.15,dawnProgress);
   }
   float shoreLine(float x){return 2.2*sin(-x*.048)+3.1*sin(-x*.017+.8);}
 `;
@@ -124,8 +125,11 @@ export function buildCoast(scene,ready){
       vec2 bp=beachPos.xz;
       float basin=texture2D(field,bp*.026).r*.63+texture2D(field,bp*.073+vec2(.32,.11)).r*.37;
       float coastDist=bp.y-shoreLine(bp.x);
+      float washWave=1.55*sin(clock*.82+bp.x*.075)+1.2*texture2D(field,bp*.056+vec2(clock*.004,-clock*.011)).r;
+      float washFilm=(1.-smoothstep(-1.2,4.8+washWave,coastDist))*(1.-smoothstep(10.,18.,coastDist));
       float wet=max(1.-smoothstep(-1.,14.,coastDist),
          smoothstep(.54,.67,basin)*(1.-smoothstep(37.,87.,coastDist)));
+      wet=max(wet,washFilm*.92);
       float pools=smoothstep(.60,.69,basin)*(1.-smoothstep(32.,78.,coastDist));
       vec3 grit=texture2D(map,bp*.40).rgb;
       vec3 gravel=texture2D(map,mat2(.81,.59,-.59,.81)*bp*.155).rgb;
@@ -148,7 +152,7 @@ export function buildCoast(scene,ready){
       normal=normalize(normal+mat3(viewMatrix)*vec3(ripple.x,0.,ripple.y)*(1.-pools));
     `);
     shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',
-      '#include <roughnessmap_fragment>\nroughnessFactor=mix(.94,.13,max(wet*.74,pools));');
+      '#include <roughnessmap_fragment>\nroughnessFactor=mix(.94,.07,max(max(wet*.78,pools),washFilm));');
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 eye=normalize(cameraPosition-beachPos);
       vec3 N=normalize(vec3((texture2D(field,bp*.18).g-.5)*.10,1.,(texture2D(field,bp*.18).b-.5)*.10));
@@ -165,6 +169,10 @@ export function buildCoast(scene,ready){
       float fireFlicker=.82+.18*sin(clock*11.3+sin(clock*4.7)*2.1);
       float jeepFlicker=.84+.16*sin(clock*13.7+cos(clock*5.9)*1.8);
       outgoingLight+=vec3(.37,.112,.021)*(warmth*warmth*fireFlicker+jeepWarmth*jeepWarmth*jeepFlicker*.82);
+      vec3 H=normalize(eye+sunDir);
+      float wetSpec=pow(clamp(dot(N,H),0.,1.),mix(64.,140.,max(pools,washFilm)));
+      vec3 specTint=mix(vec3(1.,.76,.48),vec3(.56,.78,1.),moonlit);
+      outgoingLight+=specTint*wetSpec*(.38*max(pools,washFilm)+.16*wet)*(1.-.45*moonlit);
       vec3 wetSky=cloudLight(reflected);
       outgoingLight=mix(outgoingLight,wetSky,(.14+.73*fresnel)*max(pools,wet*.55));
       #include <opaque_fragment>
@@ -306,7 +314,7 @@ export function buildCoast(scene,ready){
       ${outputChunks}
     }`});
   const water=new T.Mesh(oceanGeo,waterMat);water.renderOrder=1;scene.add(water);
-  makeFragments(scene,sand);
+  makeFragments(scene,sand,shared);
   const fleetHorizon=makeShips(scene);
   makeBluff(scene,cliff);
   const dressing=setDressing(scene);
@@ -350,7 +358,7 @@ export function buildCoast(scene,ready){
     dome.add(new T.Mesh(sky.geometry,material));
     try{
       probe=generator.fromScene(dome,0,.1,700,{size});
-      scene.environment=probe.texture;scene.environmentIntensity=night?.98:.47;
+      scene.environment=probe.texture;scene.environmentIntensity=night?.98:.58;
       probeNight=night;probeSize=size;renderer.shadowMap.needsUpdate=true;
     }catch{probeFailed=true;releaseProbe();}
     finally{generator.dispose();material.dispose();}
@@ -371,7 +379,7 @@ export function buildCoast(scene,ready){
     sand.anisotropy=cliff.anisotropy=lite?2:8;
   },update(camera,state){sky.position.copy(camera.position);shared.clock.value=state.time;shared.moonlit.value=state.night?1:0;
     shared.dawnProgress.value=computeDawn(state);
-    fleetHorizon.update(state.time,state.night,state.reducedMotion);
+    fleetHorizon.update(state.time,state.night,state.reducedMotion,state.barrage);
     spray.update(state);
     shared.wader.value.set(-state.x,state.z,state.phase==='wall'?state.move:0);
     shared.boatCount.value=state.convoy?state.convoy.index+1:0;
@@ -407,7 +415,17 @@ function makeBluff(scene,map){
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   g.setIndex(indices);g.computeVertexNormals();
-  const mat=new T.MeshLambertMaterial({map,color:0xe0dbcf,side:T.DoubleSide});
+  const mat=new T.MeshStandardMaterial({map,color:0xe0dbcf,roughness:.92,side:T.DoubleSide});
+  mat.customProgramCacheKey=()=>'bluff-strata-v1';
+  mat.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 bluffPos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nbluffPos=(modelMatrix*vec4(position,1.)).xyz;');
+    shader.fragmentShader='varying vec3 bluffPos;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      float strata=.91+.09*sin(bluffPos.y*3.2+sin(bluffPos.x*.18)*1.8)+.05*cos(bluffPos.y*7.8);
+      float cliffMoist=.64+.36*smoothstep(0.,3.2,bluffPos.y);
+      diffuseColor.rgb*=strata*cliffMoist;
+    `);
+  };
   const m=new T.Mesh(g,mat);m.receiveShadow=true;scene.add(m);
 }
 
@@ -452,7 +470,7 @@ function makeShoreObjects(scene){
   scene.add(contacts);return {shadowMap:tex,beams};
 }
 
-function makeFragments(scene,texture){
+function makeFragments(scene,texture,shared){
   let seed=19044;
   const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   const stone=new T.IcosahedronGeometry(1,1);
@@ -492,7 +510,7 @@ function makeFragments(scene,texture){
   }
   chips.userData.shoreRadius=.16;chips.userData.shoreRange=18;chips.receiveShadow=true;scene.add(chips);
   // Dune grass roots follow the toe of the bank, breaking up its outline.
-  const blades=[],colors=[];
+  const blades=[],colors=[],tips=[];
   for(let i=0;i<1850;i++){
     const x=(random()-.5)*344,z=bankPoint(x,0).z-1-random()**2*14;
     const y=beachSurface(x,z)-.055,dark=.12+random()*.12;
@@ -500,16 +518,23 @@ function makeFragments(scene,texture){
       const offset=random()*.34-.17,length=.24+random()*.61;
       blades.push(-x+offset-.038,y,z,-x+offset+.041,y,z+.03,-x+offset+.09+random()*.23,y+length,z+random()*.19);
       colors.push(dark,.14,.072,dark,.14,.072,.42,.36,.19);
+      tips.push(0,0,1);
     }
   }
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(blades,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(blades,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.setAttribute('tip',new T.Float32BufferAttribute(tips,1));g.computeVertexNormals();
   const grass=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+  grass.customProgramCacheKey=()=>'dune-grass-wind-v1';
+  grass.onBeforeCompile=shader=>{
+    shader.uniforms.clock=shared.clock;
+    shader.vertexShader='uniform float clock;\nattribute float tip;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\ntransformed.x+=tip*sin(clock*2.4+position.x*.45+position.z*.3)*.065;\ntransformed.z+=tip*cos(clock*1.9+position.x*.35)*.032;');
+  };
   const dune=new T.Mesh(g,grass);dune.receiveShadow=true;scene.add(dune);
 }
 
 function makeShips(scene){
   const anchorList=[[-124,-221,.85],[94,-188,.62],[-44,-243,.55],[172,-206,.83]];
-  const mat=new T.MeshLambertMaterial({color:0x657479});
+  const mat=new T.MeshStandardMaterial({color:0x657479,roughness:.72,metalness:.22});
   const geometry=new T.BoxGeometry(),ships=new T.InstancedMesh(geometry,mat,36);
   const piece=new T.Object3D();let slot=0;
   for(const [x,z,scale] of anchorList){
@@ -541,7 +566,7 @@ function makeShips(scene){
     flashPixels.set([255,220,150,Math.round(k*255)],i*4);
   }
   const flashTex=new T.DataTexture(flashPixels,32,32);flashTex.magFilter=flashTex.minFilter=T.LinearFilter;flashTex.needsUpdate=true;
-  const broadsides=[0,2].flatMap(idx=>{
+  const broadsides=[0,1,2,3].flatMap(idx=>{
     const [x,z,scale]=anchorList[idx];
     return [-3.8,3.6].map((ox,muzzle)=>{
       const sp=new T.Sprite(new T.SpriteMaterial({map:flashTex,color:0xffbe6b,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
@@ -552,7 +577,7 @@ function makeShips(scene){
 
   const baseHeights=[41,44,47,39];
   return {
-    update(t,night,quiet){
+    update(t,night,quiet,barrage=null){
       for(let i=0;i<anchorList.length;i++){
         const [x,z,scale]=anchorList[i];
         const swayX=x+Math.sin(t*.42+i*1.9)*2.4;
@@ -568,15 +593,16 @@ function makeShips(scene){
       balloons.instanceMatrix.needsUpdate=true;
       tetherGeo.attributes.position.needsUpdate=true;
       const h=horizon(t);
-      const active=!quiet&&h.age>=0&&h.age<.30;
+      const salving=Boolean(barrage&&!quiet&&t-barrage.calledAt>=0&&t-barrage.calledAt<1.15);
+      const active=salving||(!quiet&&h.age>=0&&h.age<.30);
       const pickIdx=(Math.abs(h.n)%2)*2;
       broadsides.forEach(b=>{
-        const muzzleAge=h.age-b.muzzle*.045;
-        b.sp.visible=active&&b.idx===pickIdx&&muzzleAge>=0;
+        const muzzleAge=salving?((t-barrage.calledAt)-b.idx*.14-b.muzzle*.055):h.age-b.muzzle*.045;
+        b.sp.visible=active&&(salving?muzzleAge>=0&&muzzleAge<.38:b.idx===pickIdx&&muzzleAge>=0);
         if(b.sp.visible){
-          const fade=Math.exp(-muzzleAge*14);
-          b.sp.material.opacity=fade*(night?1.25:.92);
-          const s=13+muzzleAge*38;b.sp.scale.set(s*1.45,s*1.05,1);
+          const fade=Math.exp(-muzzleAge*(salving?10:14));
+          b.sp.material.opacity=fade*(night?1.35:1.0);
+          const s=(salving?18:13)+muzzleAge*(salving?44:38);b.sp.scale.set(s*1.45,s*1.05,1);
         }
       });
     },

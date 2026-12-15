@@ -119,16 +119,19 @@
   #hud[data-touch=false] #swapKit{right:calc(var(--right) + 184px);bottom:calc(var(--bottom) + 52px)}
   #hud[data-touch=false] #fragHud{right:calc(var(--right) + 184px);bottom:calc(var(--bottom) + 82px)}
   #hud[data-touch=false] #flareBadge{right:calc(var(--right) + 184px);bottom:calc(var(--bottom) + 114px)}
+  #hud[data-touch=false] #braceBadge{bottom:calc(var(--bottom) + 86px)}
   #hud[data-touch=false] #skipBoat{right:var(--right);bottom:calc(var(--bottom) + 68px)}
-  #tips{position:absolute;bottom:var(--bottom);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:16px;white-space:nowrap}
-  #tips span{font:700 14px var(--display);text-transform:uppercase;letter-spacing:.04em}
-  #tips kbd{margin-right:6px}
+  #tripoDialog{width:min(820px,92vw)}
+  #tips{position:absolute;bottom:var(--bottom);left:48%;transform:translateX(-50%);display:flex;align-items:center;gap:11px;white-space:nowrap}
+  #tips span{font:700 12.5px var(--display);text-transform:uppercase;letter-spacing:.04em}
+  #tips kbd{margin-right:4px}
   #hud[data-aim=true] #tips{visibility:hidden}
   #hud[data-touch=false] #spoken{bottom:11%;border:0;background:#091318bd;max-width:min(58vw,560px);padding:5px 13px;font-size:13px;font-weight:500;border-bottom:1px solid var(--gold)}
   #hud[data-touch=false] #actionPrompt{bottom:22%;width:max-content;max-width:54vw;border:0;background:#0b151adb}
   #hud[data-aim=true][data-kit=frost]:not([data-scope=true]) #focus{box-shadow:0 0 0 10px #121c1d52,0 0 0 11px #f0d7a89a,0 0 2px 12px #0c1415a8}
   #marker{background:#0e191ccc;border-left:2px solid var(--gold);padding:4px 7px}
   #marker span{color:var(--gold)}
+  @media(max-width:1360px){#tips span:nth-child(n+7){display:none}}
   @media(max-width:1170px){#tips span:nth-child(n+4){display:none}#hud[data-touch=false] #ammo{right:calc(var(--right) + 142px)}#hud[data-touch=false] :is(#ammoPips,#swapKit,#fragHud,#flareBadge){right:calc(var(--right) + 160px)}#sectorStatus span{letter-spacing:.03em}#objective{font-size:16px}}
   @media(max-width:1010px){#tips{display:none}}
   @media(max-height:760px){
@@ -141,6 +144,9 @@
     #crosshairPreview{padding:4px 8px}
     #chPreviewBox{height:48px}
     #presetHelp{margin-bottom:8px;padding:6px 10px;font-size:12.5px}
+    #tripoDialog{padding:16px 22px}
+    #tripoLabTitle,#tripoLabTitle:lang(zh-Hant){font-size:24px;margin-bottom:3px}
+    #tripoStage{height:215px}
   }
   @media(max-height:690px){
     #home h1{font-size:clamp(36px,6.4vh,56px)}

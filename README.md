@@ -1,6 +1,6 @@
 # FIRST LIGHT · Neptune Vanguard
 
-[Play Chapter Zero](https://goddog8787.github.io/relay-zero-nightport/)
+[Play Chapter Zero](https://goddog8787.github.io/first-light-omaha/)
 
 A fictional first-person chapter set on Omaha Beach, using original characters. Allow about 3–5 minutes. The tide closes after 15 minutes of active play. Pausing stops the clock.
 
@@ -27,9 +27,14 @@ Hold the signal on a boat for two seconds to give it a short burst of speed. The
 | Move and look | WASD and mouse or arrow keys | Left joystick and right-side swipe |
 | Fire | Left click or F | Hold Fire and drag to turn |
 | Aim | Hold right mouse or toggle Q | Tap Aim |
+| Crouch | C or Left Ctrl | Crouch |
 | Jump / reload | Space / R | Jump / Reload |
+| Frag grenade | G or Frag badge | Frag |
+| Naval Barrage (at 100%) | B or Barrage badge | Barrage |
+| Swap weapon kit | 1–3 or Kit pill | Kit pill |
 | Brace | Hold left Shift | Hold Steady |
 | Use flare | X | Flare |
+| HUD-free photo | P | Save still in Pause |
 | Signal or use a station | Hold E | Hold the indicated button and drag to turn |
 
 Open Settings to select English or Traditional Chinese, dawn or moonlit lighting, graphics quality, sensitivity, gyroscope, and joystick size, offset or reach. Customize touch controls to drag and resize individual buttons. Layouts are saved on the device.
@@ -96,3 +101,12 @@ High and Ultra share five compressed opening models in `assets/packed` (3,687,53
 The nearest characters retain their detailed colour pass. Shadows reuse the animated medium meshes. On touch displays, sustained slow or uneven frames reduce internal resolution in steps and slow down shadow refresh. Sustained recovery restores resolution. High and Ultra keep the selected material and character tiers.
 
 Run `node --test tests/*.mjs` with Node 22.18 or newer. To regenerate the compressed GLBs after replacing a source, install meshoptimizer 0.24.0 in a build workspace and run `node tools/pack-opening.mjs`. The browser decoder and its MIT license are in `vendor/meshopt`. The opening test checks vertex data, triangle winding, images, prefetch reuse, shadows and mobile frame pacing.
+
+## Tripothon S1.5 · Chapter Zero
+
+- **Track & Playtest Hook**: *Game Jam: Chapter Zero* — an immediately playable 3–5 minute vertical slice in pure WebGL2 / optional WebGPU post-FX (plus **Quick Assault** endless wave mode), running zero-install in desktop and mobile browsers with full English / Traditional Chinese parity.
+- **Tripo 3D Lab (Best Use of Tripo)**: Open the title-screen **Tripo 3D Lab** studio to orbit, zoom, relight (`Dawn`, `Moonlight`, `Studio`), inspect wireframes, and audit triangle/vertex counts across all 10 locally baked Tripo GLB assets (`ally-detail`, `guard-detail`, `craft`, `tank`, `car`, `mortar`, `wire`, `bags`, `steel`, `teeth`).
+- **Tactical Crouch, Naval Barrage & Quick Assault Modifiers**: Press `C` / `Ctrl` to crouch behind seawalls and beach obstacles (lower camera profile, tighter hipfire spread, dampened recoil, reduced incoming damage). Build fleet charge through hits, bunker takedowns, and objective captures, then press `B` at 100% to pop orange-red signal smoke and call a 3-shell battleship broadside with plunging tracer arcs and synthesized whistle/impact audio. Quick Assault waves escalate through **First Wave**, **Crossfire (×1.25)**, **Fortified (×1.25)**, and **Counterattack (×1.5)** modifiers.
+- **Shareable Commendation Card & HUD-Free Capture**: Press `P` anytime in-game for an instant HUD-free battle still (with shutter foley), or click **Save share card** on the debrief screen to export a bespoke `1200×630` PNG Commendation Share Card.
+- **Beyond Chapter Zero & Respectful Design**: Full-campaign planning continues toward *Chapter One: Cliffside Battery & Night Linkup* (climbing the Pointe battery, coastal radar disable, and hedgerow linkup). All combat remains intentionally zero-gore in line with the Better World ethos—focusing on coordination, Aldis lamp signaling, cover discipline, and saving stranded transports under a rising tide.
+- **Foundation & AI Disclosure**: Built atop the static Three.js + Rapier WASM + WebGL2/WebGPU engine in this repository with offline self-contained ZIP compatibility (no external CDNs). 3D assets were authored via Tripo 3D pipelines; gameplay systems, shaders, spatial procedural WebAudio, tests, and documentation were crafted with AI pair-programming assistance and verified end-to-end in Node and Playwright.

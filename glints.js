@@ -301,7 +301,7 @@ export function aimGlint(scene,soldier,beachSurface){
 export function fragBlasts(scene){
   const {glow,sparks,haze}=textures??=makeTextures();
   const ringGeo=new T.RingGeometry(.35,1.05,28);ringGeo.rotateX(-Math.PI/2);
-  const slots=Array.from({length:3},()=>{
+  const slots=Array.from({length:4},()=>{
     const core=new T.Sprite(new T.SpriteMaterial({map:glow,color:0xfff0c4,blending:T.AdditiveBlending,transparent:true,depthWrite:false,toneMapped:false}));
     const fire=new T.Sprite(new T.SpriteMaterial({map:glow,color:0xff7b28,blending:T.AdditiveBlending,transparent:true,depthWrite:false,toneMapped:false}));
     const spark=new T.Sprite(new T.SpriteMaterial({map:sparks,color:0xffd478,blending:T.AdditiveBlending,transparent:true,depthWrite:false,toneMapped:false}));
@@ -317,46 +317,47 @@ export function fragBlasts(scene){
     for(let i=0;i<slots.length;i++){
       const slot=slots[i],b=list[list.length-1-i];
       const age=b?s.time-b.at:-1;
-      const on=Boolean(b)&&age>=0&&age<2.4&&!s.reducedMotion;
-      slot.core.visible=on&&!b.water&&age<.48;
-      slot.fire.visible=on&&!b.water&&age<.85;
-      slot.spark.visible=on&&age<.95;
+      const life=b?.heavy?3.2:2.4,sc=b?.scale??1;
+      const on=Boolean(b)&&age>=0&&age<life&&!s.reducedMotion;
+      slot.core.visible=on&&!b.water&&age<.48*Math.sqrt(sc);
+      slot.fire.visible=on&&!b.water&&age<.85*Math.sqrt(sc);
+      slot.spark.visible=on&&age<.95*Math.sqrt(sc);
       slot.smoke.visible=on;
-      slot.ring.visible=on&&age<.65;
+      slot.ring.visible=on&&age<.65*Math.sqrt(sc);
       if(!on)continue;
-      const wx=-b.x,wy=b.y,wz=b.z;
+      const wx=-b.x,wy=b.y,wz=b.z,dtSc=Math.sqrt(sc);
       if(slot.core.visible){
-        const k=age/.48;
-        slot.core.position.set(wx,wy+.45+k*.9,wz);
-        slot.core.scale.setScalar(1.9+Math.sin(k*Math.PI)*3.4);
+        const k=age/(.48*dtSc);
+        slot.core.position.set(wx,wy+.45+k*.9*sc,wz);
+        slot.core.scale.setScalar((1.9+Math.sin(k*Math.PI)*3.4)*sc);
         slot.core.material.rotation=k*2.2+i;
         slot.core.material.opacity=(1-k)*(1-k);
       }
       if(slot.fire.visible){
-        const k=age/.85;
-        slot.fire.position.set(wx,wy+.6+k*1.6,wz);
-        slot.fire.scale.setScalar(1.6+Math.sqrt(k)*4.8);
+        const k=age/(.85*dtSc);
+        slot.fire.position.set(wx,wy+.6+k*1.6*sc,wz);
+        slot.fire.scale.setScalar((1.6+Math.sqrt(k)*4.8)*sc);
         slot.fire.material.rotation=-k*1.5;
         slot.fire.material.opacity=(1-k)**1.4*.88;
       }
       if(slot.spark.visible){
-        const k=age/.95;
-        slot.spark.position.set(wx,wy+.35+k*1.5,wz);
-        slot.spark.scale.setScalar(1.1+k*5.4);
+        const k=age/(.95*dtSc);
+        slot.spark.position.set(wx,wy+.35+k*1.5*sc,wz);
+        slot.spark.scale.setScalar((1.1+k*5.4)*sc);
         slot.spark.material.rotation=b.at*7.1+k*1.1;
         slot.spark.material.color.setHex(b.water?0xe6f5ff:0xffd478);
         slot.spark.material.opacity=(1-k)*.95;
       }
-      const su=age/2.4;
-      slot.smoke.position.set(wx+su*.7,wy+.5+su*(b.water?7.2:5.4),wz);
-      slot.smoke.scale.set(1.6+Math.sqrt(su)*(b.water?3.6:5.6),1.8+Math.sqrt(su)*(b.water?6.8:5.4),1);
+      const su=age/life;
+      slot.smoke.position.set(wx+su*.7*sc,wy+.5+su*(b.water?7.2:5.4)*sc,wz);
+      slot.smoke.scale.set((1.6+Math.sqrt(su)*(b.water?3.6:5.6))*sc,(1.8+Math.sqrt(su)*(b.water?6.8:5.4))*sc,1);
       slot.smoke.material.rotation=su*1.6+b.at;
       slot.smoke.material.color.setHex(b.water?0xdbeff5:0x36322f);
       slot.smoke.material.opacity=Math.sin(Math.min(1,su*4)*Math.PI*.5)*(1-su)*(b.water?.76:.88);
       if(slot.ring.visible){
-        const ru=age/.65;
+        const ru=age/(.65*dtSc);
         slot.ring.position.set(wx,wy+.09,wz);
-        slot.ring.scale.setScalar(.6+ru*7.6);
+        slot.ring.scale.setScalar(.6+ru*7.6*sc);
         slot.ringMat.opacity=(1-ru)*(1-ru)*.65;
       }
     }

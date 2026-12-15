@@ -372,3 +372,49 @@ dd{margin:0;color:var(--muted)}select{background:#253831;padding:5px 7px;color:v
 #chapterOneTeaser p{margin:0;font-size:12px;line-height:1.42;color:var(--sub)}
 #cardStatus{font-size:12px;color:#b8ebc9;margin:8px 0 0}
 
+
+/* Cover v43: balanced lines, even button rows, stronger hero */
+#cover{animation:coverDrift 26s ease-in-out infinite alternate;transform-origin:62% 50%}
+@keyframes coverDrift{from{transform:scale(1)}to{transform:scale(1.07)}}
+.wordmark{white-space:nowrap}
+#mast .outline{white-space:nowrap}
+#home .eyebrow{white-space:nowrap}
+#home h1{white-space:nowrap;font-size:clamp(30px,10.6vw,68px)}
+#home h2{white-space:nowrap}
+#home h2:after{content:"";display:block;width:56px;height:3px;background:var(--gold);margin-top:9px}
+#home .intro{text-wrap:balance;max-width:54ch}
+#home .actions{display:grid;grid-template-columns:1.2fr 1.35fr 1fr 1.05fr;gap:8px}
+#home .actions button{white-space:nowrap;padding:0 10px;text-align:center;transition:transform .15s,background-color .14s,border-color .14s}
+#home .actions button:hover{transform:translateY(-2px)}
+#play{box-shadow:0 6px 22px #f2c38633}
+#play::before{content:"\25B6";font-size:.72em;margin-right:.55em;vertical-align:.08em}
+.sell{margin:12px 0 0;font:700 11px ui-monospace,Consolas,monospace;letter-spacing:.14em;color:var(--gold);text-transform:uppercase;white-space:nowrap}
+.sell i{font-style:normal;margin:0 .7em;color:var(--muted)}
+#homeFoot{flex-wrap:nowrap}
+#modeSwitches{flex-wrap:nowrap}
+.linkBtn{white-space:nowrap}
+@keyframes riseIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+#home>*{animation:riseIn .7s cubic-bezier(.2,.7,.2,1) both}
+#home>*:nth-child(2){animation-delay:.07s}
+#home>*:nth-child(3){animation-delay:.14s}
+#home>*:nth-child(4){animation-delay:.21s}
+#home>*:nth-child(5){animation-delay:.28s}
+#home>*:nth-child(6){animation-delay:.35s}
+@media(prefers-reduced-motion:reduce){#cover,#home>*{animation:none}}
+#app[data-low-motion=true] :is(#cover,#home>*){animation:none}
+@media(max-width:620px){
+  #home .actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #home .intro{max-width:100%;font-size:15px}
+  #homeFoot>span{display:none}
+  .wordmark{letter-spacing:.12em;font-size:12px}
+  #mast .outline{padding:0 10px;font-size:13px;min-height:38px}
+  .sell{font-size:10px;letter-spacing:.08em}
+  #home h1{font-size:clamp(30px,11.4vw,52px)}
+}
+@media(max-width:420px){#home .eyebrow{font-size:11px;letter-spacing:.14em}}
+@media(max-height:530px){
+  #home .actions{grid-template-columns:1.2fr 1.35fr 1fr 1.05fr}
+  #home .intro{max-width:54ch}
+  .sell{margin-top:8px}
+  #home h2:after{margin-top:5px}
+}

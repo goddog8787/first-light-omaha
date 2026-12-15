@@ -11,8 +11,8 @@
 <meta property="og:image" content="./assets/greyhaven-cover.webp">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" media="(max-width:899px), (max-height:539px), (pointer:coarse)" href="./assets/greyhaven-cover.webp" as="image" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="./omaha.css?v=vanguard44">
-<link rel="stylesheet" href="./desktop.css?v=vanguard44">
+<link rel="stylesheet" href="./omaha.css?v=vanguard45">
+<link rel="stylesheet" href="./desktop.css?v=vanguard45">
 <style>[hidden]{display:none!important}</style>
 </head>
 <body>
@@ -30,8 +30,26 @@
     <h2 data-t="subtitle">OPERATION NEPTUNE</h2>
     <p class="intro" data-t="intro">Take the ridge with the 29th, signal the boats in — the cable crew is your only link inland.</p>
     <div class="actions"><button id="play" type="button" class="accent"><span data-t="playCampaign">Campaign</span><kbd class="pc">Enter</kbd></button><button id="playAssault" type="button" class="outline"><span data-t="playAssault">Quick Assault</span></button><button id="chooseKit" class="outline" type="button">Kit · Dawn</button><button id="controlsButton" class="outline" type="button" data-t="controls">Controls</button></div>
-    <p class="sell"><span data-t="sellA">First-person</span><i>·</i><span data-t="sellB">3–5 min run</span><i>·</i><span data-t="sellC">Touch + keyboard</span></p>
+    <div class="heroRow"><p class="sell"><span data-t="sellA">First-person</span><i>·</i><span data-t="sellB">3–5 min run</span><i>·</i><span data-t="sellC">Touch + keyboard</span></p><button id="likeBtn" type="button" aria-label="Like this game"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.2 5 5.7 5c2 0 3.4 1.1 4.3 2.4h4C15 6.1 16.4 5 18.3 5c3.5 0 5.3 3.6 3.7 6.7C19.5 16.1 12 21 12 21z" transform="scale(.92) translate(1,0)"/></svg><span id="likeCount">128</span></button></div>
+    <div class="squad"><span class="squadLabel" data-t="squadLabel">29th Squad</span><div class="avatars"><span class="avatar" style="--i:0" tabindex="0"><b>柯</b><em data-t="sq1">Sgt. Cole</em></span><span class="avatar" style="--i:1" tabindex="0"><b>艾</b><em data-t="sq2">Ellis</em></span><span class="avatar" style="--i:2" tabindex="0"><b>線</b><em data-t="sq3">Cable crew</em></span><span class="avatar" style="--i:3" tabindex="0"><b>工</b><em data-t="sq4">Engineers</em></span></div></div>
+    <div class="cardStack" id="cardStack" tabindex="0" aria-label="Mission objectives"><article class="mCard" style="--i:0"><span>01</span><h3 data-t="obj1">Take the ridge</h3><p data-t="obj1d">Break through to the strongpoint.</p></article><article class="mCard" style="--i:1"><span>02</span><h3 data-t="obj2">Signal the boats</h3><p data-t="obj2d">Guide three landing craft in.</p></article><article class="mCard" style="--i:2"><span>03</span><h3 data-t="obj3">Lay the cable</h3><p data-t="obj3d">Open the only link inland.</p></article></div>
   </section>
+  <div id="skeleton" aria-hidden="true"><i class="sk skEyebrow"></i><i class="sk skTitle"></i><i class="sk skSub"></i><i class="sk skLine"></i><i class="sk skLine short"></i><i class="sk skBtns"></i></div>
+  <div id="briefWrap">
+    <div class="gooLayer" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
+    <button id="briefPlus" type="button" aria-expanded="false" aria-label="Mission brief"><span class="plusIcon"></span></button>
+    <section id="briefPanel" hidden aria-label="Mission brief">
+      <h3 data-t="briefTitle">Mission brief</h3>
+      <ul class="briefStats"><li><b data-count="3">0</b><span data-t="statBoats">boats to signal</span></li><li><b data-count="5">0</b><span data-t="statMins">min run</span></li><li><b data-count="29">0</b><span data-t="statDiv">Infantry Division</span></li></ul>
+      <label class="callsign"><span data-t="callsign">Callsign</span><span class="inputWrap"><input id="callsignInput" maxlength="12" autocomplete="off" placeholder="e.g. Dog-1"><button id="callsignClear" type="button" aria-label="Clear">×</button></span></label>
+      <button id="callsignSave" type="button" class="outline" data-t="callsignSave">Save callsign</button>
+      <label class="checkRow"><input type="checkbox" id="tipsCheck" checked><span class="checkBox"><svg viewBox="0 0 12 10" aria-hidden="true"><path d="M1 5.5 4.5 8.5 11 1.5"/></svg></span><span data-t="tipsLabel">Show tips before launch</span></label>
+    </section>
+  </div>
+  <div id="toast" role="status" aria-live="polite" hidden><span class="toastCheck"><svg viewBox="0 0 14 12" aria-hidden="true"><path d="M1.5 6.5 5 10 12.5 2"/></svg></span><span id="toastText"></span></div>
+  <div id="goOverlay" aria-hidden="true"><span class="goCheck"><svg viewBox="0 0 60 48"><path d="M6 26 22 42 54 6"/></svg></span><b data-t="toastGo">Mission accepted — go!</b></div>
+  <canvas id="fxCanvas" aria-hidden="true"></canvas>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="goo"><feGaussianBlur in="SourceGraphic" stdDeviation="6" result="blur"/><feColorMatrix in="blur" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9"/></filter></defs></svg>
   <footer id="homeFoot"><div id="modeSwitches"><button id="toggleDiff" class="chipBtn" type="button"></button><button id="toggleLight" class="chipBtn" type="button"></button><span id="modeRead" hidden></span></div><span data-t="shortGame">Single player · 3–5 min</span><span class="oldName" data-t="devices">Keyboard · touch</span><button id="historyButton" class="linkBtn" type="button" data-t="history">Historical notes</button></footer>
   <section id="hud" hidden aria-label="Game HUD">
     <div id="scopeOverlay" aria-hidden="true"><div id="scopeSheen"></div><svg viewBox="0 0 400 400" fill="none"><circle cx="200" cy="200" r="186" stroke="#182220" stroke-width="10"/><circle cx="200" cy="200" r="182" stroke="#f2dec040" stroke-width="1"/><path d="M200 18v156M200 226v156M18 200h156M226 200h156" stroke="#121819" stroke-width="1.4"/><path d="M18 200h108M274 200h108M200 274v108" stroke="#0c1011" stroke-width="4.6"/><path d="M144 196v8M164 196v8M236 196v8M256 196v8M196 144h8M196 164h8M196 236h8M196 256h8" stroke="#121819" stroke-width="1.3"/><path d="M200 226h10m-10 24h14m-14 24h18" stroke="#e8dec688" stroke-width="1"/><text x="216" y="229" fill="#e8dec699" font-size="7" font-family="monospace">100</text><text x="220" y="253" fill="#e8dec699" font-size="7" font-family="monospace">200</text><text x="224" y="277" fill="#e8dec699" font-size="7" font-family="monospace">300</text><path d="M192 200h16M200 192v16" stroke="#fff2cf88" stroke-width=".9"/><circle cx="200" cy="200" r="1.5" fill="#fff2cf"/></svg><div id="scopeBreath" data-t="scopeBreathHint">SHIFT STEADY</div></div>
@@ -197,61 +215,63 @@
 <script type="importmap">
 {
   "imports": {
-    "./tripo-lab.js": "./tripo-lab.js?v=vanguard44",
-    "./feedback.js": "./feedback.js?v=vanguard44",
-    "./kits.js": "./kits.js?v=vanguard44",
-    "./armory.js": "./armory.js?v=vanguard44",
-    "./custom-skin.js": "./custom-skin.js?v=vanguard44",
-    "./glints.js": "./glints.js?v=vanguard44",
-    "./squadron.js": "./squadron.js?v=vanguard44",
-    "./airspace.js": "./airspace.js?v=vanguard44",
-    "./skirmish.js": "./skirmish.js?v=vanguard44",
+    "./tripo-lab.js": "./tripo-lab.js?v=vanguard45",
+    "./feedback.js": "./feedback.js?v=vanguard45",
+    "./kits.js": "./kits.js?v=vanguard45",
+    "./armory.js": "./armory.js?v=vanguard45",
+    "./custom-skin.js": "./custom-skin.js?v=vanguard45",
+    "./glints.js": "./glints.js?v=vanguard45",
+    "./squadron.js": "./squadron.js?v=vanguard45",
+    "./airspace.js": "./airspace.js?v=vanguard45",
+    "./skirmish.js": "./skirmish.js?v=vanguard45",
 
-    "./strand-beats.js": "./strand-beats.js?v=vanguard44",
-    "./film.js": "./film.js?v=vanguard44",
-    "./gpu-film.js": "./gpu-film.js?v=vanguard44",
-    "./weather.js": "./weather.js?v=vanguard44",
-    "./cases.js": "./cases.js?v=vanguard44",
-    "./footpaths.js": "./footpaths.js?v=vanguard44",
-    "./visibility.js": "./visibility.js?v=vanguard44",
-    "./opening.js": "./opening.js?v=vanguard44",
-    "./surface.js": "./surface.js?v=vanguard44",
-    "./jobs.js": "./jobs.js?v=vanguard44",
-    "./spray.js": "./spray.js?v=vanguard44",
-    "./swell.js": "./swell.js?v=vanguard44",
-    "./pacing.js": "./pacing.js?v=vanguard44",
-    "./touch-layout.js": "./touch-layout.js?v=vanguard44",
-    "./beach-fallback.js": "./beach-fallback.js?v=vanguard44",
-    "./beach-props.js": "./beach-props.js?v=vanguard44",
-    "./tripo-models.js": "./tripo-models.js?v=vanguard44",
-    "./terrain.js": "./terrain.js?v=vanguard44",
-    "./footing.js": "./footing.js?v=vanguard44",
-    "./battlefield.js": "./battlefield.js?v=vanguard44",
-    "./beach.js": "./beach.js?v=vanguard44",
-    "./convoy.js": "./convoy.js?v=vanguard44",
-    "./harbor-lights.js": "./harbor-lights.js?v=vanguard44",
-    "./campaign.js": "./campaign.js?v=vanguard44",
-    "./carried-prop.js": "./carried-prop.js?v=vanguard44",
-    "./crossing-audio.js": "./crossing-audio.js?v=vanguard44",
-    "./crossing.js": "./crossing.js?v=vanguard44",
-    "./flotation.js": "./flotation.js?v=vanguard44",
-    "./garrison.js": "./garrison.js?v=vanguard44",
-    "./gyro.js": "./gyro.js?v=vanguard44",
-    "./harbor-canvas.js": "./harbor-canvas.js?v=vanguard44",
-    "./harbor-layout.js": "./harbor-layout.js?v=vanguard44",
-    "./harbor-render.js": "./harbor-render.js?v=vanguard44",
-    "./infantry.js": "./infantry.js?v=vanguard44",
-    "./launch-canvas.js": "./launch-canvas.js?v=vanguard44",
-    "./launch-render.js": "./launch-render.js?v=vanguard44",
-    "./littoral.js": "./littoral.js?v=vanguard44",
-    "./mission.js": "./mission.js?v=vanguard44",
-    "./omaha-text.js": "./omaha-text.js?v=vanguard44",
-    "./physics.js": "./physics.js?v=vanguard44",
-    "./strand-canvas.js": "./strand-canvas.js?v=vanguard44",
-    "./strand-render.js": "./strand-render.js?v=vanguard44"
+    "./strand-beats.js": "./strand-beats.js?v=vanguard45",
+    "./film.js": "./film.js?v=vanguard45",
+    "./gpu-film.js": "./gpu-film.js?v=vanguard45",
+    "./weather.js": "./weather.js?v=vanguard45",
+    "./cases.js": "./cases.js?v=vanguard45",
+    "./footpaths.js": "./footpaths.js?v=vanguard45",
+    "./visibility.js": "./visibility.js?v=vanguard45",
+    "./opening.js": "./opening.js?v=vanguard45",
+    "./surface.js": "./surface.js?v=vanguard45",
+    "./jobs.js": "./jobs.js?v=vanguard45",
+    "./spray.js": "./spray.js?v=vanguard45",
+    "./swell.js": "./swell.js?v=vanguard45",
+    "./pacing.js": "./pacing.js?v=vanguard45",
+    "./touch-layout.js": "./touch-layout.js?v=vanguard45",
+    "./beach-fallback.js": "./beach-fallback.js?v=vanguard45",
+    "./beach-props.js": "./beach-props.js?v=vanguard45",
+    "./tripo-models.js": "./tripo-models.js?v=vanguard45",
+    "./terrain.js": "./terrain.js?v=vanguard45",
+    "./footing.js": "./footing.js?v=vanguard45",
+    "./battlefield.js": "./battlefield.js?v=vanguard45",
+    "./beach.js": "./beach.js?v=vanguard45",
+    "./convoy.js": "./convoy.js?v=vanguard45",
+    "./harbor-lights.js": "./harbor-lights.js?v=vanguard45",
+    "./campaign.js": "./campaign.js?v=vanguard45",
+    "./carried-prop.js": "./carried-prop.js?v=vanguard45",
+    "./crossing-audio.js": "./crossing-audio.js?v=vanguard45",
+    "./crossing.js": "./crossing.js?v=vanguard45",
+    "./flotation.js": "./flotation.js?v=vanguard45",
+    "./garrison.js": "./garrison.js?v=vanguard45",
+    "./gyro.js": "./gyro.js?v=vanguard45",
+    "./harbor-canvas.js": "./harbor-canvas.js?v=vanguard45",
+    "./harbor-layout.js": "./harbor-layout.js?v=vanguard45",
+    "./harbor-render.js": "./harbor-render.js?v=vanguard45",
+    "./infantry.js": "./infantry.js?v=vanguard45",
+    "./launch-canvas.js": "./launch-canvas.js?v=vanguard45",
+    "./launch-render.js": "./launch-render.js?v=vanguard45",
+    "./littoral.js": "./littoral.js?v=vanguard45",
+    "./mission.js": "./mission.js?v=vanguard45",
+    "./omaha-text.js": "./omaha-text.js?v=vanguard45",
+    "./physics.js": "./physics.js?v=vanguard45",
+    "./strand-canvas.js": "./strand-canvas.js?v=vanguard45",
+    "./strand-render.js": "./strand-render.js?v=vanguard45"
   }
 }
 </script>
-<script type="module" src="./campaign.js?v=vanguard44"></script>
+<script type="module" src="./campaign.js?v=vanguard45"></script>
+<script defer src="./cover-fx.js?v=vanguard45"></script>
+<noscript><style>#skeleton{display:none}#home>*{animation:none!important;opacity:1!important}</style></noscript>
 </body>
 </html>

@@ -164,3 +164,13 @@
   #home .actions button{font-size:clamp(13px,1.7vh,17px)}
   .sell{font-size:12px;margin-top:1.6vh}
 }
+
+@media (min-width:900px) and (min-height:540px) and (pointer:fine), (min-width:900px) and (min-height:540px) and (pointer:none){
+  #home{transform:translateY(-50%) perspective(950px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
+  #cover{background-position:calc(50% + var(--px,0px)) calc(47% + var(--py,0px))}
+  #skeleton{left:6.2vw;top:51%;transform:translateY(-50%)}
+  #briefWrap{right:6.2vw;bottom:calc(9vh + 16px)}
+  #toast{top:calc(11vh + 14px)}
+  .mCard{width:244px}
+  .cardStack:hover .mCard,.cardStack:focus-within .mCard,.cardStack.open .mCard{transform:translateX(calc(var(--i) * 156px)) rotate(0)}
+}

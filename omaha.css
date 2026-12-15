@@ -719,3 +719,53 @@ dd{margin:0;color:var(--muted)}select{background:#253831;padding:5px 7px;color:v
   .checkRow{grid-column:2}
 }
 @media(prefers-reduced-motion:reduce){#play{animation:none}}
+
+/* ===== Cover design v50: QA fixes ===== */
+#home{bottom:86px}
+#home .eyebrow .rule{background:linear-gradient(90deg,transparent,#e8cf9e)}
+#home .eyebrow .rule.flip{background:linear-gradient(90deg,#e8cf9e,transparent);transform:none}
+.titleWrap::before{inset:-5px -11px;background:radial-gradient(circle 4px at 7px 7px,#f0dcab 35%,#6e5527 62%,transparent 72%),radial-gradient(circle 4px at calc(100% - 7px) 7px,#f0dcab 35%,#6e5527 62%,transparent 72%),radial-gradient(circle 4px at 7px calc(100% - 7px),#f0dcab 35%,#6e5527 62%,transparent 72%),radial-gradient(circle 4px at calc(100% - 7px) calc(100% - 7px),#f0dcab 35%,#6e5527 62%,transparent 72%)}
+@supports ((-webkit-background-clip:text) or (background-clip:text)){
+  #home h1 .ch{background-image:linear-gradient(100deg,transparent 42%,#ffffff40 50%,transparent 58%),linear-gradient(180deg,#fdf6e0 0%,#ecd9a8 30%,#c9a45e 47%,#97753f 53%,#e2cb96 62%,#a37f42 84%,#6e5527 100%)}
+}
+.introPanel{width:min(480px,92vw)}
+.subRow button{justify-content:center;text-align:center}
+#homeFoot{height:72px;flex-direction:column;justify-content:center;gap:3px;padding:6px 12px}
+.footRow{display:flex;align-items:center;justify-content:center;gap:4px}
+#historyButton{margin-left:0}
+.footSep{background:#e8cf9e55}
+#homeMeta{position:static}
+#briefWrap{bottom:212px}
+#briefPanel{max-height:62vh}
+#toast{top:auto;bottom:222px}
+.avatar{background:radial-gradient(circle at 35% 30%,#3a2f18,#171208);border-color:#c9a45e;color:#ffe9bb;font-size:15px}
+@media(max-width:620px){
+  #mast{padding:0 10px;gap:6px}
+  .wordmark{padding:4px 8px;gap:6px}
+  .wordmark span{font-size:13px;letter-spacing:.05em}
+  .rankBadge{width:19px;height:19px}
+  #mast .outline{padding:0 7px;font-size:11px;min-height:34px}
+  #likeBtn{width:34px;height:34px;min-height:34px}
+  #home .eyebrow{font-size:10px;letter-spacing:.12em;gap:7px}
+  #home .eyebrow .rule{width:32px}
+  #briefWrap{bottom:204px}
+  #toast{bottom:214px}
+}
+@media(max-height:530px){
+  #home{top:40px;bottom:68px;align-items:flex-start;text-align:left;padding:4px 20px 0 34px}
+  #home .eyebrow{justify-content:flex-start;font-size:10.5px}
+  #home h1{font-size:clamp(34px,10.5vh,46px)}
+  .subWrap{width:min(340px,60vw);margin-top:6px}
+  .medallion{width:34px;height:34px}
+  .medallion svg{width:22px;height:22px}
+  #home h2{font-size:13px;text-indent:0}
+  .introPanel{width:min(380px,58vw);margin-top:9px;padding:9px 13px}
+  #home .intro{font-size:12.5px}
+  #home .actions{position:absolute;left:50%;transform:translateX(-50%);bottom:0;width:min(620px,94vw);margin-top:0}
+  #play{min-height:48px;font-size:18px}
+  .subRow button{min-height:40px}
+  #homeFoot{height:58px}
+  #briefWrap{bottom:140px}
+  #toast{bottom:150px}
+  #skeleton{top:50px}
+}

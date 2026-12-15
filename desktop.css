@@ -189,3 +189,11 @@
   #skeleton{top:calc(11vh + 24px)}
   #briefWrap{bottom:calc(9vh + 48px)}
 }
+
+@media (min-width:900px) and (min-height:540px) and (pointer:fine), (min-width:900px) and (min-height:540px) and (pointer:none){
+  #home{top:10vh;bottom:calc(9vh + 40px)}
+  .introPanel{width:min(520px,92vw)}
+  #homeFoot{height:76px}
+  #briefWrap{bottom:calc(9vh + 52px)}
+  #toast{bottom:calc(9vh + 62px)}
+}

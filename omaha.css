@@ -828,3 +828,25 @@ dd{margin:0;color:var(--muted)}select{background:#253831;padding:5px 7px;color:v
   #briefWrap{bottom:150px}
   #toast{bottom:160px}
 }
+
+/* ===== Cover design v53: specificity + clearance fixes ===== */
+#home .introPanel{width:min(400px,92vw)}
+.footSep{display:none}
+#homeFoot #toggleDiff{border-left:2px solid #e8cf9e99;border-radius:0;padding-left:14px;margin-left:6px}
+#homeFoot #historyButton{border-left:2px solid #e8cf9e99;padding-left:14px;margin-left:6px}
+#homeMeta>*:last-child{margin-right:-.16em}
+@media(max-width:620px){
+  #mast #tripoLabButton{font-size:0;padding:0 9px}
+  #mast #settingsButton{font-size:0;color:transparent;padding:0 9px}
+  #home .introPanel{width:min(360px,92vw)}
+  #briefPanel{position:fixed;top:198px;right:16px;bottom:auto;max-height:calc(100dvh - 368px)}
+}
+@media(max-height:530px){
+  #home{bottom:78px}
+  #home .actions{bottom:8px}
+  #homeFoot{padding:4px 12px;gap:1px;min-height:0}
+  .footBtn{padding:5px 10px}
+  #homeMeta{font-size:9px}
+  #briefWrap{bottom:198px}
+  #toast{bottom:208px}
+}

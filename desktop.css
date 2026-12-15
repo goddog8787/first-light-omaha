@@ -206,3 +206,7 @@
 @media (min-width:900px) and (min-height:540px) and (pointer:fine), (min-width:900px) and (min-height:540px) and (pointer:none){
   #home .introPanel{width:fit-content}
 }
+
+@media (min-width:900px) and (min-height:540px) and (pointer:fine), (min-width:900px) and (min-height:540px) and (pointer:none){
+  #home .introPanel{width:min(420px,92vw)}
+}

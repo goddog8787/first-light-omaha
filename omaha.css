@@ -565,3 +565,26 @@ dd{margin:0;color:var(--muted)}select{background:#253831;padding:5px 7px;color:v
   #app:not(.ready) #home>*{animation-play-state:running}
 }
 #app[data-low-motion=true] :is(#cover::before,#home h1 em){animation:none}
+
+/* Cover FX v46 fixes: per-letter shimmer, compact portrait fan, goo hit-area */
+#home h1 em{background:none;color:var(--gold);animation:none}
+#home h1 em .ch{color:var(--gold)}
+@supports ((-webkit-background-clip:text) or (background-clip:text)){
+  #home h1 em .ch{background:linear-gradient(100deg,var(--gold) 22%,#fff3d6 42%,var(--gold) 62%);background-size:640% 100%;background-position:calc(var(--d) * -16%) 0;-webkit-background-clip:text;background-clip:text;color:transparent;animation:charReveal .55s cubic-bezier(.2,.8,.2,1) both,shimmerText 5.5s linear infinite;animation-delay:calc(var(--d) * 45ms),0s}
+}
+#briefWrap .gooLayer,#briefWrap .blob{pointer-events:none}
+#briefPlus{z-index:2}
+#briefPanel{z-index:1}
+#briefWrap.open .b1{transform:translate(-30px,-24px) scale(.7)}
+#briefWrap.open .b2{transform:translate(-6px,-44px) scale(.5)}
+#briefWrap.open .b3{transform:translate(-46px,-4px) scale(.4)}
+.cardStack{transition:height .45s cubic-bezier(.2,1.1,.3,1)}
+@media(max-width:620px){
+  .squad{padding-bottom:10px;margin-top:12px}
+  .cardStack{height:100px;margin-top:12px}
+  .mCard{padding:10px 12px}
+  .mCard h3{font-size:15px}
+  .mCard p{font-size:12px}
+  .cardStack.open,.cardStack:focus-within{height:268px}
+  .cardStack:hover .mCard,.cardStack:focus-within .mCard,.cardStack.open .mCard{transform:translateY(calc(var(--i) * 88px)) rotate(0)}
+}

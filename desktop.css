@@ -174,3 +174,18 @@
   .mCard{width:244px}
   .cardStack:hover .mCard,.cardStack:focus-within .mCard,.cardStack.open .mCard{transform:translateX(calc(var(--i) * 156px)) rotate(0)}
 }
+
+@media (min-width:900px) and (min-height:540px) and (pointer:fine), (min-width:900px) and (min-height:540px) and (pointer:none){
+  #cover{background:#16211e url('./assets/cover-keyart-landscape.webp') center 38%/cover no-repeat}
+  #home{left:0;right:0;top:11vh;bottom:calc(9vh + 36px);width:auto;transform:none}
+  #home h1{font-size:clamp(72px,11vh,118px)}
+  #home .eyebrow{font-size:13px}
+  .introPanel{width:min(600px,92vw)}
+  #home .intro{font-size:16.5px}
+  #home .actions{width:min(580px,94vw)}
+  #play{min-height:64px;font-size:23px}
+  .subRow button{min-height:54px;font-size:16px}
+  #homeFoot{height:68px;align-items:flex-start;padding-top:7px}
+  #skeleton{top:calc(11vh + 24px)}
+  #briefWrap{bottom:calc(9vh + 48px)}
+}

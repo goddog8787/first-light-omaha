@@ -79,7 +79,7 @@
   }
 
   /* ---------- eyebrow digit pop-in ---------- */
-  const eyebrow = $('#home .eyebrow');
+  const eyebrow = $('#home .eyebrow [data-t="titleDate"]');
   let wrapping = false;
   function wrapDigits() {
     if (!eyebrow || wrapping) return;
@@ -112,8 +112,8 @@
     let tx = 0, ty = 0, cx = 0, cy = 0, tiltRaf = 0;
     const step = () => {
       cx += (tx - cx) * .07; cy += (ty - cy) * .07;
-      home.style.setProperty('--ry', (cx * 3.2).toFixed(2) + 'deg');
-      home.style.setProperty('--rx', (-cy * 2.4).toFixed(2) + 'deg');
+      if (tw) tw.style.setProperty('--ry', (cx * 3.2).toFixed(2) + 'deg');
+      const tw = $('.titleWrap'); if (tw) tw.style.setProperty('--rx', (-cy * 2.4).toFixed(2) + 'deg');
       cover.style.setProperty('--px', (cx * -12).toFixed(1) + 'px');
       cover.style.setProperty('--py', (cy * -8).toFixed(1) + 'px');
       if (Math.abs(tx - cx) > .001 || Math.abs(ty - cy) > .001) tiltRaf = requestAnimationFrame(step);

@@ -88,9 +88,21 @@ export function createWeather(scene,cloud){
   });
   const batch=new T.Mesh(geo,mat);batch.name='Sea spray & shoreline atmosphere';
   batch.frustumCulled=false;batch.renderOrder=3;scene.add(batch);
-  let n=0,lite=false,ultra=false;
+  let n=0,lite=false,ultra=false,view=null,hx=1,hy=1,pressure=0;
   function puff(x,y,z,w,h,a,r,g,b,opacity,kind=0){
     if(n>=capacity||opacity<.007)return;
+    // These quads are expanded entirely in view XY. Cull their bounding
+    // circle before writing the instance, even during a rapid camera turn.
+    if(view){
+      const depth=x*view[2]-y*view[6]-z*view[10]-view[14];
+      if(depth<=.6)return;
+      const radius=.51*Math.max(w,h);
+      const sy=-x*view[1]+y*view[5]+z*view[9]+view[13];
+      if(Math.abs(sy)>depth*hy+radius)return;
+      const sx=-x*view[0]+y*view[4]+z*view[8]+view[12];
+      if(Math.abs(sx)>depth*hx+radius)return;
+      if(pressure&&kind===2&&w<depth*(pressure>1?.0036:.0021))return;
+    }
     loc.setXYZW(n,-x,y,z,w);form.setXYZ(n,h,a,kind);tint.setXYZW(n,r,g,b,opacity);n++;
   }
   const plumes=[[-15.35,10.1,1.26,1],[-22,36,2,.77],[10,50,2.38,.87],[27,39.5,2.0,.70],[16.4,25.4,1.02,.79],[-37,17,.62,1.12]];
@@ -100,19 +112,27 @@ export function createWeather(scene,cloud){
        (camera.position.x+person.x)**2+(camera.position.z-person.z)**2>17**2)return;
     steps.push(person);
   }
-  function update(s){
+  function update(s,camera,level=0){
+    view=camera?.matrixWorldInverse.elements;
+    if(view){hx=1/camera.projectionMatrix.elements[0];hy=1/camera.projectionMatrix.elements[5];}
+    pressure=lite?2:level;
+    const lean=pressure>0,thin=pressure>1;
     n=0;const t=s.time,night=s.night,dim=night?.59:1,calm=s.reducedMotion;
-    accents.update(s,lite,ultra);
+    accents.update(s,lite,ultra,pressure);
     const count=lite?9:ultra?21:15;
     for(let j=0;j<plumes.length;j++){
       const [x,z,h,size]=plumes[j],y=ground(x,z)+h;
       const speed=.088+.005*j;
+      const drift=6+5*hash(j+23),eddy=hash(j+52)*6.28;
+      const distant=thin&&(s.x-x)**2+(s.z-z)**2>34*34;
       for(let i=0;i<count;i++){
-        const u=frac(t*speed+i/count+.17*j),bend=u*u*(9+5*size);
-        const w=(1.48+7.4*u)*size;
+        if(distant&&i%2)continue;
+        const u=frac(t*speed+i/count+.17*j),bend=u*u*(drift+4*size);
+        const curl=Math.sin(eddy+t*.39-u*9);
+        const w=(1.48+7.4*u)*size*(1+.15*curl);
         const lum=(.098+.18*u+.028*Math.sin(i*12.7))*dim;
-        const alpha=(j===0?.82:.64)*(1-u*u)*Math.min(1,10*u)*(lite?1.27:1);
-        puff(x+bend+Math.sin(t*.48+u*12)*w*.14,y+u*14*size,z+Math.cos(i)*u*.95,
+        const alpha=(j===0?.82:.64)*(1-u*u)*Math.min(1,10*u)*(lite?1.27:1)*(distant?1.46:1);
+        puff(x+bend+curl*w*.28,y+u*(12+hash(j+17)*5)*size,z+Math.cos(eddy+i)*u*1.47,
           w*1.24,w*1.51,t*.25+i*3.13,lum,lum*1.04,lum*1.11,alpha,3+i*.017+j*.013);
       }
       if(j===0||j===4){
@@ -123,7 +143,7 @@ export function createWeather(scene,cloud){
           puff(x+.37*Math.sin(i*3.7)+.39*a,y-.33+1.33*a,z-.44+.31*Math.cos(i*1.83),
             .76*(1.12-.44*a),1.61*pulse,-.23+.27*Math.cos(t*3+i),1,.26+.37*(1-a),.043,.90*f,1);
         }
-        for(let i=0;i<(lite?8:21);i++){
+        for(let i=0;i<(lean?8:21);i++){
           const u=frac(t*.51+i*.297);
           puff(x+.64*Math.sin(i*8.8+u*3)+1.85*u*u,y+u*3,z-.49+.58*Math.cos(i),.037,.11,-.45,1,.65,.21,.9*(1-u),2);
         }
@@ -152,54 +172,86 @@ export function createWeather(scene,cloud){
           height*1.48,-.1+.26*Math.sin(k*2.3),white*.92,white*.97,white,.82*fade);
       }
       puff(x,base+.18,z,1+age*4,.57+age*.25,0,.83*white,.94*white,white,.88*fade);
-      for(let i=0;i<(lite?58:140);i++){
+      for(let i=0;i<(thin?46:lean?82:140);i++){
         const d=drops[i],u=age-d.delay,y=d.v*u-7.5*u*u;
         if(u<0||y<0)continue;
         puff(x+d.dx*u,base+y,z+d.dz*u,.039+.025*fade,.054+.09*fade,-d.dx*.13,white*.94,white,white,.94*fade,2);
       }
     }
-    for(const cue of sceneBeats(s).live){
+    const live=sceneBeats(s).live;
+    for(const cue of live){
       const {x,z,age:a,water,size:k}=cue;
       const base=water?waveHeight(x,z,t):cue.y;
       const brightness=night?.59:1;
+      const seed=cue.at*4.31,spin=seed%6.283;
+      const far=cue.distance>33,spare=thin||far;
+      // A fast wave of spray or sand fans out along the surface. The
+      // small gaps between lobes make the front break up as it travels.
+      if(a<1.36){
+        const radius=k*(.37+4.8*Math.sqrt(a)),fade=(1-a/1.36)**2;
+        const count=spare?11:ultra?34:21;
+        for(let i=0;i<count;i++){
+          const angle=i*2.39996+spin,v=hash(i+seed),d=radius*(.84+.27*v);
+          const px=x+d*Math.cos(angle),pz=z+d*Math.sin(angle);
+          const y=water?waveHeight(px,pz,t):ground(px,pz);
+          const c=(water?.88:.42+v*.19)*brightness;
+          puff(px,y+.07+.16*a,pz,(spare?.95:.68)+radius*.23,.16+(.48+.27*v)*a,
+            .14*Math.sin(i),c,c*(water?1.06:.86),c*(water?1.1:.72),fade*(water?.9:.62),3.72+i*.02);
+        }
+      }
       // Low rolling front, then separate columns of dirt reaching different heights.
-      for(let i=0;i<(lite?5:10);i++){
-        const angle=i*2.39996,d=k*(.18+Math.sqrt(a)*1.39);
+      for(let i=0;i<(spare?4:lean?6:9);i++){
+        const angle=i*2.39996+spin,d=k*(.18+Math.sqrt(a)*1.39);
         const drift=a*(.44+hash(i)*.48),w=k*(1+Math.sqrt(a)*2.52);
         const shade=brightness*(water?.89:.29+.21*hash(i)+.045*a);
-        const opacity=water?.47*Math.max(0,1-a/2.4):.52*Math.max(0,1-a/8.5)**2;
+        const opacity=water?.47*Math.max(0,1-a/2.4):.48*Math.max(0,1-a/8.5)**2;
+        if(opacity<.012)break;
         puff(x+d*Math.cos(angle)+drift,base+.15+a*(water?.17:.41),z+d*Math.sin(angle),
           w,w*(.42+.24*hash(i+18)),.08*Math.sin(angle+t),shade,shade*(water?1.04:.93),
           shade*(water?1.09:.84),opacity,4+i*.019);
       }
       if(a>3.6)continue;
-      for(let i=0;i<(lite?7:13);i++){
+      for(let i=0;i<(spare?6:lean?8:11);i++){
         const u=a-i*.009;
         if(u<0)continue;
-        const v=hash(i+29),q=i*2.39996,force=1-Math.exp(-u*4.7);
+        const v=hash(i+seed),q=i*2.39996+spin,force=1-Math.exp(-u*(4.1+2.2*v));
         const rise=(1.85+5.12*v)*k*force;
         const h=water?rise*Math.max(.04,1-u*u*.33):rise*(1-.095*u);
-        const spread=(1.28+.92*hash(i+72))*force*k;
-        const cx=x+Math.sin(q)*spread+u*u*.33,cz=z+Math.cos(q)*spread;
+        const spread=(.89+1.64*hash(i+seed+72))*force*k;
+        const cx=x+Math.sin(q)*spread+u*u*.33+.33*u*Math.sin(q+u),cz=z+Math.cos(q)*spread;
         const grey=brightness*(water?.82+.13*v:.104+.18*v+.08*u);
         const opacity=(water?.88:.96)*Math.max(0,1-u/(water?1.62:3.5))**1.6;
-        const angle=-Math.sin(q)*.47/(1+u);
-        puff(cx,base+h*.50,cz,k*(.51+u*1.68),h*1.49+.4,angle,grey,grey*(water?1.07:.92),
+        const angle=-Math.sin(q)*.36/(1+u);
+        const inner=water||calm?0:Math.exp(-u*4)*(.28+.65*v);
+        puff(cx,base+h*.50,cz,k*(.56+u*1.58),h*1.36+.4,angle,grey+inner,grey*(water?1.07:.92)+inner*.39,
           grey*(water?1.12:.81),opacity,3.4+i*.014);
         puff(cx+.33*k*Math.sin(q),base+h*.89,cz,k*(.5+u*2.4),k*(1+u*1.81),q+u*.48,
-          grey*1.1,grey*1.04,grey,opacity*.87,3.6+i*.015);
+          grey*1.1+inner*.52,grey*1.04+inner*.22,grey,opacity*.87,3.6+hash(i+seed)*.6);
       }
-      if(!water&&a<.52){
-        const heat=Math.exp(-7.5*a)*(calm?.23:1);
-        puff(x,base+.96*k,z,8*k,5*k,0,1,.54,.19,.95*heat,2);
-        for(let i=0;i<5;i++)puff(x+.71*Math.cos(i*4),base+.68+.21*i,z-.63,1.5*k,2.8*k,.51*Math.sin(i),1,.48,.105,heat,1);
+      if(!water&&a<.86&&!calm){
+        const heat=Math.exp(-9*a);
+        puff(x,base+.86*k,z,6.3*k,3.6*k,0,1,.65,.31,.93*heat,2);
+        // Staggered incandescent pockets cool from ivory through amber.
+        for(let i=0;i<(spare?4:7);i++){
+          const v=hash(seed+i),u=a-v*.091;
+          if(u<0)continue;
+          const f=u/(.36+.37*v);
+          if(f>=1)continue;
+          const angle=spin+i*2.4,d=k*(.13+Math.sqrt(f)*1.45);
+          const r=k*(.33+1.48*Math.sin(Math.PI*Math.sqrt(f)));
+          puff(x+Math.sin(angle)*d,base+k*(.35+f*(1.47+v)),z+Math.cos(angle)*d,r,r*1.34,
+            angle+u,1-.43*f,.19+.61*(1-f)**3,.035+.33*(1-f)**5,.95*(1-f)**1.4,1);
+        }
       }
-      if(a<2.2)for(let i=0;i<(lite?39:clods.length);i++){
+      const cs=Math.cos(spin),sn=Math.sin(spin);
+      if(a<1.9)for(let i=0;i<(spare?32:lean?57:clods.length);i++){
         const d=clods[i],y=a*(d.lift-7.62*a);
         if(y<0)continue;
         const w=d.w*k,shade=water?.93*brightness:.071+.086*hash(i+133);
-        puff(x+d.vx*a*k,base+y*k,z+d.vz*a*k,w,w*(water?2.49:1.71),d.angle+t*6,
-          shade,shade*.96,shade*.91,Math.min(.91,y*5),2);
+        const ember=!calm&&!water&&i%5===1?Math.max(0,1-a*1.58):0;
+        const dx=d.vx*cs-d.vz*sn,dz=d.vz*cs+d.vx*sn;
+        puff(x+dx*a*k,base+y*k,z+dz*a*k,w,w*(water?2.49:1.71+ember*2),d.angle+t*6,
+          shade+ember,shade*.96+.57*ember,shade*.91+.14*ember,Math.min(.91,y*5),2);
       }
     }
     // Use the same phase as the feet. Moving legs leave two little wakes.
@@ -209,7 +261,7 @@ export function createWeather(scene,cloud){
       const x=a.x+Math.cos(a.yaw)*side*.16,z=a.z-Math.sin(a.yaw)*side*.16;
       const bed=Math.max(a.y,waveHeight(x,z,t)),foam=night?.4:.88;
       const strength=(1-u)*a.pace;
-      for(let i=0;i<(lite?2:5);i++){
+      for(let i=0;i<(thin?2:5);i++){
         const d=(.06+i*.042)*u;
         puff(x+d*side,bed+(.04+.25*Math.sin(u*3.14))*a.pace,z-d*i,
           .11+.16*u,.19+.23*u,.49*side,foam*.88,foam*.95,foam,.71*strength,4.8+i*.1);
@@ -236,7 +288,7 @@ export function createWeather(scene,cloud){
         }
       }
     }
-    if(!lite){
+    if(!thin){
       const aaCycle=flight(t)?3.2:6.8;
       for(let f=0;f<3;f++){
         const period=aaCycle+f*1.37,age=frac((t+f*2.41)/period)*period;
@@ -254,7 +306,7 @@ export function createWeather(scene,cloud){
       for(const [x,z,height] of plumes){
         if((s.x-x)**2+(s.z-z)**2>65*65)continue;
         const bed=ground(x,z)+height;
-        for(let i=0;i<(ultra?38:16);i++){
+        for(let i=0;i<(lean?8:ultra?38:16);i++){
           const v=hash(i+61),u=frac(t*(.36+.34*v)+hash(i+9));
           const spread=(hash(i+71)-.5)*2.11;
           const hot=(1-u)*(.63+.35*Math.sin(t*7+i));
@@ -267,18 +319,8 @@ export function createWeather(scene,cloud){
         const warmFog=night?.85:1.04;
         puff(x,waveHeight(x,z,t)+.27,z,4+u*8,.7+u*1.2,.06,.78*dim*warmFog,.85*dim,.88*dim*(night?1:.90),.155*Math.sin(u*3.14),3.1+hash(i));
       }
-      for(const b of sceneBeats(s).live){
-        if(b.age>1.5)continue;
-        const a=b.age,r=b.size*(.48+5*Math.sqrt(a)),fade=(1-a/1.5)**2;
-        for(let i=0;i<(ultra?60:28);i++){
-          const angle=i*2.39996,x=b.x+r*Math.cos(angle),z=b.z+r*Math.sin(angle);
-          const y=b.water?waveHeight(x,z,t):ground(x,z);
-          const c=b.water?.94:.54;
-          puff(x,y+.11,z,.48+r*.13,.16+.39*a,.07*Math.sin(i),c*dim,c*(b.water?1.02:.82)*dim,c*(b.water?1.05:.65)*dim,fade*(b.water?.76:.48),3.72+i*.02);
-        }
-      }
       // Drifting coastal ash & ember flecks around the player's local volume.
-      for(let i=0;i<24;i++){
+      for(let i=0;i<(lean?12:24);i++){
         const span=16;
         const wx=s.x+((((hash(i*13+1)*span+t*(.85+.35*hash(i+5))-s.x)%span)+span)%span)-8;
         const wz=s.z+((((hash(i*19+3)*span+Math.sin(t*.7+i)*1.2-s.z)%span)+span)%span)-8;
@@ -313,13 +355,16 @@ export function createWeather(scene,cloud){
           }
         }
       }
+    }
+    // Keep local effects visible when background detail is reduced.
+    {
       // Red/amber marking flare smoke for active naval barrage.
       if(s.barrage&&!calm){
         const ba=t-s.barrage.calledAt;
         if(ba>=0&&ba<2.4){
           const fade=Math.min(1,ba*4)*Math.max(0,1-ba/2.4);
           puff(s.barrage.x,s.barrage.y+.25,s.barrage.z,2.4,1.6,t,1,.36,.12,.55*fade,1);
-          for(let i=0;i<12;i++){
+          for(let i=0;i<(thin?4:12);i++){
             const mu=frac(t*.62+i/12);
             puff(s.barrage.x+Math.sin(t*2+i)*.45+mu*1.4,s.barrage.y+.3+mu*5.2,s.barrage.z+Math.cos(i*2.4)*.45,
               .9+mu*2.2,1.1+mu*2.5,t*.4+i,1,.34*dim,.14*dim,(1-mu)*Math.min(1,mu*6)*.72*fade,3.1+i*.04);
@@ -331,11 +376,12 @@ export function createWeather(scene,cloud){
         const age=t-b.at,life=b.heavy?2.1:1.45,sc=b.heavy?1.65:1;
         if(age<0||age>life)continue;
         const lifeFade=1-age/life,by0=b.y??ground(b.x,b.z);
-        const cnt=b.heavy?(ultra?36:22):(ultra?24:14);
+        const cnt=thin?8:lean?12:b.heavy?(ultra?36:22):(ultra?24:14);
         for(let i=0;i<cnt;i++){
           const ang=i*2.39996+b.at*5,hSpeed=(2.2+(i%5)*1.15)*sc,v0=(5.8+(i%4)*1.5)*sc;
           const cx=b.x+Math.cos(ang)*hSpeed*age,cz=b.z+Math.sin(ang)*hSpeed*age;
-          const cy=Math.max(by0-.15,by0+v0*age-4.9*age*age);
+          const cy=by0+v0*age-4.9*age*age;
+          if(cy<by0)continue;
           const c=b.water?(.86+.08*(i%2)):(.28+.18*(i%3));
           puff(cx,cy,cz,(b.water?.38:.24)*sc,(b.water?.52:.26)*sc,age*8+i,
             c*dim,c*(b.water?.96:.78)*dim,c*(b.water?1.04:.62)*dim,lifeFade*(b.water?.68:.78),b.water?0:2);
@@ -344,7 +390,10 @@ export function createWeather(scene,cloud){
     }
     steps.length=0;
     geo.instanceCount=n;
-    for(const a of [loc,form,tint])a.needsUpdate=true;
+    for(const a of [loc,form,tint]){
+      a.clearUpdateRanges();
+      if(n){a.addUpdateRange(0,n*a.itemSize);a.needsUpdate=true;}
+    }
   }
   return {update,stepSpray,quality:q=>{lite=q==='fast';ultra=q==='ultra';},dispose(){accents.dispose();scene.remove(batch);geo.dispose();grit.dispose();mat.dispose();}};
 }

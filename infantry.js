@@ -92,9 +92,9 @@ vec3 poseInfantry(vec3 v, bool normalOnly){
   vec2 knee=normalOnly?vec2(0.):vec2(.24,heel*.5);
   float shin=leg*(1.-smoothstep(.18,.295,position.y));
   float push=bootPlant.x>0.?0.:max(0.,-cos(movement.x)*movement.y*side);
-  v.yz=knee+bend((2.*posture.x+push*.74)*shin)*(v.yz-knee);
+  v.yz=knee+bend((2.*posture.x+push*.58)*shin)*(v.yz-knee);
   vec2 hip=normalOnly?vec2(0.):vec2(.48,0.);
-  v.yz=hip+bend((legStride*.60-posture.x-push*.31)*leg)*(v.yz-hip);
+  v.yz=hip+bend((legStride*.535-posture.x-push*.245)*leg)*(v.yz-hip);
   if(sleeve<0.){
     float reach=smoothstep(.022,.108,position.z)*smoothstep(.49,.66,position.y)*(1.-smoothstep(.784,.826,position.y));
     vec2 anchor=normalOnly?vec2(0.):vec2(.738,-.005);
@@ -110,7 +110,8 @@ vec3 poseInfantry(vec3 v, bool normalOnly){
   if(!normalOnly)v.y+=posture.y+posture.w*top;
   float neck=smoothstep(.785,.816,position.y)*(1.-hand);
   vec2 collar=normalOnly?vec2(0.):vec2(.818,.013);
-  float nod=(sleeve<0.?-.21:-.065)+.027*sin(movement.x*.38);
+  float nod=(sleeve<0.?-.18:-.065)+.027*sin(movement.x*.38)
+    -.061*movement.z+.020*movement.y*cos(movement.x*2.);
   v.yz=collar+bend(nod*neck)*(v.yz-collar);
   v.xz=bend(neck*(movement.w-.30*aimingPose))*v.xz;
   if(!normalOnly)v.y+=(.017*abs(cos(movement.x))*movement.y-.045*movement.z)*smoothstep(.09,.45,position.y);
@@ -118,12 +119,12 @@ vec3 poseInfantry(vec3 v, bool normalOnly){
   // off-centre ankles, so rotating at the model origin alone lifts the boots.
   if(position.y<.17){
     float ankle=1.-smoothstep(.053,.17,position.y);
-    float thigh=legStride*.60-posture.x-push*.31;
-    float calf=thigh+2.*posture.x+push*.74;
+    float thigh=legStride*.535-posture.x-push*.245;
+    float calf=thigh+2.*posture.x+push*.58;
     if(normalOnly)v.yz=bend(-calf*ankle)*v.yz;
     else{
       float soleZ=-.24*(sin(thigh)+sin(calf))+.5*heel*(cos(thigh)+cos(calf));
-      v.yz=mix(v.yz,vec2(position.y+.082*push,position.z-heel+soleZ),ankle);
+      v.yz=mix(v.yz,vec2(position.y+.066*push,position.z-heel+soleZ),ankle);
     }
   }
   if(lowPose>0.){
@@ -229,9 +230,17 @@ export function appendShadows(close,hero){
   }
 }
 
+function upload(attribute,count){
+  if(!count)return;
+  attribute.clearUpdateRanges();
+  attribute.addUpdateRange(0,count*attribute.itemSize);
+  attribute.needsUpdate=true;
+}
+
 export function createInfantry(scene,ready,onFailure) {
   const max=160,pose=new T.Object3D(),color=new T.Color();
   const mats=[],batches=[],frustum=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),1.3);
+  let pressure=0;
   let closed=false,quality='auto',readyForFrames=false;
   const depth=animateShader(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking}));
   mats.push(depth);
@@ -336,7 +345,8 @@ export function createInfantry(scene,ready,onFailure) {
       if(q==='ultra'){ultraMap('ally');ultraMap('guard');}
       if(readyForFrames){portrait('ally');portrait('guard');}
     },
-    begin(camera){
+    begin(camera,level=0){
+      pressure=level;
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
       shade.count=0;for(const m of batches)m.count=0;
@@ -354,10 +364,15 @@ export function createInfantry(scene,ready,onFailure) {
         const sx=Math.sin(yaw),sz=Math.cos(yaw);
         const a=beachSurface(x-.72*sx,z-.72*sz),b=beachSurface(x+.89*sx,z+.89*sz);
         const slope=Math.atan2(b-a,1.61);
-        x-=.74*sx*low;z-=.74*sz*low;
-        y+=low*(a-y)+.245*low*low;
-        pitch+=(1.497-slope)*low;
-        brace*=1-low;pace*=1-low;crouch=(1-low)*Math.min(1,crouch+low*1.75);
+        // Knees fold first, hands and chest settle next, then the chin lifts.
+        const settle=T.MathUtils.smoothstep(low,.12,1);
+        const fold=Math.sin(Math.PI*low);
+        x-=.74*sx*settle;z-=.74*sz*settle;
+        y+=settle*(a-y)+.245*settle*settle;
+        pitch+=(1.497-slope)*settle;
+        roll+=.076*fold*Math.sin(seed*4.1);
+        brace=brace*(1-settle)+.39*fold;pace*=1-low;
+        crouch=(1-settle)*Math.min(1,crouch+low*2.8);
         head*=1-low*.58;
       }
       const width=.925+.145*Math.sin(seed*40);
@@ -383,8 +398,8 @@ export function createInfantry(scene,ready,onFailure) {
       const key=german?'guard':'ally',portraitLimit=quality==='ultra'?10:quality==='high'?6:3.5;
       const previous=detailLevel[seed];
       const hero=quality!=='fast'&&distance<(portraitLimit+(previous===2?.8:0))**2&&
-        portraits[key]&&portraits[key].count<(quality==='ultra'?8:4);
-      const near=distance<(limit+(previous?1.25:0))**2;
+        portraits[key]&&portraits[key].count<Math.max(2,(quality==='ultra'?8:4)-pressure);
+      const near=distance<(limit*(1-.12*pressure)+(previous?1.25:0))**2;
       detailLevel[seed]=hero?2:near?1:0;
       const m=hero?portraits[key]:factions[key][near?0:1],i=m.count++;
       const boots=m.geometry.attributes.bootPlant;
@@ -406,7 +421,7 @@ export function createInfantry(scene,ready,onFailure) {
       // pelvis comes down. Compute once for each instance, including its shadow.
       const flex=.98*crouch*(1-.82*pace);
       const sink=.48*(Math.cos(flex)-1);
-      const twist=(.13*pace*Math.sin(phase)+.27*head+.032*breath)*(german?1-aim:1);
+      const twist=(.145*pace*Math.sin(phase-.24)+.32*head+.032*breath)*(1-.87*aim);
       const rise=.005*breath;
       m.geometry.attributes.posture.setXYZW(i,flex,sink,twist,rise);
       // Fit the prop between two hand landmarks on this faction's actual mesh.
@@ -457,17 +472,18 @@ export function createInfantry(scene,ready,onFailure) {
         const close=factions[key]?.[0];
         if(close)appendShadows(close,portraits[key]);
       }
-      shade.instanceMatrix.needsUpdate=true;
+      upload(shade.instanceMatrix,shade.count);
       for(const m of equipment){
-        m.instanceMatrix.needsUpdate=true;
-        m.geometry.attributes.proximity.needsUpdate=true;
+        upload(m.instanceMatrix,m.count);
+        upload(m.geometry.attributes.proximity,m.count);
       }
       for(const m of batches){
-        m.visible=!!(m.count||m.userData.extraShadows);
+        const count=m.count+(m.userData.extraShadows||0);
+        m.visible=count>0;
         if(!m.visible)continue;
-        for(const key of poseAttributes)m.geometry.attributes[key].needsUpdate=true;
-        m.instanceMatrix.needsUpdate=true;
-        if(m.instanceColor)m.instanceColor.needsUpdate=true;
+        for(const key of poseAttributes)upload(m.geometry.attributes[key],count);
+        upload(m.instanceMatrix,count);
+        if(m.instanceColor)upload(m.instanceColor,m.count);
       }
     },
     dispose(){

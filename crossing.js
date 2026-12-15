@@ -7,6 +7,17 @@ export const fleet=[
 ].map(([x,start,end,yaw],id)=>({id,x,start,end,yaw}));
 export const clamp01=x=>Math.max(0,Math.min(1,x));
 export function ease(x){const t=clamp01(x);return t*t*(3-2*t);}
+// Keep the fast opening, but return to real time before the first step off deck.
+// Interpolate seconds per scene second, so the HUD integrates the same curve.
+const releaseAt=20.3,slowdown=3,cruise=1/1.95;
+export function crossingRate(t){
+  return 1/(1-(1-cruise)*ease((releaseAt-t)/slowdown));
+}
+export function crossingRemaining(t){
+  const u=clamp01((releaseAt-t)/slowdown);
+  const saved=(1-cruise)*(Math.max(0,releaseAt-slowdown-t)+slowdown*u*u*u*(1-.5*u));
+  return Math.max(0,crossingSeconds-t-saved);
+}
 export function course(boat,t){
   const k=clamp01(t/(crossingSeconds-.8+boat.id*.3));
   const travel=1-(1-k)**1.35;

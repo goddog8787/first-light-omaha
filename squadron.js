@@ -73,7 +73,7 @@ export function effects(scene){
   scene.add(air,prop,pieces,flare);
   const local=new T.Object3D(),temp=new T.Matrix4(),o=new T.Object3D();
   const seed=i=>Math.abs(Math.sin(i*31.71+7.19)*131.92)%1;
-  function update(s,lite,ultra){
+  function update(s,lite,ultra,pressure=0){
     const t=s.time,pass=flight(t);
     air.visible=prop.visible=!!pass&&s.phase!=='won'&&s.phase!=='done';
     if(air.visible){
@@ -105,11 +105,12 @@ export function effects(scene){
         flare.position.set(-x,b.y+1.28,z);
         flare.intensity=310*k*Math.exp(-a*6.7);
       }
-      for(let i=0;i<(ultra?80:36)&&pieces.count<160;i++){
-        const dt=a-seed(i)*.12;
+      const count=pressure>1?12:pressure||b.distance>32?20:ultra?64:34;
+      for(let i=0;i<count&&pieces.count<160;i++){
+        const dt=a-seed(i+b.at)*.12;
         if(dt<0)continue;
         const u=dt*(2.7+6.4*seed(i+81))*k,r=i*2.4+b.at;
-        const y=dt*((3.2+9.2*seed(i+63))*k-7.7*dt);
+        const y=dt*((3.2+9.2*seed(i+63+b.at))*k-7.7*dt);
         if(y<.01)continue;
         const w=(.021+.118*seed(i+19)**3)*k;
         local.position.set(-x+u*Math.cos(r),b.y+y,z+u*Math.sin(r));
@@ -118,7 +119,11 @@ export function effects(scene){
         pieces.setMatrixAt(pieces.count++,local.matrix);
       }
     }
-    if(pieces.count)pieces.instanceMatrix.needsUpdate=true;
+    if(pieces.count){
+      pieces.instanceMatrix.clearUpdateRanges();
+      pieces.instanceMatrix.addUpdateRange(0,pieces.count*16);
+      pieces.instanceMatrix.needsUpdate=true;
+    }
   }
   return {update,dispose(){prop.material.map.dispose();for(const mesh of [air,prop,pieces]){scene.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();mesh.dispose();}scene.remove(flare);}};
 }

@@ -330,7 +330,7 @@ export function fragBlasts(scene){
         const k=age/(.48*dtSc);
         slot.core.position.set(wx,wy+.45+k*.9*sc,wz);
         slot.core.scale.setScalar((1.9+Math.sin(k*Math.PI)*3.4)*sc);
-        slot.core.material.rotation=k*2.2+i;
+        slot.core.material.rotation=k*2.2+b.at;
         slot.core.material.opacity=(1-k)*(1-k);
       }
       if(slot.fire.visible){
@@ -349,7 +349,8 @@ export function fragBlasts(scene){
         slot.spark.material.opacity=(1-k)*.95;
       }
       const su=age/life;
-      slot.smoke.position.set(wx+su*.7*sc,wy+.5+su*(b.water?7.2:5.4)*sc,wz);
+      const lift=b.water?Math.sin(Math.PI*su)*3.9:su*5.4;
+      slot.smoke.position.set(wx+su*su*1.6*sc,wy+.5+lift*sc,wz);
       slot.smoke.scale.set((1.6+Math.sqrt(su)*(b.water?3.6:5.6))*sc,(1.8+Math.sqrt(su)*(b.water?6.8:5.4))*sc,1);
       slot.smoke.material.rotation=su*1.6+b.at;
       slot.smoke.material.color.setHex(b.water?0xdbeff5:0x36322f);
@@ -358,7 +359,8 @@ export function fragBlasts(scene){
         const ru=age/(.65*dtSc);
         slot.ring.position.set(wx,wy+.09,wz);
         slot.ring.scale.setScalar(.6+ru*7.6*sc);
-        slot.ringMat.opacity=(1-ru)*(1-ru)*.65;
+        slot.ringMat.color.setHex(b.water?0xc5e2e7:0xd7bc91);
+        slot.ringMat.opacity=(1-ru)*(1-ru)*.28;
       }
     }
   };

@@ -1,3 +1,4 @@
+import {nearbyStep} from './garrison.js';
 import {flight,horizon} from './airspace.js';
 import {approachCues} from './crossing.js';
 
@@ -26,12 +27,30 @@ export function crossingAudio(ctx,noise){
     source.start(when,Math.abs(Math.sin(when*27.1))*.74);source.stop(when+duration);
     source.onended=()=>{source.disconnect();env.disconnect();bp.disconnect();lr.disconnect();};
   }
-  function impact(when,pan,volume,water){
-    texture(when,pan,.24,water?1100:1900,290,.51*volume);
-    texture(when+.012,pan,1.56,water?260:180,54,.96*volume);
-    texture(when+.15,-pan*.72,2.75,360,76,.44*volume,.78,.17);
-    ring(when+.021,pan,[[56,1.02,.21*volume],[82,.63,.125*volume],[119,.42,.07*volume]]);
-    for(let j=0;j<6;j++)texture(when+.32+j*.079,Math.sin(j*9.2),water?.37:.12,water?1700:640+j*141,360,.086*volume);
+  function impact(now,pan,b){
+    // Anchor to the simulation clock, including the fraction of a frame
+    // that has already elapsed. A distant flash precedes its sound.
+    const near=1/(1+.054*b.distance);
+    const when=now+Math.max(0,Math.min(.31,b.distance/340)-b.age);
+    const variation=.94+.084*Math.sin(13.9*b.at);
+    const volume=Math.min(1.08,(.16+.86*near+.26*b.power)*b.size);
+    const edge=b.water?1210:b.gate?3370:2480;
+    texture(when,pan,.16,edge*variation*(.36+.64*near),270,.89*volume,.58,.0025);
+    texture(when+.012,pan,.92,335*variation,58,1.21*volume,.72,.006);
+    ring(when+.014,pan,[[63*variation,.87,.21*volume],[119*variation,.41,.095*volume]]);
+    // Reflections arrive on the opposite side, with a quieter low tail.
+    texture(when+.089+.091*(1-near),-pan*.69,1.59,729*variation,120,.54*volume,.67,.072);
+    texture(when+.29,pan*.38,2.37,245,57,.46*volume,.78,.145);
+    if(b.water){
+      texture(when+.18,pan,1.15,2320,370,.49*volume,.65,.083);
+      texture(when+.54,pan*.83,1.38,1280,440,.36*volume,.54,.22);
+    }else if(near>.36){
+      for(let j=0;j<4;j++){
+        const drift=Math.sin(b.at*19+j*7.81);
+        texture(when+.29+.125*j+.06*drift,pan+.38*drift,.11+.026*j,
+          (b.gate?2650:1180)+drift*446,240,.12*volume,.83,.007);
+      }
+    }
   }
   // Pair of detuned propeller harmonics with a filtered air bed. Smooth
   // panning follows the camera even when the player turns during the pass.
@@ -113,7 +132,7 @@ export function crossingAudio(ctx,noise){
       }
     }
   }
-  let flying=false;
+  let flying=false,nextBoot=0;
   function field(now,t,onBoat,scene,beats,yaw){
     layer(now,t,scene,yaw);
     const dt=Math.min(.16,Math.max(0,t-last));
@@ -121,7 +140,7 @@ export function crossingAudio(ctx,noise){
       if(b.at<=lastCue||b.age>.28)continue;
       lastCue=b.at;
       const pan=Math.sin(Math.atan2(b.x-scene.x,b.z-scene.z)-yaw);
-      impact(now,pan,.24+Math.min(.8,b.power*.83),b.water);
+      impact(now,pan,b);
     }
     if(last>=0&&last<27.35&&t>=27.35&&t<27.7){
       for(const d of [0,.18,.83,1.01]){
@@ -139,6 +158,17 @@ export function crossingAudio(ctx,noise){
     if(last>=0&&last<20.39&&t>=20.39){
       ring(now,.06,[[90,.56,.21],[161,.41,.117],[337,.37,.06]]);
       texture(now,0,1.1,730,79,.56);
+    }
+    if(!onBoat&&t>=nextBoot&&last>=0){
+      const actor=nearbyStep(scene,last);
+      if(actor){
+        const dx=actor.x-scene.x,dz=actor.z-scene.z,wet=actor.z<.3;
+        const side=Math.sin(Math.atan2(dx,dz)-yaw);
+        const level=(1-Math.hypot(dx,dz)/10)*actor.pace;
+        nextBoot=t+.076;
+        texture(now,side,.14,183,74,.19*level,.83,.008);
+        texture(now+.017,side,wet?.32:.17,wet?1910:1270,430,level*(wet?.23:.115),.76,.022);
+      }
     }
     const gait=scene.bodyMotion;
     const speed=gait?.pace??0;
@@ -401,7 +431,7 @@ export function crossingAudio(ctx,noise){
     },
     bunkerBoom(){
       const now=ctx.currentTime;
-      impact(now,0,.85,false);
+      impact(now,0,{age:0,at:now,distance:8,power:.85,size:1,gate:true});
       ring(now+.02,0,[[48,1.25,.24],[72,.82,.15]]);
     },
     fragThrow(){
@@ -415,10 +445,10 @@ export function crossingAudio(ctx,noise){
       texture(now,pan,.06,1200,380,lv*.8,1.1,.003);
     },
     fragBoom(pan=0,d=10,water=false){
-      const now=ctx.currentTime;
-      thump(now,pan,52,16,.38,Math.min(.62,.95/(1+.04*d)));
-      impact(now,pan,Math.min(1,1.35/(1+.05*d)),water);
-      if(d<12)ring(now+.02,0,[[1920,.45,.032]]);
+      const now=ctx.currentTime,arrival=now+Math.min(.31,d/340);
+      thump(arrival,pan,52,16,.38,Math.min(.62,.95/(1+.04*d)));
+      impact(now,pan,{age:0,at:now,distance:d,power:Math.min(1,1.35/(1+.05*d)),water,size:.88});
+      if(d<12)ring(arrival+.02,0,[[1920,.45,.032]]);
     },
     equipWeapon(id='dawn'){
       const now=ctx.currentTime;
@@ -468,10 +498,10 @@ export function crossingAudio(ctx,noise){
       osc.start(now);osc.stop(now+.47);
     },
     barrageImpact(pan=0,d=14,water=false){
-      const now=ctx.currentTime;
-      thump(now,pan,42,14,.55,Math.min(.78,1.25/(1+.035*d)));
-      impact(now,pan,Math.min(1.2,1.65/(1+.04*d)),water);
-      if(d<18)ring(now+.03,0,[[1680,.55,.038]]);
+      const now=ctx.currentTime,arrival=now+Math.min(.31,d/340);
+      thump(arrival,pan,42,14,.55,Math.min(.78,1.25/(1+.035*d)));
+      impact(now,pan,{age:0,at:now,distance:d,power:Math.min(1.2,1.65/(1+.04*d)),water,size:1.14});
+      if(d<18)ring(arrival+.03,0,[[1680,.55,.038]]);
     },
     crouchCloth(down=true){
       texture(ctx.currentTime,0,.12,down?520:380,down?280:640,.055,1.1,.02);
@@ -546,7 +576,7 @@ export function crossingAudio(ctx,noise){
       ring(ctx.currentTime+.035,0,[[1480,.39,.19],[2968,.19,.07],[4490,.095,.022]]);
     },
     heartbeat(){for(const d of [0,.17])ring(ctx.currentTime+d,0,[[68,.18,.055],[94,.09,.024]]);},
-    reset(){nextFar=nextSea=nextNear=nextDrum=0;roll=-1;fly.gain.setTargetAtTime(0,ctx.currentTime,.02);musicGain.gain.setTargetAtTime(0,ctx.currentTime,.04);last=-1;active=false;lastCue=-1;foot=breath=0;landAt=-10;},mute(){active=false;
+    reset(){nextBoot=nextFar=nextSea=nextNear=nextDrum=0;roll=-1;fly.gain.setTargetAtTime(0,ctx.currentTime,.02);musicGain.gain.setTargetAtTime(0,ctx.currentTime,.04);last=-1;active=false;lastCue=-1;foot=breath=0;landAt=-10;},mute(){active=false;
       ringVolume.gain.setTargetAtTime(0,ctx.currentTime,.014);musicGain.gain.setTargetAtTime(0,ctx.currentTime,.03);mix.gain.setTargetAtTime(0,ctx.currentTime,.035);},
     unmute(){active=true;mix.gain.setTargetAtTime(.75,ctx.currentTime,.09);},
     update(t,onBoat,scene,beats,yaw){

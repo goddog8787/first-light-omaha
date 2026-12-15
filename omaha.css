@@ -18,7 +18,7 @@ button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,inpu
 .accent:hover{background:#fbe0b6}.outline:hover{background:#2e3d32;border-color:var(--gold)}
 #homeFoot{bottom:0;gap:15px;justify-content:flex-start;height:clamp(49px,8vh,75px);border-top:1px solid var(--line);font-size:13px;color:var(--sub)}
 .linkBtn{margin-left:auto;padding:5px 0;background:none;color:var(--ink);border:0;text-decoration:underline;text-underline-offset:4px}
-#app[data-screen=game] :is(#cover,#mast,#home,#homeFoot){display:none}
+#app[data-screen=game] :is(#cover,#mast,#home,#homeFoot,#homeMeta,#briefWrap,#skeleton,#toast,#fxCanvas){display:none}
 #hud{position:absolute;inset:0;pointer-events:none}
 .mission,.status,.stress,#sectorStatus{position:absolute;background:#1a2422c9;border:1px solid #e2debc58;box-shadow:0 2px 15px #0814132b}
 .mission{top:var(--top);left:var(--left);padding:8px 11px;border-top:2px solid var(--gold);max-width:55vw;min-width:min(225px,46vw)}

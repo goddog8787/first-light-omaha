@@ -164,6 +164,29 @@ export function reactNearby(s,point,who){
       strength,watch:buddy||a.i%3===1,hold:.36+.77*noise(a.k+who*13)};
   }
 }
+// A brief involuntary shoulder response, then a slower glance and recovery.
+// Use each actor's own distance and orientation, including the first steps ashore.
+function startle(s,a,x,z,yaw){
+  let duck=0,tilt=0,flinch=0,look=0;
+  const cues=sceneBeats(s).live;
+  for(let i=0;i<cues.length+(s.blasts?.length??0);i++){
+    const b=i<cues.length?cues[i]:s.blasts[i-cues.length];
+    const age=s.time-b.at,size=b.size??(b.heavy?1.2:.75);
+    if(age>4.5)continue;
+    const dx=b.x-x,dz=b.z-z,d2=dx*dx+dz*dz;
+    if(d2>400)continue;
+    const d=Math.sqrt(d2),lag=age-.037-.18*a.seed-.009*d;
+    if(lag<0)continue;
+    const strength=1-ease((d-4*size)/(12+4*size));
+    const urgency=strength*ease(lag/.23)*(1-ease((lag-.61)/(1.7+a.seed*1.32)));
+    if(urgency<=duck)continue;
+    const lateral=(dx*Math.cos(yaw)-dz*Math.sin(yaw))/Math.max(1,d);
+    duck=urgency;tilt=-lateral*duck;
+    flinch=strength*ease(lag/.095)*(1-ease((lag-.13)/.44));
+    look=lateral*duck*ease((lag-.16)/.26)*(1-ease((lag-.61)/.84));
+  }
+  return {duck,tilt,flinch,look};
+}
 // A short acceleration and braking segment keeps foot cadence tied to distance.
 function sample(s,a,stage,time){
   const plan=route(s,a,stage);
@@ -236,24 +259,17 @@ function sample(s,a,stage,time){
     yaw=turn(watch,Math.atan2(to.x-from.x,to.z-from.z),ease((u+.19)/.32)*ease((1.23-u)/.4));
   }
   const breath=Math.sin(clock*2.08);
-  let duck=0,tilt=0;
-  for(const b of sceneBeats(s).live){
-    const d=Math.hypot(x-b.x,z-b.z);
-    const lag=b.age-.037-.18*a.seed-.009*d;
-    if(lag<0||d>20)continue;
-    const urgency=(1-ease((d-4*b.size)/(12+4*b.size)))*ease(lag/.23)*(1-ease((lag-.61)/(1.7+a.seed*1.32)));
-    if(urgency>duck){duck=urgency;tilt=Math.sign(x-b.x)*duck;}
-  }
+  const {duck,tilt,flinch,look}=startle(s,a,x,z,yaw);
   const lower=ease((Math.cos(clock*.79)+.33)*1.28);
   const rest=a.i%3===1?.73+.27*lower:a.i%3===2?.24+.70*lower:.11+.36*lower;
   const pinned=startled*(reaction?.watch ? .63 : 1);
   const crouch=Math.max(rest,duck,pinned,cover ? .63+.18*lower : 0)*(1-pace);
-  const drop=Math.max(a.seed>.32?ease((Math.sin(clock*.34)+.47)*1.75):0,
+  const drop=Math.max(cover&&a.seed>.61?ease((lower-.78)*4):0,
       a.k%4===0?0:ease((duck-.12)*2.22));
   const prone=drop*(1-ease(pace*1.78))*ease((age-duration+.22)/.88);
   if(prone>.01)yaw=turn(yaw,(a.seed-.5)*1.42+.065*breath,prone);
-  const brace=.16+.42*pace+.51*crouch+.064*breath+.22*duck+.19*startled;
-  let head=.19*Math.sin(clock*1.27)+.12*Math.sin(clock*.49);
+  const brace=.16+.42*pace+.51*crouch+.064*breath+.22*duck+.19*startled+.32*flinch;
+  let head=.19*Math.sin(clock*1.27)+.12*Math.sin(clock*.49)+.54*look;
   if(startled){
     const look=Math.atan2(reaction.x-x,reaction.z-z);
     const shift=Math.max(-1,Math.min(1,turn(yaw,look,1)-yaw));
@@ -262,7 +278,7 @@ function sample(s,a,stage,time){
   }
   const phase=walked*(3.65+.53*a.seed)+a.seed*100;
   return {x,z,yaw,pace,brace,crouch,head,phase,prone,startled,cover,
-    roll:.035*breath*(1-pace)-.145*tilt,firing:0,aim:0};
+    roll:.024*breath*(1-pace)-(.098+.076*flinch)*tilt,firing:0,aim:0};
 }
 
 // All renderers use the same frame. Never push a neighbour across a solid edge.
@@ -379,10 +395,18 @@ function frame(s){
       wading={x:wp.x,z:wp.z,pace:r.pace,phase:r.gait,head:r.head+drift*.63,
         brace:r.brace+.07*r.pace+.06*heave*heave,crouch:0,yaw:fleet[a.id].yaw+r.turn+drift*.46,roll:.052*heave,firing:0};
     }
+    if(wading&&(!dt||f.out[a.k])){
+      const r=startle(s,a,wading.x,wading.z,wading.yaw);
+      wading.head+=.55*r.look;
+      wading.brace+=.4*r.flinch+.23*r.duck;
+      wading.crouch=.44*r.duck;
+      wading.roll-=.108*r.tilt;
+    }
     let stage=0;
     while(stage<3&&s.time>=starts(s,a,stage+1))stage++;
     const p=wading??sample(s,a,stage,s.time),prev=f.out[a.k];
     if(prev&&dt)prev.released=true;
+    p.offRampAt=prev?.offRampAt??(wading?s.time:s.time-1);
     p.lastDrop=dt?prev?.prone:undefined;
     if(prev&&dt){
       p.lastYaw=prev.displayYaw??prev.yaw;p.lastHead=prev.displayHead??prev.head;p.dt=dt;
@@ -395,13 +419,26 @@ function frame(s){
       const distance=Math.sqrt(sq(pos,prev));
       p.vx=(pos.x-prev.x)/dt;p.vz=(pos.z-prev.z)/dt;
       const response=1-Math.exp(-dt*9);
+      // Follow the actual detour around neighbours, easing into the turn.
+      const speed=distance/dt;
+      if(speed>.35&&!wading){
+        const direction=Math.atan2(p.vx,p.vz);
+        const angle=turn(p.yaw,direction,1)-p.yaw;
+        const follow=ease((speed-.35)/1.8)*(1-ease((Math.abs(angle)-1.5)/1.1));
+        p.yaw+=angle*.78*follow;
+        p.head-=.21*angle*follow;
+      }
       const change=turn(prev.yaw,p.yaw,response)-prev.yaw;
       p.yaw=prev.yaw+Math.max(-dt*5.2,Math.min(dt*5.2,change));
-      p.roll=mix(prev.roll,p.roll,response);
+      const corner=Math.max(-1,Math.min(1,change/(dt*4)));
+      p.roll=mix(prev.roll,p.roll+.075*corner*p.pace,response);
+      p.brace+=.10*Math.max(0,Math.min(1,speed/3)-prev.pace);
       p.phase=prev.phase+Math.min(4.7*dt,distance)*(3.65+.53*a.seed);
       p.pace=mix(prev.pace,Math.min(1,distance/(dt*2.9)),response);
       p.head=mix(prev.head,p.head,1-Math.exp(-dt*12));
       p.crouch=mix(prev.crouch,p.crouch,response);
+      const plant=Math.floor((p.phase+1.57)/Math.PI);
+      p.contactAt=plant!==Math.floor((prev.phase+1.57)/Math.PI)&&p.pace>.34?s.time:prev.contactAt;
       p.brace=mix(prev.brace,p.brace,response);
     }
     if(a.active){const code=cell(p.x,p.z);p.next=map.get(code);map.set(code,p);}
@@ -443,7 +480,7 @@ function frame(s){
         if((dx-u*sx)**2+(dz-u*sz)**2<.65){target=0;break;}
       }
     }
-    const change=dt?dt*(target>prior?2.22:3.5):1;
+    const change=dt?dt*(target>prior?2.02+.24*Math.sin(p.phase):2.94+.36*Math.cos(p.phase)):1;
     p.prone=prior+Math.max(-change,Math.min(change,target-prior));
     p.low=ease(p.prone);
   }
@@ -494,3 +531,17 @@ function settle(p,yaw,head){
   return {...p,yaw,head};
 }
 export function defenders(s){return posts.map((_,i)=>soldier(s,i,beachSurface));}
+
+// Pick one audible ground contact per frame. Read the cached poses, not
+// another pathfinding or pose pass, and never replay a step after a stall.
+export function nearbyStep(s,since){
+  const f=frames.get(s);
+  if(!f||f.time!==s.time)return;
+  let nearest,d2=81;
+  for(const p of f.out){
+    if(!p||!(p.contactAt>since)||s.time-p.contactAt>.09||p.low>.45||p.fall!=null)continue;
+    const d=sq(p,s);
+    if(d<d2){nearest=p;d2=d;}
+  }
+  return nearest;
+}

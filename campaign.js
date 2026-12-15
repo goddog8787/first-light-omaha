@@ -4,9 +4,9 @@ import {primeOpening} from './opening.js';
 import {sceneBeats} from './strand-beats.js';
 import {enableLayoutEditor} from './touch-layout.js';
 import {guardsLeft,vessel,passages,activeLamp} from './convoy.js';
-import {fleet,passengerEye,boatPose,deckPoint,lampPulse} from './crossing.js';
+import {fleet,passengerEye,boatPose,deckPoint,lampPulse,crossingRate,crossingRemaining} from './crossing.js';
 import {crossingAudio} from './crossing-audio.js';
-import {createMission,step,walkingSurface,leadLaunch,objective,onObjective,clearPath,shoreCount,ridgeCount,shoreGoal,ridgeGoal,hitAngle,hitLife,project,boatSeconds,spreadCone} from './mission.js';
+import {createMission,step,walkingSurface,leadLaunch,objective,onObjective,clearPath,shoreCount,ridgeCount,shoreGoal,ridgeGoal,hitAngle,hitLife,project,spreadCone} from './mission.js';
 import {defenders} from './garrison.js';
 import {bunkers,bunkerStart} from './battlefield.js';
 import {sectorOrder,pier,wire,structures} from './harbor-layout.js';
@@ -15,7 +15,6 @@ import {createCanvas} from './beach-fallback.js';
 import {createGyro} from './gyro.js';
 import {configureAssault,spawnWave,waveRemaining,skipCrossing,switchKit,scoreAssaultKill,scoreFragMulti,scoreBarrageMulti,aimAssistDelta} from './skirmish.js';
 
-const boatPace=1.95;
 const ui=Object.fromEntries([...document.querySelectorAll('[id]')].map(el=>[el.id,el]));
 const defaults={language:/^zh/i.test(navigator.language)?'zh':'en',meter:false,quality:'auto',crosshair:'cross',crosshairColor:'ivory',sound:true,music:true,sensitivity:100,gyro:'off',padding:18,stickSize:106,stickInset:7,night:false,veteran:false,motion:matchMedia('(prefers-reduced-motion:reduce)').matches};
 const options={...defaults};
@@ -990,7 +989,7 @@ function updateHud(){
   if(s.skirmish&&phase==='boat'){
     ui.act.textContent=t('assaultSurfAct')+(s.veteran?' · '+t('expert'):'');
     ui.objective.textContent=t('assaultSurfObjective',{w:s.wave??1});
-    ui.tracking.textContent=t('boatAct')+' · '+time(Math.ceil(Math.max(0,(boatSeconds-s.time)/boatPace)));
+    ui.tracking.textContent=t('boatAct')+' · '+time(Math.ceil(crossingRemaining(s.time)));
   }else if(s.skirmish){
     const left=waveRemaining(s);
     ui.act.textContent=t('assaultAct',{w:s.wave??1})+' · '+t('mod_'+(s.waveModifier||'vanguard'))+(s.veteran?' · '+t('expert'):'');
@@ -1004,7 +1003,7 @@ function updateHud(){
     }
     if(s.veteran)ui.act.textContent+=' · '+t('expert');
     ui.tracking.textContent=p?t(p.label)+' · '+t('distance',{n:Math.ceil(Math.hypot(s.x-p.x,s.z-p.z))}):
-      phase==='boat'?time(Math.ceil(Math.max(0,(boatSeconds-s.time)/boatPace))):t('victoryProgress');
+      phase==='boat'?time(Math.ceil(crossingRemaining(s.time))):t('victoryProgress');
   }
   const inside=!s.skirmish&&onObjective(s);
   ui.actionPrompt.hidden=!inside||!!s.recover;
@@ -1262,7 +1261,7 @@ function frame(now){
   // A quick down/up can fall entirely between animation frames.
   const holding=input.fire;
   input.fire=holding||firePress;
-  const simDt=state.phase==='boat'?dt*boatPace:dt;
+  const simDt=state.phase==='boat'?dt*crossingRate(state.time):dt;
   const steps=Math.ceil(simDt/(state.physics?1/45:.045));
   for(let i=0;i<steps;i++){
     const shots=state.shots;

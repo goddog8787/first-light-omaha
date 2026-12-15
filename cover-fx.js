@@ -40,7 +40,7 @@
   sizeCanvas(); addEventListener('resize', sizeCanvas);
   const COLORS = ['#f2c386', '#ffe9bf', '#9fd8c4', '#e8d9b5', '#ffc171'];
   function burst(x, y, n = 70, power = 1) {
-    if (!ctx || reduced) return;
+    if (!ctx || reduced || app.dataset.screen !== 'title') return;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, v = (2 + Math.random() * 7) * power;
       parts.push({
@@ -54,6 +54,12 @@
     if (!rafId) tick();
   }
   function tick() {
+    if (app.dataset.screen !== 'title') {
+      parts.length = 0;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      rafId = 0;
+      return;
+    }
     rafId = requestAnimationFrame(tick);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     parts = parts.filter(p => p.life > 0);

@@ -5,6 +5,7 @@ import {canvasCoast} from './strand-canvas.js';
 import {appendHarbor,canvasFlash} from './harbor-canvas.js';
 import {crates} from './beach-props.js';
 import {project} from './mission.js';
+import {sceneBeats} from './strand-beats.js';
 import {splashes} from './crossing.js';
 
 
@@ -73,6 +74,23 @@ export function createCanvas(container){
       cloud(-15.35+u*u*5,1.6+9*u,10,1+u*3,1.4+u*3,'32,37,42',.85*(1-u*u));
     }
     cloud(-15.35,1.9,9.4,1,1.38,'255,122,36',.95);
+    // Use the same cue clock as WebGL and audio, with at most five gradients.
+    const cues=sceneBeats(state).live;
+    for(let i=0;i<cues.length+(state.blasts?.length??0);i++){
+      const b=i<cues.length?cues[i]:state.blasts[i-cues.length];
+      const {x,y,z,water,at}=b,a=state.time-at,size=b.size??(b.heavy?1.6:1);
+      const life=water?1.9:4;
+      if(a<0||a>=life)continue;
+      const fade=Math.min(1,a*12)*(1-a/life),spread=Math.min(1,a*2.8)*size;
+      for(let i=0;i<4;i++){
+        const side=Math.sin(at+i*2.4),h=size*(water?
+          Math.max(.12,a*(11+side-7*a)):.2+(3.5+side)*Math.min(1,a*1.9)+a*.86);
+        cloud(x+side*spread*(.75+.44*a)+a*a*.15,y+.51*h,z+.36*Math.cos(at+i),
+          .24+spread*(water?.41:.76)+.53*a,.68*h,water?'211,229,232':'73,65,56',.85*fade);
+      }
+      if(!water&&!cam.quiet&&a<.45)
+        cloud(x,y+.72*size,z-.53,(1.5+3*a)*size,(1+3*a)*size,'255,160,61',1-a/.45);
+    }
     const mark=state.scenery;
     if(mark&&!cam.quiet&&state.time-mark.at<.52){
       const u=(state.time-mark.at)/.52,water=mark.material==='water';

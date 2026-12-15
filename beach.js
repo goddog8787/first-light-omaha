@@ -260,7 +260,7 @@ export function createBeach(container,onLoss){
       const bDur=latestBlast?.heavy?.82:.52;
       flare.intensity=0;
       if(!camera.quiet&&bAge>=0&&bAge<bDur&&!state.recover){
-        flare.color.setHex(0xff9a3c);flare.distance=latestBlast?.heavy?58:32;
+        flare.color.setHex(latestBlast.water?0xc9e4eb:0xff9a3c);flare.distance=latestBlast?.heavy?58:32;
         flare.position.set(-latestBlast.x,latestBlast.y+(latestBlast?.heavy?2.1:1.4),latestBlast.z);
         flare.intensity=(latestBlast?.heavy?420:240)*Math.exp(-bAge*(latestBlast?.heavy?4.5:6.5));
       }else if(!camera.quiet&&elapsed>=0&&elapsed<.105&&!state.recover){
@@ -274,7 +274,7 @@ export function createBeach(container,onLoss){
         flare.intensity=(night?3.2:1.4)*lampPulse(state.time);
       }
     }
-    flotilla.update(view,state);surfaces.update(view);visibility.update(view,lite);
+    flotilla.update(view,state,pace.level);surfaces.update(view);visibility.update(view,lite);
     harbor.update(state);carried.update(state,camera.quiet);
     updateCases(state);
     const nextX=Math.round(x/3)*3,nextZ=Math.round(z/3)*3+4;

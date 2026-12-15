@@ -121,7 +121,7 @@
   #hud[data-aim=true] #tips{visibility:hidden}
   #hud[data-touch=false] #spoken{bottom:11%;border:0;background:#091318bd;max-width:min(58vw,560px);padding:5px 13px;font-size:13px;font-weight:500;border-bottom:1px solid var(--gold)}
   #hud[data-touch=false] #actionPrompt{bottom:22%;width:max-content;max-width:54vw;border:0;background:#0b151adb}
-  #hud[data-aim=true][data-kit=frost] #focus{box-shadow:0 0 0 10px #121c1d52,0 0 0 11px #f0d7a89a,0 0 2px 12px #0c1415a8}
+  #hud[data-aim=true][data-kit=frost]:not([data-scope=true]) #focus{box-shadow:0 0 0 10px #121c1d52,0 0 0 11px #f0d7a89a,0 0 2px 12px #0c1415a8}
   #marker{background:#0e191ccc;border-left:2px solid var(--gold);padding:4px 7px}
   #marker span{color:var(--gold)}
   @media(max-width:1170px){#tips span:nth-child(n+4){display:none}#hud[data-touch=false] #ammo{right:calc(var(--right) + 142px)}#hud[data-touch=false] #ammoPips,#hud[data-touch=false] #swapKit{right:calc(var(--right) + 160px)}#sectorStatus span{letter-spacing:.03em}#objective{font-size:16px}}

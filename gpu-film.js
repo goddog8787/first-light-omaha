@@ -24,7 +24,7 @@ fn glow(@builtin(global_invocation_id) id:vec3u){
   textureStore(dst,vec2i(id.xy),vec4f(light/9.,1.));
 }`;
 const filmWGSL=`
-struct Params {size:vec2f,time:f32,night:f32,wet:f32,shock:f32,flash:f32,detail:f32,lowPulse:f32,pad0:f32,pad1:f32,pad2:f32}
+struct Params {size:vec2f,time:f32,night:f32,wet:f32,shock:f32,flash:f32,detail:f32,lowPulse:f32,hitPulse:f32,suppress:f32,aimFocus:f32,sunX:f32,sunY:f32,sunVis:f32,pad0:f32}
 @group(0) @binding(0) var pic:texture_2d<f32>;
 @group(0) @binding(1) var glow:texture_2d<f32>;
 @group(0) @binding(2) var linearSampler:sampler;
@@ -55,19 +55,20 @@ fn haze(uv:vec2f)->vec3f{return textureSampleLevel(glow,linearSampler,uv,0.).rgb
     glint=m*(.38*pow(max(0.,dot(d/r,vec2f(-.52,-.85))),3.)-.055);
   }
   var c=readColor(uv);
-  if(p.shock>.017){
-    let push=st*(.00055+.0031*p.shock);
+  let jolt=max(p.shock,p.hitPulse*.85);
+  if(jolt>.017){
+    let push=st*(.00055+.0031*jolt);
     let ghost=(readColor(uv+push)+readColor(uv-push*.72))*.5;
     let chroma=vec3f(readColor(uv+push*1.18).r,c.g,readColor(uv-push*1.18).b);
-    c=mix(c,mix(ghost,chroma,.38),min(.71,p.shock*(.34+edge*.45)));
-  }else if(p.detail>0.){
+    c=mix(c,mix(ghost,chroma,.38),min(.71,jolt*(.34+edge*.45)));
+  }else if(p.detail+p.aimFocus*.08>.001){
     let v=vec2f(.85)/p.size;
     let mean=(readColor(uv+v)+readColor(uv-v)+readColor(uv+vec2f(-v.x,v.y))+readColor(uv+vec2f(v.x,-v.y)))*.25;
-    c+=clamp((c-mean)*p.detail,vec3f(-.024),vec3f(.024));
+    c+=clamp((c-mean)*(p.detail+p.aimFocus*.08),vec3f(-.024),vec3f(.024));
   }
   let l=dot(c,vec3f(.24,.67,.09));
   let heat=smoothstep(.19,.58,c.r-c.b)*smoothstep(.62,.99,c.r);
-  c=mix(vec3f(l),c,clamp(.72+.14*p.night-.26*p.shock+.22*heat,.2,1.));
+  c=mix(vec3f(l),c,clamp(.72+.14*p.night-.26*p.shock-.16*p.suppress-.12*p.hitPulse+.22*heat,.2,1.));
   let key=clamp(c,vec3f(0.),vec3f(1.));
   c=mix(c,key*key*(3.-2.*key),.155);
   let chromaL=dot(c,vec3f(.24,.67,.09));
@@ -78,10 +79,28 @@ fn haze(uv:vec2f)->vec3f{return textureSampleLevel(glow,linearSampler,uv,0.).rgb
   let t=vec2f(6.)/p.size;
   let bloom=(haze(uv)*2.+haze(uv+t)+haze(uv-t)+haze(uv+vec2f(-t.x,t.y))+haze(uv+vec2f(t.x,-t.y)))/6.;
   c+=bloom*(1.-clamp(c,vec3f(0.),vec3f(1.)))*(.35+.28*p.night);
+  if(p.sunVis>.01){
+    let toSun=vec2f(p.sunX,p.sunY)-uv;
+    let sunDist=length(toSun*vec2f(p.size.x/max(1.,p.size.y),1.));
+    var shaft=vec3f(0.);
+    for(var i=1;i<=5;i++){
+      let f=f32(i)*.135;
+      let sp=clamp(uv+toSun*f,vec2f(.002),vec2f(.998));
+      let sc=readColor(sp);
+      let sy=dot(sc,vec3f(.24,.67,.09));
+      shaft+=(haze(sp)*.85+sc*smoothstep(.62,.97,sy)*.55)*(1.-f*.85);
+    }
+    let rayTint=mix(vec3f(1.,.80,.50),vec3f(.56,.74,1.),p.night);
+    let halo=exp(-sunDist*sunDist*6.5)*.16;
+    c+=(shaft*.062+halo)*rayTint*p.sunVis*(1.-p.night*.42)*(1.-clamp(c,vec3f(0.),vec3f(1.))*.55);
+  }
   if(p.lowPulse>.01){
     c=mix(c,c*vec3f(1.12,.72,.68),smoothstep(.45,1.85,edge)*p.lowPulse*.40);
   }
-  c*=1.-smoothstep(.1,2.12,edge)*(.32-.11*p.night+.15*p.shock);
+  if(p.hitPulse>.01){
+    c=mix(c,c*vec3f(1.26,.58,.52),smoothstep(.26,1.62,edge)*p.hitPulse*.52);
+  }
+  c*=1.-smoothstep(.1,2.12,edge)*(.32-.11*p.night+.15*p.shock+.22*p.suppress+.12*p.aimFocus);
   c+=(noise(pos.xy+floor(p.time*22.)*vec2f(3.87,17.18))-.5)*(.028+.014*p.shock);
   c=min(c*1.012,vec3f(1.));
   return vec4f(max(c,vec3f(.013,.019,.021)),1.);
@@ -90,7 +109,7 @@ fn haze(uv:vec2f)->vec3f{return textureSampleLevel(glow,linearSampler,uv,0.).rgb
 export function gpuFilm(container,source){
   const out=document.createElement('canvas');
   out.style.pointerEvents='none';
-  const params=new Float32Array(12);
+  const params=new Float32Array(16);
   let device,ctx,compute,render,sampler,buffer,input,light,groupA,groupB;
   let started=false,closed=false,ready=false,active=false;
   function hide(){
@@ -123,7 +142,7 @@ export function gpuFilm(container,source){
     ]);
     if(closed)return;
     sampler=dev.createSampler({minFilter:'linear',magFilter:'linear'});
-    buffer=dev.createBuffer({size:48,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
+    buffer=dev.createBuffer({size:64,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST});
     ready=true;
   }
   function allocate(w,h){
@@ -137,7 +156,7 @@ export function gpuFilm(container,source){
     const textures=[input.createView(),light.createView(),sampler];
     groupA=bind(compute,textures);groupB=bind(render,[...textures,{buffer}]);
   }
-  return {dispose:stop,draw(s,lite,quality){
+  return {dispose:stop,draw(s,lite,quality,sunScreen=null){
     if(closed)return false;
     if(lite){
       hide();
@@ -154,7 +173,12 @@ export function gpuFilm(container,source){
       if(!input||w!==out.width||h!==out.height)allocate(w,h);
       const b=sceneBeats(s),calm=s.reducedMotion;
       const low=!calm&&s.health>0&&s.health<40?(.5+.5*Math.sin(s.time*5.2))*(1-s.health/40):0;
-      params.set([w,h,calm?0:s.time,+!!s.night,calm?0:b.wet,calm?0:b.shock,calm?0:b.flash,quality==='auto'?.12:.22,low,0,0,0]);
+      const hitAge=s.time-(s.lastHit??-10);
+      const hitPulse=(!calm&&hitAge>=0&&hitAge<.42)?Math.pow(1-hitAge/.42,1.45):0;
+      const nmAge=s.time-(s.lastNearMissAt??-10);
+      const suppress=(!calm&&nmAge>=0&&nmAge<.72)?Math.pow(1-nmAge/.72,1.6):0;
+      const aimFocus=s.aim??0;
+      params.set([w,h,calm?0:s.time,+!!s.night,calm?0:b.wet,calm?0:b.shock,calm?0:b.flash,quality==='auto'?.12:.22,low,hitPulse,suppress,aimFocus,sunScreen?sunScreen.x:.5,sunScreen?sunScreen.yGPU:.5,(!calm&&sunScreen)?sunScreen.vis:0,0]);
       const q=device.queue;
       q.writeBuffer(buffer,0,params);
       q.copyExternalImageToTexture({source},{texture:input},[w,h]);

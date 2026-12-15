@@ -95,10 +95,49 @@ export function createCarriedProp(view){
     details.push(new T.SphereGeometry(.0028,8,5).translate(side*.031,-.01,z));
   }
   body.add(new T.Mesh(mergeGeometries(details),brass));details.forEach(g=>g.dispose());
-  const swift=new T.Mesh(new T.CapsuleGeometry(.026,.089,4,12),metal);
-  swift.position.set(0,-.082,-.05);swift.rotation.z=-.15;body.add(swift);
-  const frost=new T.Mesh(new T.CylinderGeometry(.019,.024,.19,18),metal);
-  frost.rotation.x=Math.PI/2;frost.position.set(0,.030,-.236);body.add(frost);
+  const dawnGroup=new T.Group(),swiftGroup=new T.Group(),frostGroup=new T.Group();
+  body.add(dawnGroup,swiftGroup,frostGroup);
+  // Dawn (M1 Garand): under-barrel gas cylinder, bayonet lug, protective sight wings, brass windage knobs.
+  const dawnSteel=[
+    new T.CylinderGeometry(.0085,.0095,.34,12).toNonIndexed().rotateX(Math.PI/2).translate(0,-.018,-.31),
+    new T.BoxGeometry(.012,.018,.024).toNonIndexed().translate(0,-.026,-.455),
+    new T.BoxGeometry(.003,.024,.012).toNonIndexed().translate(-.010,.021,-.518),
+    new T.BoxGeometry(.003,.024,.012).toNonIndexed().translate(.010,.021,-.518)
+  ];
+  dawnGroup.add(new T.Mesh(mergeGeometries(dawnSteel),metal));dawnSteel.forEach(g=>g.dispose());
+  const dawnBrass=new T.CylinderGeometry(.0055,.0055,.034,10).toNonIndexed().rotateZ(Math.PI/2).translate(0,.033,-.014);
+  dawnGroup.add(new T.Mesh(dawnBrass,brass));dawnBrass.dispose();
+
+  // Swift (SMG/Carbine): barrel cooling shroud fins, Cutts muzzle brake, side charging knob & animated box mag.
+  const swiftSteel=[
+    ...[-.24,-.28,-.32,-.36,-.40].map(z=>new T.TorusGeometry(.017,.0028,6,14).toNonIndexed().translate(0,-.001,z)),
+    new T.CylinderGeometry(.0155,.0135,.052,12).toNonIndexed().rotateX(Math.PI/2).translate(0,-.001,-.53),
+    new T.CylinderGeometry(.0055,.0055,.026,8).toNonIndexed().rotateZ(Math.PI/2).translate(.024,.011,-.12)
+  ];
+  swiftGroup.add(new T.Mesh(mergeGeometries(swiftSteel),metal));swiftSteel.forEach(g=>g.dispose());
+  const swiftMagGeo=new T.BoxGeometry(.024,.118,.044);
+  const swiftMag=new T.Mesh(swiftMagGeo,metal);
+  swiftMag.position.set(0,-.086,-.088);swiftMag.rotation.x=.12;swiftGroup.add(swiftMag);
+
+  // Frost (M1903A4 + M73B1 Telescopic Scope): tube, bells, rings, brass turrets, elongated barrel & optical glass.
+  const frostSteel=[
+    new T.CylinderGeometry(.016,.016,.24,16).toNonIndexed().rotateX(Math.PI/2).translate(0,.048,-.155),
+    new T.CylinderGeometry(.022,.016,.050,16).toNonIndexed().rotateX(Math.PI/2).translate(0,.048,-.298),
+    new T.CylinderGeometry(.0195,.016,.038,16).toNonIndexed().rotateX(Math.PI/2).translate(0,.048,-.020),
+    new T.TorusGeometry(.0175,.0032,8,16).toNonIndexed().translate(0,.048,-.095),
+    new T.TorusGeometry(.0175,.0032,8,16).toNonIndexed().translate(0,.048,-.205),
+    new T.BoxGeometry(.018,.024,.13).toNonIndexed().translate(0,.029,-.15),
+    new T.CylinderGeometry(.0105,.0125,.10,14).toNonIndexed().rotateX(Math.PI/2).translate(0,-.001,-.57)
+  ];
+  frostGroup.add(new T.Mesh(mergeGeometries(frostSteel),metal));frostSteel.forEach(g=>g.dispose());
+  const frostTurrets=[
+    new T.CylinderGeometry(.006,.006,.016,10).toNonIndexed().translate(0,.066,-.155),
+    new T.CylinderGeometry(.006,.006,.016,10).toNonIndexed().rotateZ(Math.PI/2).translate(.019,.048,-.155)
+  ];
+  frostGroup.add(new T.Mesh(mergeGeometries(frostTurrets),brass));frostTurrets.forEach(g=>g.dispose());
+  const scopeGlass=new T.MeshStandardMaterial({color:0x1a3b38,roughness:.08,metalness:.92,emissive:0x0b2624,emissiveIntensity:.5});
+  const lensGeo=new T.CircleGeometry(.0165,16);
+  const scopeLens=new T.Mesh(lensGeo,scopeGlass);scopeLens.position.set(0,.048,-.0005);frostGroup.add(scopeLens);
   // Rings are normal to the centreline of each limb, including the bend at the wrist.
   // One indexed surface per finger, batched into one draw per fabric.
   const fabric=new T.MeshStandardMaterial({color:0x555842,roughness:.96});
@@ -234,7 +273,9 @@ export function createCarriedProp(view){
       signalLamp.rotation.set(.04,-.08*(1-signalRaise),0);
     }
 
-    holder.visible=armed;
+    const aim=state.aim??0,runCant=(state.moveSpread??0)*(1-aim);
+    const scoped=!custom&&state.kit.id==='frost'&&aim>.72;
+    holder.visible=armed&&!scoped;
     if(state.time<brassTime||state.recover||!armed||quiet){
       for(const c of casings)c.active=false;
       clipState.active=false;brassBatch.count=0;enBlocClip.visible=false;
@@ -251,30 +292,42 @@ export function createCarriedProp(view){
       if(custom)holder.remove(custom);
       custom=state.skin?.root;body.visible=!custom;
       if(custom)holder.add(custom);
-      swift.visible=k.id==='swift';frost.visible=k.id==='frost';
-      body.scale.set(swift.visible?1.09:1,1,k.length);
-      wood.color.setHex(swift.visible?0x485a4e:frost.visible?0x6a818a:0xc08655);
-      metal.color.setHex(swift.visible?0x3d4e49:frost.visible?0x526a7a:0x515960);
-      tip=custom?-.15-state.skin.span*.5:-.54*k.length;
+      dawnGroup.visible=k.id==='dawn';swiftGroup.visible=k.id==='swift';frostGroup.visible=k.id==='frost';
+      sightRing.visible=sightHood.visible=frontSight.visible=!frostGroup.visible;
+      body.scale.set(swiftGroup.visible?1.08:1,1,k.length);
+      wood.color.setHex(swiftGroup.visible?0x485a4e:frostGroup.visible?0x6a818a:0xc08655);
+      metal.color.setHex(swiftGroup.visible?0x3d4e49:frostGroup.visible?0x526a7a:0x515960);
+      tip=custom?-.15-state.skin.span*.5:(frostGroup.visible?-.585:swiftGroup.visible?-.56:-.54)*k.length;
       size=custom?Math.max(.24,.35*state.skin.span):.205*k.length;
     }
     const age=state.time-state.flashAt;
     const {kick,load,adjust,sway,bob}=handMotion(state,quiet);
-    flicker(age,0,custom?state.skin.glintY:0,tip-.029,size*(1.22-.32*state.aim),state.shots,quiet,k.color,state.aim);
+    if(!scoped)flicker(age,0,custom?state.skin.glintY:0,tip-.029,size*(1.22-.32*state.aim),state.shots,quiet,k.color,state.aim);
+    else flicker(-1,0,0,0,0,0,true,0,0);
     const heat=quiet||age>.14?0:Math.exp(-age*32);
     metal.emissive.setHex(k.color);metal.emissiveIntensity=heat*.16;
     glove.emissive.setHex(k.color);glove.emissiveIntensity=heat*.023;
 
-    // Articulated bolt travel on shot, reload, or locked open on empty magazine.
-    let boltBack=0;
+    // Articulated bolt travel on shot, reload, Frost manual bolt cycle, or locked open on empty magazine.
+    let boltBack=0,boltLift=0;
     if(!quiet){
-      if(age>=0&&age<.13)boltBack=Math.sin((age/.13)*Math.PI)*.072;
-      else if(state.reloadUntil){
+      if(frostGroup.visible&&age>=.14&&age<.42){
+        const u=(age-.14)/.28;
+        boltBack=Math.sin(u*Math.PI)*.082;
+        boltLift=Math.sin(Math.min(1,u*1.8)*Math.PI)*.65;
+      }else if(age>=0&&age<.13){
+        boltBack=Math.sin((age/.13)*Math.PI)*.072;
+      }else if(state.reloadUntil){
         const ru=Math.min(1,Math.max(0,1-(state.reloadUntil-state.time)/k.refill));
         boltBack=Math.sin(Math.min(1,ru*1.4)*Math.PI)*.075;
       }else if(state.ammo===0)boltBack=.068;
     }
     boltHandle.position.z=boltBack;
+    boltHandle.rotation.z=boltLift;
+    if(swiftGroup.visible&&!quiet&&state.reloadUntil){
+      const ru=Math.min(1,Math.max(0,1-(state.reloadUntil-state.time)/k.refill));
+      swiftMag.position.y=-.086-.105*Math.sin(Math.min(1,ru*1.12)*Math.PI);
+    }else swiftMag.position.y=-.086;
 
     // Spawn brass casing & Dawn en-bloc clip on shot.
     if(!quiet&&state.shots>prevShots){
@@ -318,22 +371,22 @@ export function createCarriedProp(view){
       }
     }
 
-    const aim=state.aim??0,runCant=(state.moveSpread??0)*(1-aim);
     const signaling=state.phase==='convoy'&&state.convoy.task!=='guard'&&!aim&&age>.35;
     lowered=quiet?Number(signaling):lowered+(Number(signaling)-lowered)*(1-Math.exp(-elapsed*11));
     const twist=kick*Math.sin(state.shots*2.39);
     holder.position.set(.255*(1-aim)+sway-.016*runCant+.009*twist-.037*load+.041*adjust,
-      -.244-.014*runCant-.115*lowered-.11*signalRaise+(custom?.123:frost.visible?.171:.205)*aim-.068*load+.058*adjust+bob+.008*kick,
+      -.244-.014*runCant-.115*lowered-.11*signalRaise+(custom?.123:frostGroup.visible?.171:.205)*aim-.068*load+.058*adjust+bob+.008*kick,
       -.46+.018*runCant+kick*.069+.039*load-.05*adjust);
     holder.rotation.set(.075*(1-aim)-.048*runCant+kick*(.129-.079*aim)-.062*load+.102*adjust,
       .13*(1-aim)+.085*runCant+.12*load+.019*twist+.58*sway,
       -.06*(1-aim)+.145*runCant-load*.59+.17*adjust+.054*twist+1.7*sway);
-    smoke(state,holder,tip,custom?state.skin.glintY:0,size,quiet);
+    smoke(state,holder,tip,custom?state.skin.glintY:0,size,quiet||scoped);
   },
   dispose(){
     scene.remove(brassBatch,enBlocClip);
     brassGeo.dispose();brassMat.dispose();brassBatch.dispose();
     clipGeo.dispose();clipMat.dispose();
+    swiftMagGeo.dispose();lensGeo.dispose();scopeGlass.dispose();
     view.remove(signalLamp);
     coneGeo.dispose();coneMat.dispose();lampSteel.dispose();lampLensMat.dispose();lampLens.geometry.dispose();lampSight.geometry.dispose();
   }};

@@ -102,6 +102,7 @@ function aimAt(s,id,head){
 
 // 3. crossingAudio smoke test with mock AudioContext
 {
+  const {profile}=await import('../kits.js');
   const param=()=>({value:0,setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){},setTargetAtTime(){}});
   const node=()=>({
     gain:param(),frequency:param(),Q:param(),pan:param(),
@@ -119,6 +120,15 @@ function aimAt(s,id,head){
   s.time=12;
   audio.setMusic(true);
   audio.update(12,true,s,sceneBeats(s),0);
+  const combatState=Object.assign(createMission(false,'frost'),{phase:'head',time:42});
+  audio.update(42,false,combatState,sceneBeats(combatState),0);
+  audio.reply(profile('dawn'),1,'wall');
+  audio.reply(profile('swift'),2,'gate');
+  audio.reply(profile('frost'),3,'head');
+  audio.surface({distance:10,material:'stone'});
+  audio.surface({distance:8,material:'water'});
+  audio.surface({distance:6,material:'wood'});
+  audio.incomingHit(.35,true);
   audio.hitConfirm(false,false);
   audio.hitConfirm(false,true);
   audio.hitConfirm(true,true);

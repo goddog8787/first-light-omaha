@@ -158,8 +158,11 @@ export function buildCoast(scene,ready){
       outgoingLight*=mix(vec3(.62,.71,.83),vec3(1.035,1.002,.976),dawn);
       vec2 fromWreck=beachPos.xz-vec2(15.35,10.1);
       float warmth=max(0.,1.-dot(fromWreck,fromWreck)*.060);
+      vec2 fromJeep=beachPos.xz-vec2(-16.4,25.4);
+      float jeepWarmth=max(0.,1.-dot(fromJeep,fromJeep)*.085);
       float fireFlicker=.82+.18*sin(clock*11.3+sin(clock*4.7)*2.1);
-      outgoingLight+=vec3(.37,.112,.021)*warmth*warmth*fireFlicker;
+      float jeepFlicker=.84+.16*sin(clock*13.7+cos(clock*5.9)*1.8);
+      outgoingLight+=vec3(.37,.112,.021)*(warmth*warmth*fireFlicker+jeepWarmth*jeepWarmth*jeepFlicker*.82);
       vec3 wetSky=cloudLight(reflected);
       outgoingLight=mix(outgoingLight,wetSky,(.14+.73*fresnel)*max(pools,wet*.55));
       #include <opaque_fragment>

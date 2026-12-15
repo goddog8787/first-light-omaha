@@ -307,10 +307,12 @@ function wash(loud=.15,length=.65,cutoff=710){
   amp.gain.exponentialRampToValueAtTime(.001,now+length);
   source.connect(filter).connect(amp).connect(audio.destination);source.start();source.stop(now+length);
 }
+const haptic=p=>{if(mobile&&!options.motion&&navigator.vibrate)try{navigator.vibrate(p);}catch{}};
 function turn(horizontal,vertical){
-  camera.yaw+=horizontal*(1-.48*(state?.aim??0));camera.pitch=clamp(camera.pitch-vertical*(1-.48*(state?.aim??0)),-1.16,1.12);
+  const damp=1-(state?.kit?.id==='frost'?.68:.48)*(state?.aim??0);
+  camera.yaw+=horizontal*damp;camera.pitch=clamp(camera.pitch-vertical*damp,-1.16,1.12);
 }
-let assaultSession=false,lastPipCap=0,lastPipAmmo=-1;
+let assaultSession=false,lastPipCap=0,lastPipAmmo=-1,fovKick=0,sprintFov=0;
 function moveLook(dx,dy){
   let gain=(mobile?.0038:.0022)*options.sensitivity/100;
   if(mobile&&state&&state.phase!=='boat'){
@@ -422,7 +424,7 @@ function begin(userGesture,assault=false){
   ui.hitCaption.hidden=true;ui.danger.style.opacity=0;heartbeatAt=0;
   pendingSpeech=null;activePriority=0;toastUntil=0;cardUntil=0;lastCardPhase='';shownBoatCard=false;
   playedBoatSoon=false;playedShermanNear=false;lastBreachSec=99;lastConvoyIndex=0;lastCableTick=0;lastLampPulse=false;
-  landingAlignUntil=0;liveFps=0;prevRenderAt=0;lastPipCap=0;lastPipAmmo=-1;
+  landingAlignUntil=0;liveFps=0;prevRenderAt=0;lastPipCap=0;lastPipAmmo=-1;fovKick=sprintFov=0;delete ui.hud.dataset.scope;
   ui.chapterCard.hidden=true;delete ui.chapterCard.dataset.show;
   ui.arrival.hidden=true;
   ui.tacticalToast.hidden=true;ui.braceBadge.hidden=true;ui.flareBadge.hidden=true;ui.reloadRing.hidden=true;
@@ -472,7 +474,7 @@ function resume(){
 function menu(){
   if(ui.paused.open)ui.paused.close();if(ui.result.open)ui.result.close();
   resetInput();state?.physics?.dispose();state=null;renderer?.dispose();renderer=null;
-  delete ui.app.dataset.cinema;
+  delete ui.app.dataset.cinema;fovKick=sprintFov=0;delete ui.hud.dataset.scope;
   ui.chapterCard.hidden=true;ui.tacticalToast.hidden=true;ui.braceBadge.hidden=true;ui.flareBadge.hidden=true;ui.reloadRing.hidden=true;
   ui.skipBoat.hidden=true;ui.swapKit.hidden=true;ui.ammoPips.hidden=true;ui.streakHud.hidden=true;
   ui.spoken.hidden=true;ui.spoken.dataset.live='false';
@@ -821,6 +823,10 @@ function updateHud(){
   }
   ui.ammo.hidden=!armed;
   ui.ammo.textContent=s.reloadUntil?t('reloading'):String(s.ammo)+' / '+s.kit.capacity;
+  const lowAmmo=String(!s.reloadUntil&&s.ammo>0&&s.ammo<=Math.max(2,Math.ceil(s.kit.capacity*.25)));
+  ui.ammo.dataset.low=lowAmmo;
+  ui.ammo.dataset.empty=String(!s.reloadUntil&&s.ammo===0);
+  ui.ammoPips.dataset.low=lowAmmo;
   ui.ammoPips.hidden=!armed||!!s.recover;
   if(!ui.ammoPips.hidden&&(lastPipCap!==s.kit.capacity||lastPipAmmo!==s.ammo)){
     if(lastPipCap!==s.kit.capacity){
@@ -1025,6 +1031,8 @@ function frame(now){
     input.yaw=camera.yaw;input.pitch=camera.pitch;
     events.push(...step(state,simDt/steps,input));
     if(state.shots!==shots){
+      fovKick=Math.min(1.6,fovKick+(state.kit.id==='frost'?1.15:state.kit.id==='swift'?.55:.85));
+      haptic(state.kit.id==='frost'?16:10);
       const shotDir=state.lastShotDir??{yaw:input.yaw,pitch:input.pitch};
       const contact=scenery(state,shotDir.yaw,shotDir.pitch);
       if(contact){
@@ -1041,7 +1049,19 @@ function frame(now){
   }
   if(steps)firePress=jumpPress=reloadPress=flarePress=false;
   bodyMotion(state,camera,dt);
-  state.night=options.night;camera.fov=63-21*state.aim;
+  fovKick*=Math.exp(-dt*14);
+  const targetSprint=(!options.motion&&state.phase!=='boat'&&state.aim<.15&&(state.bodyMotion?.pace??0)>.35&&fb>.25)?2.4*state.bodyMotion.pace:0;
+  sprintFov+=(targetSprint-sprintFov)*(1-Math.exp(-dt*7));
+  const aimZoom=state.kit.id==='frost'?38:21;
+  state.night=options.night;camera.fov=63-aimZoom*state.aim+sprintFov-(options.motion?0:fovKick);
+  const scoped=['wall','gate','head','quay','convoy'].includes(state.phase)&&!state.recover&&state.kit.id==='frost'&&!state.skin?.root&&state.aim>.72;
+  ui.hud.dataset.scope=String(scoped);
+  if(scoped&&ui.scopeOverlay){
+    const sx=options.motion?0:Math.sin(state.time*1.85)*2.4+(state.bodyMotion?.turn??0)*18;
+    const sy=options.motion?0:Math.cos(state.time*2.55)*1.9+(state.bodyMotion?.tilt??0)*16;
+    ui.scopeOverlay.style.setProperty('--scope-x',clamp(sx,-6,6).toFixed(2)+'px');
+    ui.scopeOverlay.style.setProperty('--scope-y',clamp(sy,-6,6).toFixed(2)+'px');
+  }
   ui.app.dataset.cinema=String((state.phase==='boat'||state.phase==='won')&&!options.motion);
   if(state.phase==='boat'){
     if(!state.skirmish){
@@ -1097,7 +1117,11 @@ function frame(now){
     }
     if(event==='incoming'||event==='backIn'){
       statsAt=0;
-      if(event==='incoming')continue;
+      if(event==='incoming'){
+        if(options.sound){const latest=state.hits.at(-1);soundscape?.incomingHit(latest?Math.sin(hitAngle(latest.origin,state.x,state.z,camera.yaw)):0,(latest?.amount??10)>=12);}
+        haptic(34);
+        continue;
+      }
     }
     if(event==='allyFire'){
       const cue=state.coverFire.at(-1);
@@ -1117,9 +1141,10 @@ function frame(now){
     }
     if(event==='returnFire'){statsAt=0;if(options.sound)soundscape?.reply(state.kit,state.shots,state.phase);continue;}
     if(event==='refillStart'){if(options.sound)soundscape?.refill(state.kit);continue;}
-    if(event==='bodyHit'){if(options.sound)soundscape?.hitConfirm(false,false);continue;}
+    if(event==='bodyHit'){if(options.sound)soundscape?.hitConfirm(false,false);haptic(12);continue;}
     if(event==='finishHit'){
       if(options.sound)soundscape?.hitConfirm(false,true);
+      haptic(20);
       if(state.skirmish&&!bunkerEventThisFrame){
         const r=scoreAssaultKill(state,{head:false,bunker:false});
         if(r)showToast(r.streak>=2?'streakToast':'killToast','gold',1.4,{n:r.streak,pts:r.pts});
@@ -1129,6 +1154,7 @@ function frame(now){
     }
     if(event==='headHit'){
       if(options.sound)soundscape?.hitConfirm(true,true);
+      haptic([16,26,22]);
       if(state.skirmish&&!bunkerEventThisFrame){
         const r=scoreAssaultKill(state,{head:true,bunker:false});
         if(r)showToast(r.streak>=2?'streakToast':'toastHeadshot','head',1.6,{n:r.streak,pts:r.pts});
@@ -1139,6 +1165,7 @@ function frame(now){
     if(event==='bunkerCleared'){
       bunkerEventThisFrame=true;
       if(options.sound)soundscape?.bunkerBoom();
+      haptic([40,30,50]);
       if(state.skirmish){
         const r=scoreAssaultKill(state,{head:false,bunker:true});
         showToast(r&&r.streak>=2?'streakToast':'toastBunker','gold',2.0,{n:r?.streak??1,pts:r?.pts??250});
@@ -1247,10 +1274,12 @@ function frame(now){
   const hit=state.lastImpact;
   const opacity=hit?hitOpacity(state.time-hit.at+Math.min(.014,dt*.5)):0;
   if(opacity>0){
-    ui.focus.dataset.hit=hit.head?'head':'body';
+    const popScale=1+.42*Math.exp(-Math.max(0,state.time-hit.at)*26);
+    ui.focus.dataset.hit=hit.head?'head':hit.defeated?'kill':'body';
     ui.focus.style.setProperty('--confirm',opacity.toFixed(3));
+    ui.focus.style.setProperty('--hit-scale',popScale.toFixed(3));
   }else if(ui.focus.dataset.hit){
-    delete ui.focus.dataset.hit;ui.focus.style.removeProperty('--confirm');
+    delete ui.focus.dataset.hit;ui.focus.style.removeProperty('--confirm');ui.focus.style.removeProperty('--hit-scale');
   }
   renderer.render(camera,state);marker();damageHud();flareHud();
 }

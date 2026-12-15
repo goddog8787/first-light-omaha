@@ -164,7 +164,7 @@ export function createBeach(container,onLoss){
     surfaces.choose(reduced?'fast':currentQuality);
     lite=reduced;
     const rich=currentQuality==='ultra'||currentQuality==='high';
-    coast.detail(lite,currentQuality==='ultra',rich&&!reduced);
+    coast.detail(lite,currentQuality==='ultra',!reduced);
     harbor.detail(currentQuality==='ultra');
     flotilla.setQuality(lite?'fast':currentQuality);
     renderer.shadowMap.needsUpdate=true;
@@ -245,6 +245,10 @@ export function createBeach(container,onLoss){
       coast.lightProbe(renderer,night,96);
       ambient.intensity=night?1.02:1.31;
       sun.intensity=night?1.54:1.86+.26*dp;
+    }else if(!lite){
+      coast.lightProbe(renderer,night,64);
+      ambient.intensity=night?1.00:1.33;
+      sun.intensity=night?1.50:1.90+.28*dp;
     }
     view.lookAt(-x-Math.sin(camera.yaw)*q,y+Math.sin(camera.pitch+(camera.deckPitch??0)),z+Math.cos(camera.yaw)*q);
     view.rotateZ(camera.roll??0);
@@ -277,9 +281,24 @@ export function createBeach(container,onLoss){
       renderer.shadowMap.needsUpdate=true;
     }
     renderer.render(scene,view);
-    if(!fx.draw(state,lite,currentQuality))film.draw(state,lite,currentQuality);
+    view.getWorldDirection(camFwd);
+    const facing=camFwd.dot(sunUnit);
+    if(facing>.08){
+      sunProj.copy(view.position).addScaledVector(sunUnit,240).project(view);
+      const rad=Math.hypot(sunProj.x,sunProj.y);
+      const edgeFade=Math.max(0,1-Math.max(0,rad-1.05)/1.15);
+      sunScreen.x=sunProj.x*.5+.5;
+      sunScreen.yGL=sunProj.y*.5+.5;
+      sunScreen.yGPU=.5-sunProj.y*.5;
+      sunScreen.vis=Math.min(1,(facing-.08)*1.85)*edgeFade;
+    }else{
+      sunScreen.vis=0;
+    }
+    if(!fx.draw(state,lite,currentQuality,sunScreen))film.draw(state,lite,currentQuality,sunScreen);
   }
   const sunOffset=new T.Vector3(...sunDirection).multiplyScalar(45);
+  const sunUnit=new T.Vector3(...sunDirection).normalize(),sunProj=new T.Vector3(),camFwd=new T.Vector3();
+  const sunScreen={x:.5,yGL:.5,yGPU:.5,vis:0};
   function release(root){
     root.traverse(obj=>{
       obj.userData.disposeGlow?.();

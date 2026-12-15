@@ -1,6 +1,7 @@
 import {effects} from './squadron.js';
 import {horizon,flight} from './airspace.js';
 import {sceneBeats} from './strand-beats.js';
+import {bunkers,bunkerStart} from './battlefield.js';
 import * as T from './vendor/three.module.min.js';
 import {splashes,waveHeight} from './crossing.js';
 import {ground} from './terrain.js';
@@ -273,6 +274,30 @@ export function createWeather(scene,cloud){
           const y=b.water?waveHeight(x,z,t):ground(x,z);
           const c=b.water?.94:.54;
           puff(x,y+.11,z,.48+r*.13,.16+.39*a,.07*Math.sin(i),c*dim,c*(b.water?1.02:.82)*dim,c*(b.water?1.05:.65)*dim,fade*(b.water?.76:.48),3.72+i*.02);
+        }
+      }
+      // Drifting coastal ash & ember flecks around the player's local volume.
+      for(let i=0;i<24;i++){
+        const span=16;
+        const wx=s.x+((((hash(i*13+1)*span+t*(.85+.35*hash(i+5))-s.x)%span)+span)%span)-8;
+        const wz=s.z+((((hash(i*19+3)*span+Math.sin(t*.7+i)*1.2-s.z)%span)+span)%span)-8;
+        const wy=Math.max(ground(wx,wz),0)+.45+((((hash(i*23+7)*4.5+t*(i%5===0?.38:-.18))%4.5)+4.5)%4.5);
+        const ember=i%5===0&&!calm;
+        const lum=ember?1:(.72+.16*hash(i+11))*dim;
+        puff(wx,wy,wz,ember?.038:.044,ember?.055:.034,t*.9+i,lum,ember?.62:lum*1.03,ember?.20:lum*1.07,ember?.72:.26,ember?2:0);
+      }
+      // Smoldering smoke plumes rising from silenced concrete casemates.
+      if(s.defeated){
+        for(let bi=0;bi<bunkers.length;bi++){
+          const defAt=s.defeated[bunkerStart+bi];
+          if(!Number.isFinite(defAt))continue;
+          const b=bunkers[bi],bx=b.x,bz=b.z-b.d*.5-.2,by=ground(b.x,b.z)+b.h*.75;
+          for(let k=0;k<6;k++){
+            const u=frac(t*.22+k/6+bi*.31);
+            const lum=(.11+.09*u)*dim;
+            puff(bx+u*u*3.2+Math.sin(t+k)*.35,by+u*6.5,bz+Math.cos(k*2)*.35,
+              1.1+u*3.2,1.2+u*3.6,t*.3+k,lum,lum*.98,lum*.95,(1-u)*Math.min(1,u*6)*.65,3.2+k*.04);
+          }
         }
       }
     }

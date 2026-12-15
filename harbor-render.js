@@ -1,4 +1,5 @@
-import {plume,surfaceCloud,hitSparks,breachRing} from './glints.js';
+import {plume,surfaceCloud,hitSparks,breachRing,bunkerBlasts,aimGlint} from './glints.js';
+import {bunkers,bunkerStart,soldier} from './battlefield.js';
 import * as T from './vendor/three.module.min.js';
 import {setDressing} from './tripo-models.js';
 import {mergeGeometries} from './vendor/addons/utils/BufferGeometryUtils.js';
@@ -370,6 +371,7 @@ export function createHarbor(scene) {
     dressing.place(key,[{x:p.x,z:p.z,width:turn?p.d:p.w,depth:turn?p.w:p.d,height:p.h,yaw:turn?Math.PI/2:0}],key==='tank'?tankProxy:null);
   }
   const contactCloud=surfaceCloud(scene),sparksFx=hitSparks(scene),ringFx=breachRing(scene,beachSurface);
+  const blastsFx=bunkerBlasts(scene,bunkers,bunkerStart,beachSurface),glintFx=aimGlint(scene,soldier,beachSurface);
   const bursts=Array.from({length:10},()=>plume(scene));
   // Tapered volumetric 3D tracer beams with strict near-camera clamping (no 1px near-plane line artifacts).
   const tracerAlphaPx=new Uint8Array(32*4);
@@ -432,7 +434,7 @@ export function createHarbor(scene) {
       cloth.needsUpdate=true;flagGeo.computeVertexNormals();
     }
     const freshHit=s.hits.at(-1);
-    contactCloud(s);sparksFx(s);ringFx(s);
+    contactCloud(s);sparksFx(s);ringFx(s);blastsFx(s);glintFx(s);
     const mark=s.scenery;
     const latest=mark&&mark.at>(freshHit?.at??-1)?mark:freshHit;
     const hit=Number.isFinite(s.gateAt)&&s.time-s.gateAt<1.15?{at:s.gateAt,x:3.6,z:32,source:1}:latest;
@@ -486,5 +488,5 @@ export function createHarbor(scene) {
       tracerPool.instanceMatrix.needsUpdate=true;
       if(tracerPool.instanceColor)tracerPool.instanceColor.needsUpdate=true;
     }
-  },dispose(){dressing.close();dustMat.dispose();grainGeo.dispose();wood.dispose();oak.dispose();grain.dispose();concrete.dispose();flagTex.dispose();tracerGeo.dispose();tracerMat.dispose();tracerAlpha.dispose();tracerPool.dispose();}};
+  },dispose(){contactCloud.dispose?.();sparksFx.dispose?.();blastsFx.dispose?.();glintFx.dispose?.();dressing.close();dustMat.dispose();grainGeo.dispose();wood.dispose();oak.dispose();grain.dispose();concrete.dispose();flagTex.dispose();tracerGeo.dispose();tracerMat.dispose();tracerAlpha.dispose();tracerPool.dispose();}};
 }

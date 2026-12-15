@@ -161,15 +161,17 @@ dd{margin:0;color:var(--muted)}select{background:#253831;padding:5px 7px;color:v
 #marker.leadCue .diamond::after{content:'';position:absolute;inset:3px;background:#fff8d4}
 /* Leave a clear gap around the dot, even when aiming. */
 #focus[data-hit]{color:#fff6dd}
+#focus[data-hit=kill]{color:#ffbe6b}
 #focus[data-hit=head]{color:#ff3838}
 #focus[data-hit]::after{
   content:'';position:absolute;inset:-15px;opacity:var(--confirm,0);
-  transform:rotate(45deg);pointer-events:none;
+  transform:rotate(45deg) scale(var(--hit-scale,1));pointer-events:none;
   background:linear-gradient(currentColor,currentColor) center/2px 100% no-repeat,
     linear-gradient(currentColor,currentColor) center/100% 2px no-repeat;
   mask-image:radial-gradient(circle,transparent 8px,#000 8.5px);
   filter:drop-shadow(0 1px 1px #211f1a)
 }
+#focus[data-hit=head]::after,#focus[data-hit=kill]::after{inset:-17px}
 #focus[data-hit=head]::before{
   content:'';position:absolute;inset:-.5px;border-radius:50%;
   background:currentColor;opacity:var(--confirm,0);box-shadow:0 0 4px #8c130f
@@ -285,4 +287,12 @@ dd{margin:0;color:var(--muted)}select{background:#253831;padding:5px 7px;color:v
 #app[data-low-motion=true] .chPreviewReticle{animation:none;--spread:5px;--bloom:.45}
 @keyframes chPreviewBloom{0%,100%{--spread:0px;--bloom:0}45%,60%{--spread:9px;--bloom:.92}}
 @media(max-height:530px){#crosshairPreview{padding:4px 8px}#chPreviewBox{flex-basis:76px;height:46px}}
+#scopeOverlay{position:absolute;inset:0;pointer-events:none;z-index:0;opacity:0;display:grid;place-items:center;overflow:hidden;transition:opacity .15s ease-out;background:radial-gradient(circle at 50% 50%,rgba(190,224,210,.03) 0%,rgba(12,24,22,.10) min(37.5vh,37.5vw),rgba(4,8,9,.90) min(41.5vh,41.5vw),#030607 min(44.5vh,44.5vw))}
+#scopeOverlay svg{width:min(84vh,84vw);height:min(84vh,84vw);transform:translate3d(var(--scope-x,0px),var(--scope-y,0px),0);filter:drop-shadow(0 0 1px rgba(0,0,0,.65))}
+#hud[data-scope=true] #scopeOverlay{opacity:1}
+#hud[data-scope=true] #focus{box-shadow:none!important}
+#hud[data-scope=true] #focus :is(.ch-dot,.ch-bar,.ch-ring){display:none!important}
+#ammo[data-low=true]{color:#ff9b78;border-color:#ff7252}
+#ammo[data-empty=true]{color:#ff5b42;border-color:#ff4530}
+#ammoPips[data-low=true] i:not(.spent){background:#ff7452}
 

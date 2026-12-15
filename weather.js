@@ -300,6 +300,32 @@ export function createWeather(scene,cloud){
           }
         }
       }
+      // Aircraft wingtip contrails.
+      const fl=flight(t);
+      if(fl){
+        const spd=Math.hypot(fl.vx,fl.vz)||1,rx=-fl.vz/spd,rz=fl.vx/spd;
+        for(const side of [-1,1]){
+          for(let k=0;k<(ultra?9:6);k++){
+            const age=k*.065,wx=fl.x+rx*side*4.6-fl.vx*age,wy=fl.y+fl.bank*side*2.1-fl.vy*age,wz=fl.z+rz*side*4.6-fl.vz*age;
+            const fade=(1-k/(ultra?9:6))*.27;
+            puff(wx,wy,wz,.42+k*.21,.30+k*.17,0,.88*dim,.93*dim,.98*dim,fade,0);
+          }
+        }
+      }
+      // Ballistic blast clods & water plumes from detonated Mk II frags.
+      for(const b of s.blasts??[]){
+        const age=t-b.at;
+        if(age<0||age>1.45)continue;
+        const life=1-age/1.45,by0=b.y??ground(b.x,b.z);
+        for(let i=0;i<(ultra?24:14);i++){
+          const ang=i*2.39996+b.at*5,hSpeed=2.2+(i%5)*1.15,v0=5.8+(i%4)*1.5;
+          const cx=b.x+Math.cos(ang)*hSpeed*age,cz=b.z+Math.sin(ang)*hSpeed*age;
+          const cy=Math.max(by0-.15,by0+v0*age-4.9*age*age);
+          const c=b.water?(.86+.08*(i%2)):(.28+.18*(i%3));
+          puff(cx,cy,cz,b.water?.38:.24,b.water?.52:.26,age*8+i,
+            c*dim,c*(b.water?.96:.78)*dim,c*(b.water?1.04:.62)*dim,life*(b.water?.68:.78),b.water?0:2);
+        }
+      }
     }
     steps.length=0;
     geo.instanceCount=n;

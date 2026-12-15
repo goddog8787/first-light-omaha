@@ -29,7 +29,7 @@ export function createFilm(renderer){
       float edge=dot(st,st);
       float wet=effect.x,shock=effect.y,night=effect.z;
       float detail=tuning.x,lowPulse=tuning.y;
-      float hitPulse=combat.x,suppress=combat.y,aimFocus=combat.z;
+      float hitPulse=combat.x,suppress=combat.y,aimFocus=combat.z,blastPulse=combat.w;
       float grain=hash(gl_FragCoord.xy+floor(clock*22.)*vec2(3.87,17.18))-.5;
       float glint=0.;
       if(wet>.002&&edge>.09){
@@ -45,7 +45,7 @@ export function createFilm(renderer){
         glint=m*(.38*pow(max(0.,dot(d/r,vec2(-.52,.85))),3.)-.055);
       }
       vec3 c=texture2D(frame,uv).rgb;
-      float jolt=max(shock,hitPulse*.85);
+      float jolt=max(shock,max(hitPulse*.85,blastPulse*.72));
       if(jolt>.017){
         vec2 push=st*(.00055+.0031*jolt);
         vec3 ghost=(texture2D(frame,uv+push).rgb+texture2D(frame,uv-push*.72).rgb)*.5;
@@ -100,6 +100,9 @@ export function createFilm(renderer){
       if(hitPulse>.01){
         c=mix(c,c*vec3(1.26,.58,.52),smoothstep(.26,1.62,edge)*hitPulse*.52);
       }
+      if(blastPulse>.01){
+        c+=vec3(.14,.09,.035)*blastPulse*(1.-edge*.32);
+      }
       c*=1.-smoothstep(.1,2.12,edge)*(.34-.11*night+.15*shock+.22*suppress+.12*aimFocus);
       c+=grain*(.032+.014*shock);
       // Slight lift at the white end sells sun-bleached surf, then clamp.
@@ -128,7 +131,9 @@ export function createFilm(renderer){
       const nmAge=s.time-(s.lastNearMissAt??-10);
       const suppress=(!calm&&nmAge>=0&&nmAge<.72)?Math.pow(1-nmAge/.72,1.6):0;
       const aimFocus=s.aim??0;
-      uniforms.combat.value.set(hitPulse,suppress,aimFocus,0);
+      const lb=s.blasts?.at(-1),bAge=lb?s.time-lb.at:9;
+      const blastPulse=(!calm&&bAge>=0&&bAge<.42)?Math.pow(1-bAge/.42,1.5):0;
+      uniforms.combat.value.set(hitPulse,suppress,aimFocus,blastPulse);
       uniforms.sun.value.set(sunScreen?sunScreen.x:.5,sunScreen?sunScreen.yGL:.5,(!calm&&sunScreen)?sunScreen.vis:0);
       renderer.copyFramebufferToTexture(frame);
       const auto=renderer.autoClear;renderer.autoClear=false;

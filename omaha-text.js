@@ -137,7 +137,20 @@ guardsRepelled:'Guards repelled',landingCraft:'Landing craft',sectors:'Sectors',
   chRed:'Crimson Red',
   chPreviewNote:'Expands while moving · Tightens when stopped',
   assaultSurfAct:'ASSAULT · APPROACH',
-  assaultSurfObjective:'Brace for landing · Wave {w} ashore'
+  assaultSurfObjective:'Brace for landing · Wave {w} ashore',
+  frag:'FRAG',
+  fragControl:'Throw Mk II frag grenade',
+  fragOut:'No grenades left',
+  multiKill:'MULTI-KILL ×{n}',
+  doubleKill:'DOUBLE KILL',
+  tripleKill:'TRIPLE KILL',
+  kfHeadshot:'HEADSHOT',
+  kfKill:'ELIMINATED',
+  kfBunker:'CASEMATE SILENCED',
+  kfFrag:'FRAG BLAST',
+  kfAlly:'SQUAD SUPPORT',
+  scopeBreathOn:'BREATH STEADY',
+  scopeBreathHint:'SHIFT STEADY'
 };
 const zh={
   lossReport:'登陸傷亡 {n} 人',rollCall:'「三號艇，報數！」［耳機裡只剩浪聲。］',
@@ -277,7 +290,20 @@ guardsRepelled:'已擊退守軍',landingCraft:'登陸艇',shotsFired:'開火次�
   chRed:'戰地紅',
   chPreviewNote:'移動時擴散放大 · 停下時平滑收攏',
   assaultSurfAct:'突擊搶灘 · 船團衝岸',
-  assaultSurfObjective:'抓穩船身準備搶灘 · 第 {w} 波敵軍在岸上'
+  assaultSurfObjective:'抓穩船身準備搶灘 · 第 {w} 波敵軍在岸上',
+  frag:'破片',
+  fragControl:'投擲 Mk II 破片手榴彈',
+  fragOut:'已無手榴彈',
+  multiKill:'連續擊殺 ×{n}',
+  doubleKill:'雙殺',
+  tripleKill:'三連殺',
+  kfHeadshot:'精準爆頭',
+  kfKill:'擊斃敵兵',
+  kfBunker:'摧毀碉堡火力點',
+  kfFrag:'破片手榴彈擊殺',
+  kfAlly:'友軍支援擊殺',
+  scopeBreathOn:'屏息穩鏡',
+  scopeBreathHint:'按住 SHIFT 屏息穩鏡'
 };
 const ellisKeys=new Set(['early','boatControls','boatLoss','boatLine','leadReply','ellisSurf','ellisCall','ellisLine']);
 const coxswainKeys=new Set(['boatRampSoon','landing']);

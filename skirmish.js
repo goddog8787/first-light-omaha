@@ -41,6 +41,7 @@ export function configureAssault(s,seaRush=false){
   s.supplied=true;
   s.leadReplied=true;
   s.flareCharge=true;
+  s.frags=3;s.grenades=[];s.blasts=[];
   s.assaultStart=seaRush?boatSeconds:26;
   s.health=100;
   s.score=0;
@@ -111,9 +112,23 @@ export function scoreAssaultKill(s,{head=false,bunker=false}){
   const heal=bunker?25:head?18:10;
   s.health=Math.min(100,s.health+heal);
   s.killsForFlare=(s.killsForFlare??0)+1;
-  let grantedFlare=false;
-  if(s.killsForFlare>=4){s.killsForFlare=0;if(!s.flareCharge){s.flareCharge=true;grantedFlare=true;}}
-  return {pts,streak:s.streak,heal,grantedFlare};
+  let grantedFlare=false,grantedFrag=false;
+  if(s.killsForFlare>=4){
+    s.killsForFlare=0;
+    if(!s.flareCharge){s.flareCharge=true;grantedFlare=true;}
+    if((s.frags??0)<3){s.frags=(s.frags??0)+1;grantedFrag=true;}
+  }
+  return {pts,streak:s.streak,heal,grantedFlare,grantedFrag};
+}
+
+export function scoreFragMulti(s,count){
+  if(!s.skirmish||count<1)return null;
+  let pts=0,grantedFlare=false,grantedFrag=false;
+  for(let i=0;i<count;i++){
+    const r=scoreAssaultKill(s,{head:count>=2,bunker:false});
+    if(r){pts+=r.pts;if(r.grantedFlare)grantedFlare=true;if(r.grantedFrag)grantedFrag=true;}
+  }
+  return {pts,streak:s.streak,count,grantedFlare,grantedFrag};
 }
 
 export function aimAssistDelta(s,camera,activePull=false){

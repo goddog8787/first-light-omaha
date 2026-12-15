@@ -298,6 +298,79 @@ export function aimGlint(scene,soldier,beachSurface){
   return update;
 }
 
+export function fragBlasts(scene){
+  const {glow,sparks,haze}=textures??=makeTextures();
+  const ringGeo=new T.RingGeometry(.35,1.05,28);ringGeo.rotateX(-Math.PI/2);
+  const slots=Array.from({length:3},()=>{
+    const core=new T.Sprite(new T.SpriteMaterial({map:glow,color:0xfff0c4,blending:T.AdditiveBlending,transparent:true,depthWrite:false,toneMapped:false}));
+    const fire=new T.Sprite(new T.SpriteMaterial({map:glow,color:0xff7b28,blending:T.AdditiveBlending,transparent:true,depthWrite:false,toneMapped:false}));
+    const spark=new T.Sprite(new T.SpriteMaterial({map:sparks,color:0xffd478,blending:T.AdditiveBlending,transparent:true,depthWrite:false,toneMapped:false}));
+    const smoke=new T.Sprite(new T.SpriteMaterial({map:haze,color:0x36322f,transparent:true,depthWrite:false}));
+    const ringMat=new T.MeshBasicMaterial({color:0xf6d89e,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide});
+    const ring=new T.Mesh(ringGeo,ringMat);
+    core.visible=fire.visible=spark.visible=smoke.visible=ring.visible=false;
+    scene.add(core,fire,spark,smoke,ring);
+    return {core,fire,spark,smoke,ring,ringMat};
+  });
+  const update=s=>{
+    const list=s.blasts??[];
+    for(let i=0;i<slots.length;i++){
+      const slot=slots[i],b=list[list.length-1-i];
+      const age=b?s.time-b.at:-1;
+      const on=Boolean(b)&&age>=0&&age<2.4&&!s.reducedMotion;
+      slot.core.visible=on&&!b.water&&age<.48;
+      slot.fire.visible=on&&!b.water&&age<.85;
+      slot.spark.visible=on&&age<.95;
+      slot.smoke.visible=on;
+      slot.ring.visible=on&&age<.65;
+      if(!on)continue;
+      const wx=-b.x,wy=b.y,wz=b.z;
+      if(slot.core.visible){
+        const k=age/.48;
+        slot.core.position.set(wx,wy+.45+k*.9,wz);
+        slot.core.scale.setScalar(1.9+Math.sin(k*Math.PI)*3.4);
+        slot.core.material.rotation=k*2.2+i;
+        slot.core.material.opacity=(1-k)*(1-k);
+      }
+      if(slot.fire.visible){
+        const k=age/.85;
+        slot.fire.position.set(wx,wy+.6+k*1.6,wz);
+        slot.fire.scale.setScalar(1.6+Math.sqrt(k)*4.8);
+        slot.fire.material.rotation=-k*1.5;
+        slot.fire.material.opacity=(1-k)**1.4*.88;
+      }
+      if(slot.spark.visible){
+        const k=age/.95;
+        slot.spark.position.set(wx,wy+.35+k*1.5,wz);
+        slot.spark.scale.setScalar(1.1+k*5.4);
+        slot.spark.material.rotation=b.at*7.1+k*1.1;
+        slot.spark.material.color.setHex(b.water?0xe6f5ff:0xffd478);
+        slot.spark.material.opacity=(1-k)*.95;
+      }
+      const su=age/2.4;
+      slot.smoke.position.set(wx+su*.7,wy+.5+su*(b.water?7.2:5.4),wz);
+      slot.smoke.scale.set(1.6+Math.sqrt(su)*(b.water?3.6:5.6),1.8+Math.sqrt(su)*(b.water?6.8:5.4),1);
+      slot.smoke.material.rotation=su*1.6+b.at;
+      slot.smoke.material.color.setHex(b.water?0xdbeff5:0x36322f);
+      slot.smoke.material.opacity=Math.sin(Math.min(1,su*4)*Math.PI*.5)*(1-su)*(b.water?.76:.88);
+      if(slot.ring.visible){
+        const ru=age/.65;
+        slot.ring.position.set(wx,wy+.09,wz);
+        slot.ring.scale.setScalar(.6+ru*7.6);
+        slot.ringMat.opacity=(1-ru)*(1-ru)*.65;
+      }
+    }
+  };
+  update.dispose=()=>{
+    ringGeo.dispose();
+    for(const slot of slots){
+      scene.remove(slot.core,slot.fire,slot.spark,slot.smoke,slot.ring);
+      slot.core.material.dispose();slot.fire.material.dispose();slot.spark.material.dispose();slot.smoke.material.dispose();slot.ringMat.dispose();
+    }
+  };
+  return update;
+}
+
 export function breachRing(scene,ground){
   const geo=new T.RingGeometry(.4,1.1,32);geo.rotateX(-Math.PI/2);
   const mat=new T.MeshBasicMaterial({color:0xf3d7a0,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide});

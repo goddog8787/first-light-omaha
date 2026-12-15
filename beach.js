@@ -254,8 +254,14 @@ export function createBeach(container,onLoss){
     view.rotateZ(camera.roll??0);
     if(!spark.visible){
       const elapsed=state.time-state.flashAt;
+      const latestBlast=state.blasts?.at(-1);
+      const bAge=latestBlast?state.time-latestBlast.at:9;
       flare.intensity=0;
-      if(!camera.quiet&&elapsed>=0&&elapsed<.105&&!state.recover){
+      if(!camera.quiet&&bAge>=0&&bAge<.52&&!state.recover){
+        flare.color.setHex(0xff9a3c);flare.distance=32;
+        flare.position.set(-latestBlast.x,latestBlast.y+1.4,latestBlast.z);
+        flare.intensity=240*Math.exp(-bAge*6.5);
+      }else if(!camera.quiet&&elapsed>=0&&elapsed<.105&&!state.recover){
         flare.color.setHex(state.kit.color);flare.distance=3.6;
         view.localToWorld(flare.position.set(.16*(1-state.aim),-.11,-1.18));
         flare.intensity=(night?1.65:1.12)*Math.exp(-elapsed*33);

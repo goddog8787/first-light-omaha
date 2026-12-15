@@ -95,6 +95,8 @@
   #bearing{position:absolute;left:50%;top:10px;will-change:transform}
   #bearing b{position:absolute;display:block;width:108px;text-align:center;transform:translateX(-50%);font:700 13px/17px var(--code);letter-spacing:.05em;color:#fff}
   #bearing b:after{content:'';display:block;height:5px;margin-top:2px;background:repeating-linear-gradient(90deg,#fff 0px 1px,transparent 1px 18px)}
+  #compassThreats{position:absolute;inset:0;pointer-events:none}
+  #compassThreats i{position:absolute;top:2px;width:7px;height:7px;background:#ff5b42;border:1px solid #ffd5c2;transform:translateX(-50%) rotate(45deg);box-shadow:0 0 8px #ff5438;opacity:0}
   #heading{position:absolute;bottom:3px;width:9px;height:9px;background:var(--gold);transform:translateX(-50%) rotate(45deg);box-shadow:0 0 0 2px #121e22ab}
   .status{gap:13px;font:700 22px var(--display)}
   .status kbd{order:1}
@@ -105,6 +107,7 @@
   #hud[data-touch=false] #tips kbd{text-shadow:none}
   #frameMeter{top:calc(var(--top) + 40px);right:var(--right);left:auto;transform:none;font-size:12px}
   #hud[data-touch=false] #streakHud{top:calc(var(--top) + 64px)}
+  #hud[data-touch=false] #killFeed{top:calc(var(--top) + 92px)}
   #health{float:right;font:700 30px/.88 var(--display);margin-top:-4px}
   #health:before{content:'+';margin-right:6px;color:var(--gold)}
   .stress{width:clamp(164px,14vw,240px)}
@@ -114,6 +117,8 @@
   #hud[data-touch=false] #ammo{font:700 clamp(24px,3.4vh,36px)/1.12 var(--display);right:calc(var(--right) + 166px);bottom:calc(var(--bottom) + 7px);padding:2px 18px 4px 0;border-right:1px solid #fdfcfb88}
   #hud[data-touch=false] #ammoPips{right:calc(var(--right) + 184px);bottom:calc(var(--bottom) + 2px);width:84px}
   #hud[data-touch=false] #swapKit{right:calc(var(--right) + 184px);bottom:calc(var(--bottom) + 52px)}
+  #hud[data-touch=false] #fragHud{right:calc(var(--right) + 184px);bottom:calc(var(--bottom) + 82px)}
+  #hud[data-touch=false] #flareBadge{right:calc(var(--right) + 184px);bottom:calc(var(--bottom) + 114px)}
   #hud[data-touch=false] #skipBoat{right:var(--right);bottom:calc(var(--bottom) + 68px)}
   #tips{position:absolute;bottom:var(--bottom);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:16px;white-space:nowrap}
   #tips span{font:700 14px var(--display);text-transform:uppercase;letter-spacing:.04em}
@@ -124,7 +129,7 @@
   #hud[data-aim=true][data-kit=frost]:not([data-scope=true]) #focus{box-shadow:0 0 0 10px #121c1d52,0 0 0 11px #f0d7a89a,0 0 2px 12px #0c1415a8}
   #marker{background:#0e191ccc;border-left:2px solid var(--gold);padding:4px 7px}
   #marker span{color:var(--gold)}
-  @media(max-width:1170px){#tips span:nth-child(n+4){display:none}#hud[data-touch=false] #ammo{right:calc(var(--right) + 142px)}#hud[data-touch=false] #ammoPips,#hud[data-touch=false] #swapKit{right:calc(var(--right) + 160px)}#sectorStatus span{letter-spacing:.03em}#objective{font-size:16px}}
+  @media(max-width:1170px){#tips span:nth-child(n+4){display:none}#hud[data-touch=false] #ammo{right:calc(var(--right) + 142px)}#hud[data-touch=false] :is(#ammoPips,#swapKit,#fragHud,#flareBadge){right:calc(var(--right) + 160px)}#sectorStatus span{letter-spacing:.03em}#objective{font-size:16px}}
   @media(max-width:1010px){#tips{display:none}}
   @media(max-height:760px){
     #settings{padding:16px 24px}

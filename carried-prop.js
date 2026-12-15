@@ -255,7 +255,7 @@ export function createCarriedProp(view){
   const lampBeam=new T.Mesh(coneGeo,coneMat);lampBeam.renderOrder=4;signalLamp.add(lampBeam);
 
   const flicker=plume(holder,true),smoke=driftingSmoke(scene);
-  let lowered=0,signalRaise=0,current=null,custom=null,tip=0,size=0,previous=0;
+  let lowered=0,signalRaise=0,equipAnim=0,rapidHeat=0,current=null,custom=null,tip=0,size=0,previous=0;
   return {update(state,quiet){
     const armed=['wall','gate','head','quay','convoy'].includes(state.phase)&&state.recover===0;
     const elapsed=Math.min(.2,Math.max(0,state.time-previous));previous=state.time;
@@ -279,15 +279,16 @@ export function createCarriedProp(view){
     if(state.time<brassTime||state.recover||!armed||quiet){
       for(const c of casings)c.active=false;
       clipState.active=false;brassBatch.count=0;enBlocClip.visible=false;
-      if(state.time<brassTime)prevShots=state.shots;
+      if(state.time<brassTime){prevShots=state.shots;rapidHeat=0;}
     }
     brassTime=state.time;
     if(!armed){
-      prevShots=state.shots;
+      prevShots=state.shots;rapidHeat=0;
       smoke(state,holder,0,0,0,true);return;
     }
     const k=state.kit;
     if(current!==k||custom!==state.skin?.root){
+      if(current&&current!==k&&!quiet){equipAnim=1;rapidHeat=0;}
       current=k;
       if(custom)holder.remove(custom);
       custom=state.skin?.root;body.visible=!custom;
@@ -300,12 +301,15 @@ export function createCarriedProp(view){
       tip=custom?-.15-state.skin.span*.5:(frostGroup.visible?-.585:swiftGroup.visible?-.56:-.54)*k.length;
       size=custom?Math.max(.24,.35*state.skin.span):.205*k.length;
     }
+    equipAnim=quiet?0:equipAnim*Math.exp(-elapsed*10.5);
+    if(equipAnim<.004)equipAnim=0;
+    rapidHeat=quiet?0:rapidHeat*Math.exp(-elapsed*.95);
     const age=state.time-state.flashAt;
     const {kick,load,adjust,sway,bob}=handMotion(state,quiet);
     if(!scoped)flicker(age,0,custom?state.skin.glintY:0,tip-.029,size*(1.22-.32*state.aim),state.shots,quiet,k.color,state.aim);
     else flicker(-1,0,0,0,0,0,true,0,0);
     const heat=quiet||age>.14?0:Math.exp(-age*32);
-    metal.emissive.setHex(k.color);metal.emissiveIntensity=heat*.16;
+    metal.emissive.setHex(heat>.04?k.color:0xff7636);metal.emissiveIntensity=Math.max(heat*.16,rapidHeat*.07);
     glove.emissive.setHex(k.color);glove.emissiveIntensity=heat*.023;
 
     // Articulated bolt travel on shot, reload, Frost manual bolt cycle, or locked open on empty magazine.
@@ -331,6 +335,7 @@ export function createCarriedProp(view){
 
     // Spawn brass casing & Dawn en-bloc clip on shot.
     if(!quiet&&state.shots>prevShots){
+      rapidHeat=Math.min(1,rapidHeat+.24);
       view.updateMatrixWorld();holder.updateMatrixWorld();
       rxPos.set(.03,.015,-.07);holder.localToWorld(rxPos);
       camRight.set(1,0,0).transformDirection(view.matrixWorld);
@@ -375,11 +380,11 @@ export function createCarriedProp(view){
     lowered=quiet?Number(signaling):lowered+(Number(signaling)-lowered)*(1-Math.exp(-elapsed*11));
     const twist=kick*Math.sin(state.shots*2.39);
     holder.position.set(.255*(1-aim)+sway-.016*runCant+.009*twist-.037*load+.041*adjust,
-      -.244-.014*runCant-.115*lowered-.11*signalRaise+(custom?.123:frostGroup.visible?.171:.205)*aim-.068*load+.058*adjust+bob+.008*kick,
+      -.244-.014*runCant-.115*lowered-.11*signalRaise-.17*equipAnim*equipAnim+(custom?.123:frostGroup.visible?.171:.205)*aim-.068*load+.058*adjust+bob+.008*kick,
       -.46+.018*runCant+kick*.069+.039*load-.05*adjust);
-    holder.rotation.set(.075*(1-aim)-.048*runCant+kick*(.129-.079*aim)-.062*load+.102*adjust,
+    holder.rotation.set(.075*(1-aim)-.048*runCant+kick*(.129-.079*aim)-.062*load+.102*adjust-.34*equipAnim,
       .13*(1-aim)+.085*runCant+.12*load+.019*twist+.58*sway,
-      -.06*(1-aim)+.145*runCant-load*.59+.17*adjust+.054*twist+1.7*sway);
+      -.06*(1-aim)+.145*runCant-load*.59+.17*adjust+.054*twist+1.7*sway+.18*equipAnim);
     smoke(state,holder,tip,custom?state.skin.glintY:0,size,quiet||scoped);
   },
   dispose(){

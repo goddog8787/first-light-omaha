@@ -1,4 +1,4 @@
-import {plume,surfaceCloud,hitSparks,breachRing,bunkerBlasts,aimGlint} from './glints.js';
+import {plume,surfaceCloud,hitSparks,breachRing,bunkerBlasts,aimGlint,fragBlasts} from './glints.js';
 import {bunkers,bunkerStart,soldier} from './battlefield.js';
 import * as T from './vendor/three.module.min.js';
 import {setDressing} from './tripo-models.js';
@@ -6,6 +6,7 @@ import {mergeGeometries} from './vendor/addons/utils/BufferGeometryUtils.js';
 import {pier,gateZ,structures,sandbagRows,mooringPosts,deckHeight,wirePanels,wireSections,wire} from './harbor-layout.js';
 import {beachSurface} from './mission.js';
 import {ease} from './crossing.js';
+import {flight} from './airspace.js';
 
 function fabric() {
   const c=document.createElement('canvas');c.width=384;c.height=200;
@@ -372,6 +373,16 @@ export function createHarbor(scene) {
   }
   const contactCloud=surfaceCloud(scene),sparksFx=hitSparks(scene),ringFx=breachRing(scene,beachSurface);
   const blastsFx=bunkerBlasts(scene,bunkers,bunkerStart,beachSurface),glintFx=aimGlint(scene,soldier,beachSurface);
+  const fragFx=fragBlasts(scene);
+  const fragGeo=new T.SphereGeometry(.078,10,8);fragGeo.scale(.86,1.22,.86);
+  const fragMat=new T.MeshStandardMaterial({color:0x4b5642,roughness:.58,metalness:.36});
+  const fragSparkGeo=new T.SphereGeometry(.038,6,6);
+  const fragSparkMat=new T.MeshBasicMaterial({color:0xffcb74,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
+  const fragMeshes=Array.from({length:4},()=>{
+    const g=new T.Group(),body=new T.Mesh(fragGeo,fragMat),spark=new T.Mesh(fragSparkGeo,fragSparkMat);
+    spark.position.set(0,.10,0);g.add(body,spark);g.visible=false;scene.add(g);
+    return {g,body,spark};
+  });
   const bursts=Array.from({length:10},()=>plume(scene));
   // Tapered volumetric 3D tracer beams with strict near-camera clamping (no 1px near-plane line artifacts).
   const tracerAlphaPx=new Uint8Array(32*4);
@@ -385,7 +396,7 @@ export function createHarbor(scene) {
   tracerAlpha.magFilter=tracerAlpha.minFilter=T.LinearFilter;tracerAlpha.needsUpdate=true;
   const tracerGeo=new T.CylinderGeometry(.019,.004,1,6,1,true);
   const tracerMat=new T.MeshBasicMaterial({color:0xffffff,alphaMap:tracerAlpha,transparent:true,opacity:.92,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,side:T.DoubleSide});
-  const tracerPool=new T.InstancedMesh(tracerGeo,tracerMat,18);
+  const tracerPool=new T.InstancedMesh(tracerGeo,tracerMat,26);
   tracerPool.frustumCulled=false;tracerPool.count=0;tracerPool.renderOrder=3;
   tracerPool.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(tracerPool);
   const tObj=new T.Object3D(),tA=new T.Vector3(),tB=new T.Vector3(),tDir=new T.Vector3(),tEye=new T.Vector3(),tCol=new T.Color();
@@ -434,7 +445,19 @@ export function createHarbor(scene) {
       cloth.needsUpdate=true;flagGeo.computeVertexNormals();
     }
     const freshHit=s.hits.at(-1);
-    contactCloud(s);sparksFx(s);ringFx(s);blastsFx(s);glintFx(s);
+    contactCloud(s);sparksFx(s);ringFx(s);blastsFx(s);glintFx(s);fragFx(s);
+    const gList=s.grenades??[];
+    for(let i=0;i<fragMeshes.length;i++){
+      const m=fragMeshes[i],gr=gList[i];
+      if(!gr||s.time>=gr.detonateAt){m.g.visible=false;continue;}
+      m.g.visible=true;
+      const gAge=Math.max(0,s.time-gr.at),fuse=Math.max(0,gr.detonateAt-s.time);
+      m.g.position.set(-gr.x,gr.y+.05,gr.z);
+      m.body.rotation.set(gAge*11,gAge*7.5,gAge*5.2);
+      const pulse=fuse<.6?(.5+.5*Math.sin(s.time*34)):(.65+.35*Math.sin(s.time*16));
+      m.spark.visible=!s.reducedMotion&&pulse>.35;
+      m.spark.scale.setScalar(.7+.8*pulse);
+    }
     const mark=s.scenery;
     const latest=mark&&mark.at>(freshHit?.at??-1)?mark:freshHit;
     const hit=Number.isFinite(s.gateAt)&&s.time-s.gateAt<1.15?{at:s.gateAt,x:3.6,z:32,source:1}:latest;
@@ -474,12 +497,28 @@ export function createHarbor(scene) {
     }
     if(!s.reducedMotion){
       const pFlying=(s.playerTracers??[]).filter(p=>s.time-p.at>=0&&s.time-p.at<=p.duration);
-      for(let i=0;i<pFlying.length&&tCount<18;i++){
+      for(let i=0;i<pFlying.length&&tCount<22;i++){
         const p=pFlying[i],u=Math.min(1,(s.time-p.at)/p.duration);
         const u0=Math.max(.08,u-.34),u1=Math.min(1,u+.12);
         const ax=p.origin.x+(p.end.x-p.origin.x)*u0,ay=p.origin.y+(p.end.y-p.origin.y)*u0,az=p.origin.z+(p.end.z-p.origin.z)*u0;
         const bx=p.origin.x+(p.end.x-p.origin.x)*u1,by=p.origin.y+(p.end.y-p.origin.y)*u1,bz=p.origin.z+(p.end.z-p.origin.z)*u1;
         tCount=emitTracer(tCount,ax,ay,az,bx,by,bz,p.head?0xfff6cf:0xffe29e,1.15,1.15);
+      }
+      if(s.phase!=='won'){
+        const plane=flight(s.time);
+        for(let a=0;a<4&&tCount<26;a++){
+          const period=1.15+a*.27,phase=((s.time*.85+a*.41)%period)/period;
+          if(phase>.78)continue;
+          const cycle=Math.floor((s.time*.85+a*.41)/period);
+          const sx=-26+a*17,sz=42+(a%2)*4,sy=beachSurface(sx,sz)+1.6;
+          const tx=plane?plane.x+(a-1.5)*9:sx*1.15+Math.sin(cycle*3.7+a)*18;
+          const ty=plane?plane.y+Math.sin(cycle*5.1+a)*5:34+Math.cos(cycle*2.3+a)*8;
+          const tz=plane?plane.z+(a%2-.5)*7:-22-a*8;
+          const u1=Math.min(1,phase/.78),u0=Math.max(.06,u1-.16);
+          const ax=sx+(tx-sx)*u0,ay=sy+(ty-sy)*u0,az=sz+(tz-sz)*u0;
+          const bx=sx+(tx-sx)*u1,by=sy+(ty-sy)*u1,bz=sz+(tz-sz)*u1;
+          tCount=emitTracer(tCount,ax,ay,az,bx,by,bz,0xffb452,1.65,4.0);
+        }
       }
     }
     tracerPool.count=tCount;
@@ -488,5 +527,5 @@ export function createHarbor(scene) {
       tracerPool.instanceMatrix.needsUpdate=true;
       if(tracerPool.instanceColor)tracerPool.instanceColor.needsUpdate=true;
     }
-  },dispose(){contactCloud.dispose?.();sparksFx.dispose?.();blastsFx.dispose?.();glintFx.dispose?.();dressing.close();dustMat.dispose();grainGeo.dispose();wood.dispose();oak.dispose();grain.dispose();concrete.dispose();flagTex.dispose();tracerGeo.dispose();tracerMat.dispose();tracerAlpha.dispose();tracerPool.dispose();}};
+  },dispose(){contactCloud.dispose?.();sparksFx.dispose?.();blastsFx.dispose?.();glintFx.dispose?.();fragFx.dispose?.();fragGeo.dispose();fragMat.dispose();fragSparkGeo.dispose();fragSparkMat.dispose();for(const m of fragMeshes)scene.remove(m.g);dressing.close();dustMat.dispose();grainGeo.dispose();wood.dispose();oak.dispose();grain.dispose();concrete.dispose();flagTex.dispose();tracerGeo.dispose();tracerMat.dispose();tracerAlpha.dispose();tracerPool.dispose();}};
 }

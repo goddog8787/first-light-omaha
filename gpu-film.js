@@ -24,7 +24,7 @@ fn glow(@builtin(global_invocation_id) id:vec3u){
   textureStore(dst,vec2i(id.xy),vec4f(light/9.,1.));
 }`;
 const filmWGSL=`
-struct Params {size:vec2f,time:f32,night:f32,wet:f32,shock:f32,flash:f32,detail:f32,lowPulse:f32,hitPulse:f32,suppress:f32,aimFocus:f32,sunX:f32,sunY:f32,sunVis:f32,pad0:f32}
+struct Params {size:vec2f,time:f32,night:f32,wet:f32,shock:f32,flash:f32,detail:f32,lowPulse:f32,hitPulse:f32,suppress:f32,aimFocus:f32,sunX:f32,sunY:f32,sunVis:f32,blastPulse:f32}
 @group(0) @binding(0) var pic:texture_2d<f32>;
 @group(0) @binding(1) var glow:texture_2d<f32>;
 @group(0) @binding(2) var linearSampler:sampler;
@@ -55,7 +55,7 @@ fn haze(uv:vec2f)->vec3f{return textureSampleLevel(glow,linearSampler,uv,0.).rgb
     glint=m*(.38*pow(max(0.,dot(d/r,vec2f(-.52,-.85))),3.)-.055);
   }
   var c=readColor(uv);
-  let jolt=max(p.shock,p.hitPulse*.85);
+  let jolt=max(p.shock,max(p.hitPulse*.85,p.blastPulse*.72));
   if(jolt>.017){
     let push=st*(.00055+.0031*jolt);
     let ghost=(readColor(uv+push)+readColor(uv-push*.72))*.5;
@@ -70,15 +70,15 @@ fn haze(uv:vec2f)->vec3f{return textureSampleLevel(glow,linearSampler,uv,0.).rgb
   let heat=smoothstep(.19,.58,c.r-c.b)*smoothstep(.62,.99,c.r);
   c=mix(vec3f(l),c,clamp(.72+.14*p.night-.26*p.shock-.16*p.suppress-.12*p.hitPulse+.22*heat,.2,1.));
   let key=clamp(c,vec3f(0.),vec3f(1.));
-  c=mix(c,key*key*(3.-2.*key),.155);
+  c=mix(c,key*key*(vec3f(3.)-vec3f(2.)*key),.155);
   let chromaL=dot(c,vec3f(.24,.67,.09));
   c=mix(vec3f(chromaL),c,1.11);
-  c=(c-.335)*mix(1.14,1.04,p.night)+mix(.35,.363,p.night);
+  c=(c-vec3f(.335))*mix(1.14,1.04,p.night)+vec3f(mix(.35,.363,p.night));
   c+=mix(vec3f(.012,.034,.039),vec3f(.032,.021,-.011),smoothstep(.12,.76,l));
-  c+=p.night*vec3f(.012,.022,.033)+glint+p.flash*vec3f(.135,.101,.058);
+  c+=p.night*vec3f(.012,.022,.033)+vec3f(glint)+p.flash*vec3f(.135,.101,.058);
   let t=vec2f(6.)/p.size;
   let bloom=(haze(uv)*2.+haze(uv+t)+haze(uv-t)+haze(uv+vec2f(-t.x,t.y))+haze(uv+vec2f(t.x,-t.y)))/6.;
-  c+=bloom*(1.-clamp(c,vec3f(0.),vec3f(1.)))*(.35+.28*p.night);
+  c+=bloom*(vec3f(1.)-clamp(c,vec3f(0.),vec3f(1.)))*(.35+.28*p.night);
   if(p.sunVis>.01){
     let toSun=vec2f(p.sunX,p.sunY)-uv;
     let sunDist=length(toSun*vec2f(p.size.x/max(1.,p.size.y),1.));
@@ -92,7 +92,7 @@ fn haze(uv:vec2f)->vec3f{return textureSampleLevel(glow,linearSampler,uv,0.).rgb
     }
     let rayTint=mix(vec3f(1.,.80,.50),vec3f(.56,.74,1.),p.night);
     let halo=exp(-sunDist*sunDist*6.5)*.16;
-    c+=(shaft*.062+halo)*rayTint*p.sunVis*(1.-p.night*.42)*(1.-clamp(c,vec3f(0.),vec3f(1.))*.55);
+    c+=(shaft*.062+vec3f(halo))*rayTint*p.sunVis*(1.-p.night*.42)*(vec3f(1.)-clamp(c,vec3f(0.),vec3f(1.))*.55);
   }
   if(p.lowPulse>.01){
     c=mix(c,c*vec3f(1.12,.72,.68),smoothstep(.45,1.85,edge)*p.lowPulse*.40);
@@ -100,8 +100,11 @@ fn haze(uv:vec2f)->vec3f{return textureSampleLevel(glow,linearSampler,uv,0.).rgb
   if(p.hitPulse>.01){
     c=mix(c,c*vec3f(1.26,.58,.52),smoothstep(.26,1.62,edge)*p.hitPulse*.52);
   }
+  if(p.blastPulse>.01){
+    c+=vec3f(.14,.09,.035)*p.blastPulse*(1.-edge*.32);
+  }
   c*=1.-smoothstep(.1,2.12,edge)*(.32-.11*p.night+.15*p.shock+.22*p.suppress+.12*p.aimFocus);
-  c+=(noise(pos.xy+floor(p.time*22.)*vec2f(3.87,17.18))-.5)*(.028+.014*p.shock);
+  c+=vec3f((noise(pos.xy+floor(p.time*22.)*vec2f(3.87,17.18))-.5)*(.028+.014*p.shock));
   c=min(c*1.012,vec3f(1.));
   return vec4f(max(c,vec3f(.013,.019,.021)),1.);
 }`;
@@ -178,7 +181,9 @@ export function gpuFilm(container,source){
       const nmAge=s.time-(s.lastNearMissAt??-10);
       const suppress=(!calm&&nmAge>=0&&nmAge<.72)?Math.pow(1-nmAge/.72,1.6):0;
       const aimFocus=s.aim??0;
-      params.set([w,h,calm?0:s.time,+!!s.night,calm?0:b.wet,calm?0:b.shock,calm?0:b.flash,quality==='auto'?.12:.22,low,hitPulse,suppress,aimFocus,sunScreen?sunScreen.x:.5,sunScreen?sunScreen.yGPU:.5,(!calm&&sunScreen)?sunScreen.vis:0,0]);
+      const lb=s.blasts?.at(-1),bAge=lb?s.time-lb.at:9;
+      const blastPulse=(!calm&&bAge>=0&&bAge<.42)?Math.pow(1-bAge/.42,1.5):0;
+      params.set([w,h,calm?0:s.time,+!!s.night,calm?0:b.wet,calm?0:b.shock,calm?0:b.flash,quality==='auto'?.12:.22,low,hitPulse,suppress,aimFocus,sunScreen?sunScreen.x:.5,sunScreen?sunScreen.yGPU:.5,(!calm&&sunScreen)?sunScreen.vis:0,blastPulse]);
       const q=device.queue;
       q.writeBuffer(buffer,0,params);
       q.copyExternalImageToTexture({source},{texture:input},[w,h]);

@@ -404,6 +404,41 @@ export function crossingAudio(ctx,noise){
       impact(now,0,.85,false);
       ring(now+.02,0,[[48,1.25,.24],[72,.82,.15]]);
     },
+    fragThrow(){
+      const now=ctx.currentTime;
+      ring(now,.16,[[3400,.045,.045],[5100,.03,.025]]);
+      texture(now+.03,.12,.18,620,1650,.11,.9,.04);
+    },
+    fragBounce(pan=0,d=8){
+      const now=ctx.currentTime,lv=.18/(1+.08*d);
+      ring(now,pan,[[920,.055,lv],[1740,.04,lv*.6]]);
+      texture(now,pan,.06,1200,380,lv*.8,1.1,.003);
+    },
+    fragBoom(pan=0,d=10,water=false){
+      const now=ctx.currentTime;
+      thump(now,pan,52,16,.38,Math.min(.62,.95/(1+.04*d)));
+      impact(now,pan,Math.min(1,1.35/(1+.05*d)),water);
+      if(d<12)ring(now+.02,0,[[1920,.45,.032]]);
+    },
+    equipWeapon(id='dawn'){
+      const now=ctx.currentTime;
+      if(id==='frost')ring(now+.04,.12,[[1180,.055,.045],[2240,.04,.025]]);
+      else if(id==='swift')ring(now+.04,.12,[[1680,.04,.045],[2900,.03,.024]]);
+      else{knock(now,.14);texture(now+.02,.12,.11,720,380,.055,1.2,.015);}
+    },
+    adsCloth(inAim=true){
+      const now=ctx.currentTime;
+      texture(now,.08,.11,inAim?920:640,inAim?480:360,.045,1.1,.02);
+    },
+    breathHold(){
+      texture(ctx.currentTime,0,.42,420,860,.042,1.3,.14);
+    },
+    multiKill(n=2){
+      const now=ctx.currentTime;
+      const tones=[[587.33,.28,.065],[880,.32,.055],[1174.66,.38,.045]];
+      if(n>=3)tones.push([1760,.36,.032]);
+      ring(now,0,tones);
+    },
     lampClick(pulseOn=true,lockFraction=0){
       const now=ctx.currentTime;
       ring(now,-.08,[[pulseOn?1420:1120,.03,.03],[480+360*lockFraction,.09,.018]]);

@@ -84,7 +84,9 @@ function aimAt(s,id,head){
     'spk_ellis','spk_squad','spk_coxswain','spk_harbor','spk_log',
     'music','toastHeadshot','toastBunker','toastBrace','toastFlareReady','toastBoost',
     'commsLogTitle','noCommsYet','headshotsLabel','accuracyLabel','bunkersLabel',
-    'gradeLabel','gradeS','gradeA','gradeB','gradeC','quickModeHint'
+    'gradeLabel','gradeS','gradeA','gradeB','gradeC','quickModeHint',
+    'frag','fragControl','fragOut','multiKill','doubleKill','tripleKill',
+    'kfHeadshot','kfKill','kfBunker','kfFrag','kfAlly','scopeBreathOn','scopeBreathHint'
   ];
   for(const key of newKeys){
     const en=getText('en',key),zh=getText('zh',key);
@@ -142,6 +144,15 @@ function aimAt(s,id,head){
   audio.countdownTick(2);
   audio.signal('leadReply');
   audio.signal('harborSafe');
+  audio.fragThrow();
+  audio.fragBounce(.2,8);
+  audio.fragBoom(-.3,12,false);
+  audio.fragBoom(.1,10,true);
+  audio.equipWeapon('frost');
+  audio.adsCloth(true);
+  audio.adsCloth(false);
+  audio.breathHold();
+  audio.multiKill(3);
   audio.setMusic(false);
   audio.mute();
   audio.unmute();
@@ -253,4 +264,70 @@ function aimAt(s,id,head){
   assert.equal(flanker.projectiles.length,0,'Casemate must not fire sideways through concrete walls');
 }
 
-console.log('Polish telemetry, spread dispersion, bunkers/nearMiss, bunker arcs, bilingual speechMeta, WebAudio, and Quick Assault passed.');
+// 7. Mk II frag grenade physics, ground bounce, AoE kills, bunker clearance, and restock
+{
+  const {objective}=await import('../mission.js');
+  const {configureAssault,scoreAssaultKill,scoreFragMulti}=await import('../skirmish.js');
+
+  const aim0=aimAt(Object.assign(createMission(false,'dawn'),{phase:'wall',time:40,x:0,z:12}),2,false);
+  const s=Object.assign(createMission(false,'dawn'),{
+    phase:'wall',time:40,x:0,z:12,nextSupport:Infinity,nextVolley:Infinity,nextBurst:Infinity
+  });
+  assert.equal(s.frags,2);
+  const throwEvents=step(s,1/60,{...idle,frag:true,yaw:aim0.yaw,pitch:aim0.pitch});
+  assert.ok(throwEvents.includes('fragThrow'));
+  assert.equal(s.frags,1);
+  assert.equal(s.grenades.length,1);
+
+  let bounced=false,boomed=false;
+  for(let i=0;i<130&&!boomed;i++){
+    const ev=step(s,1/60,idle);
+    if(ev.includes('fragBounce'))bounced=true;
+    if(ev.includes('fragBoom'))boomed=true;
+  }
+  assert.equal(bounced,true,'Frag grenade must bounce on beach surface');
+  assert.equal(boomed,true,'Frag grenade must detonate after 1.55s fuse');
+  assert.equal(s.grenades.length,0);
+  assert.equal(s.blasts.length,1);
+
+  // Detonation within blast radius eliminates nearby active bunker gunner and nearby foot soldier
+  const bState=Object.assign(createMission(false,'dawn'),{
+    time:55,phase:'head',x:bunkers[0].x,z:bunkers[0].z-14,nextSupport:Infinity,nextVolley:Infinity,nextBurst:Infinity,gateAt:45
+  });
+  const throwB=step(bState,1/60,{...idle,frag:true,yaw:0,pitch:-.05});
+  assert.ok(throwB.includes('fragThrow'));
+  const saw=new Set();
+  for(let i=0;i<130;i++){
+    for(const e of step(bState,1/60,idle))saw.add(e);
+    if(saw.has('fragBoom'))break;
+  }
+  assert.ok(saw.has('fragBoom'));
+  assert.ok(saw.has('fragKill'),'Frag blast near bunker should clear defenders');
+  assert.ok(saw.has('bunkerCleared'),'Frag blast near casemate should silence bunker gunner');
+  assert.equal(bState.bunkersCleared,1);
+
+  // Sherman resupply waypoint grants +1 frag
+  const supply=Object.assign(createMission(false,'dawn'),{
+    phase:'wall',time:40,waypoint:1,frags:1,supplied:false,nextSupport:Infinity,nextVolley:Infinity,nextBurst:Infinity
+  });
+  const wreck=objective(supply);
+  assert.equal(wreck.label,'wreckName');
+  supply.x=wreck.x;supply.z=wreck.z;
+  const supEv=step(supply,1/60,idle);
+  assert.ok(supEv.includes('resupply'));
+  assert.equal(supply.supplied,true);
+  assert.equal(supply.frags,2);
+
+  // Assault mode starts with 3 frags, restocks below 3 every 4 kills, and scores multi-kills
+  const a=configureAssault(createMission(false,'dawn'));
+  assert.equal(a.frags,3);
+  a.frags=1;
+  for(let i=0;i<3;i++)assert.equal(scoreAssaultKill(a,{head:false}).grantedFrag,false);
+  const k4=scoreAssaultKill(a,{head:true});
+  assert.equal(k4.grantedFrag,true);
+  assert.equal(a.frags,2);
+  const mk=scoreFragMulti(a,2);
+  assert.ok(mk.pts>300&&mk.count===2);
+}
+
+console.log('Polish telemetry, spread dispersion, bunkers/nearMiss, bunker arcs, bilingual speechMeta, WebAudio, frag grenades, and Quick Assault passed.');

@@ -20,11 +20,13 @@ function imageMap(name,color=false,mirror=false,onLoad=null){
 }
 const atmosphere=`
   uniform sampler2D cloudMap;
-  uniform vec3 sunDir;uniform float moonlit;uniform float cloudReady;uniform float dawnProgress;
+  uniform vec3 sunDir;uniform float moonlit;uniform float cloudReady;uniform float dawnProgress;uniform float clock;
   vec3 cloudLight(vec3 d){
     float h=max(.0,d.y);
-    vec2 uv=d.xz/(1.+h)*.49+.5;
+    vec2 uv=d.xz/(1.+h)*.49+.5+vec2(clock*.0018,clock*.0006);
     vec3 sampled=texture2D(cloudMap,uv).rgb;
+    vec3 upper=texture2D(cloudMap,uv*1.45-vec2(clock*.0011,.17)).rgb;
+    sampled=mix(sampled,upper,.28);
     float bands=sin(d.x*7.+d.z*5.)*cos(d.z*9.-d.x*4.)*.5+.5;
     vec3 fallbackSky=mix(vec3(.62,.68,.73),vec3(.28,.36,.44),smoothstep(.0,.75,h))+vec3(.04,.045,.05)*bands*(1.-smoothstep(.0,.5,h));
     vec3 sky=mix(fallbackSky,sampled,step(.5,cloudReady)*step(.001,dot(sampled,vec3(1.))));
@@ -36,7 +38,7 @@ const atmosphere=`
       return sky*vec3(.101,.157,.26)*lunarLift+vec3(.44,.61,.87)*(.42*bloom+1.65*core)*lunarLift;
     }
     float haze=(1.-smoothstep(.015,.43,h))*(1.-smoothstep(.0,.56,1.-facing));
-    sky=mix(sky,vec3(.95,.75,.52),mix(.30,.54,dawnProgress)*haze);
+    sky=mix(sky,vec3(.95,.75,.52),mix(.34,.60,dawnProgress)*haze);
     vec3 solar=mix(vec3(1.,.676,.38),vec3(1.,.78,.46),dawnProgress);
     vec3 skyTint=mix(vec3(.67,.75,.83),vec3(.78,.81,.83),dawnProgress);
     return sky*skyTint+solar*(.238*pow(facing,9.)+1.65*bloom+16.*core);
@@ -117,7 +119,7 @@ export function buildCoast(scene,ready){
     Object.assign(shader.uniforms,shared);
     shader.vertexShader='varying vec3 beachPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nbeachPos=(modelMatrix*vec4(position,1.)).xyz;');
-    shader.fragmentShader='varying vec3 beachPos; uniform sampler2D field;uniform float clock;\n'+atmosphere+shader.fragmentShader;
+    shader.fragmentShader='varying vec3 beachPos; uniform sampler2D field;\n'+atmosphere+shader.fragmentShader;
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
       vec2 bp=beachPos.xz;
       float basin=texture2D(field,bp*.026).r*.63+texture2D(field,bp*.073+vec2(.32,.11)).r*.37;
@@ -192,7 +194,7 @@ export function buildCoast(scene,ready){
       wp.y=max(wp.y,rock+.035);
       gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
     }`,
-    fragmentShader:`varying float waterDepth;varying vec3 wp;varying vec2 slope;uniform float clock;uniform vec3 wader;uniform sampler2D field;uniform vec4 launches[7],hullTilt[10];
+    fragmentShader:`varying float waterDepth;varying vec3 wp;varying vec2 slope;uniform vec3 wader;uniform sampler2D field;uniform vec4 launches[7],hullTilt[10];
     uniform vec4 arriving[3];uniform vec4 lanterns[3];uniform int boatCount;uniform sampler2D foamMap;
     ${atmosphere}
     bool inHull(float side,float aft,vec4 tilt){
@@ -239,8 +241,8 @@ export function buildCoast(scene,ready){
       float sheen=pow(halfway,44.)*(.26+.56*grazing);
       vec3 spec=mix(vec3(1.,.71,.43),vec3(.52,.75,1.),moonlit);
       col+=spec*(glint*(1.18+2.2*fade)+sheen*.46);
-      float scatter=transmission*smoothstep(.015,.35,local.y+detail.y);
-      col+=vec3(.065,.23,.195)*scatter;
+      float scatter=transmission*smoothstep(.01,.32,local.y+detail.y+crest*.12);
+      col+=vec3(.085,.31,.255)*scatter*(1.+.45*grazing);
       float hullShade=0.,wake=0.,silhouette=0.;
       vec2 offset=eye.xz*clamp(1.24/max(.05,eye.y),0.,9.)+ripple*3.;
       if(abs(p.x)<52.&&p.y> -85.)for(int i=0;i<7;i++){
@@ -508,10 +510,14 @@ function makeFragments(scene,texture){
 function makeShips(scene){
   const anchorList=[[-124,-221,.85],[94,-188,.62],[-44,-243,.55],[172,-206,.83]];
   const mat=new T.MeshLambertMaterial({color:0x657479});
-  const geometry=new T.BoxGeometry(),ships=new T.InstancedMesh(geometry,mat,20);
+  const geometry=new T.BoxGeometry(),ships=new T.InstancedMesh(geometry,mat,36);
   const piece=new T.Object3D();let slot=0;
   for(const [x,z,scale] of anchorList){
-    const parts=[ [0,.62,0,15,1.15,2.6],[.7,1.52,0,6,.85,2],[-1.5,2.14,0,2.6,.66,1.65],[.5,2.47,.1,.8,1.25,.7],[-4,2.27,0,.09,3.6,.09] ];
+    const parts=[
+      [0,.62,0,15,1.15,2.6],[.7,1.52,0,6,.85,2],[-1.5,2.14,0,2.6,.66,1.65],
+      [.5,2.47,.1,.8,1.25,.7],[-4,2.27,0,.09,3.6,.09],
+      [2.1,2.32,0,.72,1.15,.65],[-4.6,1.38,0,1.55,.58,1.15],[4.5,1.36,0,1.45,.56,1.1],[-4,3.65,0,.14,.14,1.35]
+    ];
     for(const [ox,oy,oz,w,h,d] of parts){
       piece.position.set(x+ox*scale,oy*scale,z+oz*scale);piece.scale.set(w*scale,h*scale,d*scale);piece.updateMatrix();ships.setMatrixAt(slot++,piece.matrix);
     }
@@ -535,11 +541,13 @@ function makeShips(scene){
     flashPixels.set([255,220,150,Math.round(k*255)],i*4);
   }
   const flashTex=new T.DataTexture(flashPixels,32,32);flashTex.magFilter=flashTex.minFilter=T.LinearFilter;flashTex.needsUpdate=true;
-  const broadsides=[0,2].map(idx=>{
+  const broadsides=[0,2].flatMap(idx=>{
     const [x,z,scale]=anchorList[idx];
-    const sp=new T.Sprite(new T.SpriteMaterial({map:flashTex,color:0xffb862,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
-    sp.position.set(x,2.6*scale,z+2.2*scale);sp.scale.set(16,11,1);sp.visible=false;scene.add(sp);
-    return {sp,idx};
+    return [-3.8,3.6].map((ox,muzzle)=>{
+      const sp=new T.Sprite(new T.SpriteMaterial({map:flashTex,color:0xffbe6b,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
+      sp.position.set(x+ox*scale,2.65*scale,z+2.3*scale);sp.scale.set(18,12,1);sp.visible=false;scene.add(sp);
+      return {sp,idx,muzzle};
+    });
   });
 
   const baseHeights=[41,44,47,39];
@@ -560,14 +568,15 @@ function makeShips(scene){
       balloons.instanceMatrix.needsUpdate=true;
       tetherGeo.attributes.position.needsUpdate=true;
       const h=horizon(t);
-      const active=!quiet&&h.age>=0&&h.age<.26;
-      const pick=Math.abs(h.n)%2;
-      broadsides.forEach((b,k)=>{
-        b.sp.visible=active&&k===pick;
+      const active=!quiet&&h.age>=0&&h.age<.30;
+      const pickIdx=(Math.abs(h.n)%2)*2;
+      broadsides.forEach(b=>{
+        const muzzleAge=h.age-b.muzzle*.045;
+        b.sp.visible=active&&b.idx===pickIdx&&muzzleAge>=0;
         if(b.sp.visible){
-          const fade=Math.exp(-h.age*14);
-          b.sp.material.opacity=fade*(night?1.15:.85);
-          const s=12+h.age*34;b.sp.scale.set(s*1.35,s*.95,1);
+          const fade=Math.exp(-muzzleAge*14);
+          b.sp.material.opacity=fade*(night?1.25:.92);
+          const s=13+muzzleAge*38;b.sp.scale.set(s*1.45,s*1.05,1);
         }
       });
     },

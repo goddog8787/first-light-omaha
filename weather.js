@@ -371,20 +371,74 @@ export function createWeather(scene,cloud){
           }
         }
       }
-      // Ballistic blast clods & water plumes from detonated Mk II frags and naval barrage shells.
+      // Draw only recorded positions. The wake thins and breaks up as it cools.
+      if(!calm)for(const g of s.grenades??[]){
+        const tail=g.tail;
+        if(!tail)continue;
+        for(let i=tail.length-1;i>=0;i-=thin?2:1){
+          const p=tail[i],u=(t-p.at)/.26;
+          if(u>=1)break;
+          const size=.13+.26*u;
+          puff(p.x+.06*u*u,p.y+.06+.13*u,p.z,size,size,i,
+            1,.78+.16*u,.44+.46*u,(1-u)*.67,0);
+        }
+        puff(g.x,g.y+.09,g.z,.33,.33,0,1,.60,.19,.58,1);
+        const c=g.contact;
+        if(c&&t-c.at<.36){
+          const u=(t-c.at)/.36;
+          puff(c.x,c.y+.13*u,c.z,.35+1.1*u,.16+.42*u,0,
+            c.water?.85:.68,c.water?.94:.53,c.water?1:.33,(1-u)*.8,0);
+        }
+      }
+      // Uneven ground skirt, then separated curls of dust or returning foam.
+      // Reuse the existing batch and trade particles for detail under load.
       for(const b of s.blasts??[]){
         const age=t-b.at,life=b.heavy?2.1:1.45,sc=b.heavy?1.65:1;
         if(age<0||age>life)continue;
         const lifeFade=1-age/life,by0=b.y??ground(b.x,b.z);
-        const cnt=thin?8:lean?12:b.heavy?(ultra?36:22):(ultra?24:14);
+        const lobes=thin||calm?3:lean?5:ultra?11:8;
+        for(let i=0;i<lobes;i++){
+          const seed=i*2.39996+b.at,offset=hash(i+b.at),u=(age-.085*offset)/life;
+          if(u<=0)continue;
+          const rise=Math.min(1,u*15),fade=rise*(1-u)**1.45;
+          const r=(.14+(.75+offset)*Math.sqrt(u)*(i%2?2:3.55))*sc;
+          const x=b.x+r*Math.cos(seed)+u*u*1.28,z=b.z+r*Math.sin(seed);
+          if(b.water){
+            const h=(.24+(1.9+offset*3.15)*Math.sin(Math.min(1,u*1.23)*Math.PI)**.78)*sc;
+            const width=(.84+offset*.51+u*1.84)*sc,tilt=-.38*Math.cos(seed);
+            const px=b.x+(x-b.x)*.62,pz=b.z+(z-b.z)*.62;
+            puff(px,by0+h*.42,pz,width,h*1.19,tilt,
+              .81*dim,.92*dim,dim,.91*fade,3.2+i*.067);
+            if(!lean&&!calm){
+              puff(px-.38*tilt,by0+h*.85,pz,width*.86,width*.89,seed,
+                .91*dim,.96*dim,dim,.88*fade,3.5+i*.046);
+              puff(x,by0+.14,z,width*1.45,.26+u*.62,0,.84*dim,.96*dim,dim,.95*fade,0);
+            }
+          }else{
+            const h=(i%2?.38+u*(2+offset*3):.18+u*.57)*sc;
+            const w=(.56+Math.sqrt(u)*(2.25+offset))*sc,hot=calm?0:Math.max(0,1-4*u);
+            const shade=(i%2?.21:.46)*dim+offset*.12;
+            puff(x,by0+h,z,w,w*(i%2?1.3:.58),seed+u*1.15,
+              shade+.56*hot,shade*.87+.14*hot,shade*.71,.92*fade,3+i*.053);
+          }
+        }
+        if(calm)continue;
+        if(b.water&&!lean)for(let i=0;i<(ultra?60:32);i++){
+          const d=drops[i],v=age-d.delay,h=(d.v*v-6.8*v*v)*sc;
+          if(v<0||h<0)continue;
+          puff(b.x+d.dx*v*sc,by0+h,b.z+d.dz*v*sc,.054*sc,.115*sc,-d.dx*.18,.9*dim,.96*dim,dim,lifeFade,2);
+        }
+        const cnt=thin?5:lean?9:b.heavy?(ultra?36:22):(ultra?24:14);
         for(let i=0;i<cnt;i++){
           const ang=i*2.39996+b.at*5,hSpeed=(2.2+(i%5)*1.15)*sc,v0=(5.8+(i%4)*1.5)*sc;
           const cx=b.x+Math.cos(ang)*hSpeed*age,cz=b.z+Math.sin(ang)*hSpeed*age;
           const cy=by0+v0*age-4.9*age*age;
           if(cy<by0)continue;
-          const c=b.water?(.86+.08*(i%2)):(.28+.18*(i%3));
-          puff(cx,cy,cz,(b.water?.38:.24)*sc,(b.water?.52:.26)*sc,age*8+i,
-            c*dim,c*(b.water?.96:.78)*dim,c*(b.water?1.04:.62)*dim,lifeFade*(b.water?.68:.78),b.water?0:2);
+          const c=b.water?(.86+.08*(i%2)):(.22+.14*(i%3));
+          const spark=!b.water&&i%3===1&&age<.61;
+          const w=(b.water?.18:spark?.078:.135)*sc;
+          puff(cx,cy,cz,w,w*(spark?4.1:b.water?1.95:1.42),spark?-.7*Math.cos(ang):age*8+i,
+            spark?1:c*dim,spark?.73:c*(b.water?.96:.78)*dim,spark?.28:c*(b.water?1.04:.62)*dim,lifeFade*.93,b.water?0:2);
         }
       }
     }

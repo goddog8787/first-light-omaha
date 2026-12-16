@@ -176,7 +176,7 @@ export function crossingAudio(ctx,noise){
       const n=Math.floor(gait.steps),land=gait.landAt>landAt&&t-gait.landAt<.15;
       if(land||n>foot){
         const side=land?0:n%2?.17:-.17,material=gait.surface;
-        const level=land?1+.56*gait.weight:.48+.54*speed;
+        const level=land?1+.56*gait.weight:.48+.54*speed+.14*speed*(scene.sprint??0);
         const variation=1+.09*Math.sin(n*4.51+t);
         texture(now,side,.23,(material==='wood'?212:142)*variation,74,.37*level);
         if(material==='water'){
@@ -189,6 +189,7 @@ export function crossingAudio(ctx,noise){
           const sand=material==='sand';
           texture(now+.026,side,sand?.31:.22,(sand?1270:1860)*variation,390,.19*level,.82,.028);
         }
+        if(!land&&scene.sprint>.3)texture(now+.048,-side,.16,840*variation,440,.069*scene.sprint*speed,.96,.027);
         if(land)texture(now+.035,0,.31,126,54,.46*level);
       }
       foot=n;landAt=gait.landAt;
@@ -448,6 +449,9 @@ export function crossingAudio(ctx,noise){
       const now=ctx.currentTime,arrival=now+Math.min(.31,d/340);
       thump(arrival,pan,52,16,.38,Math.min(.62,.95/(1+.04*d)));
       impact(now,pan,{age:0,at:now,distance:d,power:Math.min(1,1.35/(1+.05*d)),water,size:.88});
+      const falloff=.13/(1+.075*d);
+      texture(arrival+.23,pan*.77,water?.78:.45,water?2130:1170,560,falloff,.84,.064);
+      texture(arrival+.41,-pan*.44,water?.54:.33,water?1680:720,380,falloff*.62,.94,.043);
       if(d<12)ring(arrival+.02,0,[[1920,.45,.032]]);
     },
     equipWeapon(id='dawn'){

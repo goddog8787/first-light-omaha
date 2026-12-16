@@ -433,3 +433,27 @@ dd{margin:0;color:var(--muted)}select{background:#253831;padding:5px 7px;color:v
 .objList span{font:800 13px ui-monospace,Consolas,monospace;color:var(--gold);padding-top:1px}
 .objList h4{margin:0 0 2px;font-size:14px;color:#f0e6cc}
 .objList p{margin:0;font-size:12px;color:var(--sub);line-height:1.4}
+
+/* The runner stays attached to the joystick through layout edits. */
+#layoutEditor #runGate{display:none}
+#runGate{
+  position:absolute;left:50%;bottom:calc(50% + var(--gate,68%));translate:-50% 0;
+  width:42px;height:42px;border-radius:50%;padding:0;display:grid;place-items:center;
+  background:radial-gradient(ellipse,#16262da6,#111b2266);color:#fff6de;border:1px solid #fff4cd8c;
+  text-shadow:var(--hud-glow);opacity:.64;pointer-events:none;touch-action:none;
+  transition:opacity .12s,background-color .12s,box-shadow .12s;
+}
+#runGate[hidden]{display:none}
+#runGate svg{width:25px;filter:drop-shadow(0 1px 2px #0d1518)}
+#runGate span{position:absolute;bottom:calc(100% + 3px);font:700 11px/1.35 system-ui;white-space:nowrap;opacity:0}
+#runGate:after{content:"";position:absolute;top:calc(100% + 6px);width:10px;height:10px;transform:rotate(45deg);border:solid currentColor;border-width:2px 0 0 2px}
+#runGate .padlock,#stick:is([data-run=locked],[data-run=armed]) .runner{display:none}
+#stick:not([data-run=idle]) #runGate,#stick:not([data-run=idle]) #runGate span{opacity:1}
+#stick:is([data-run=running],[data-run=locked],[data-run=armed]) #runGate{border-color:#ffd286;background-color:#835624;color:#ffe1a3;box-shadow:0 0 13px #ffc26059}
+#stick:is([data-run=locked],[data-run=armed]) #runGate .padlock{display:block}
+#stick:is([data-run=locked],[data-run=armed]) #runGate{background:#ffc66f;color:#19232a}
+#stick:is([data-run=locked],[data-run=armed]) #runGate span{color:#ffe7af}
+#stick[data-run=locked] #runGate{pointer-events:auto}
+#stick[data-run=locked] #runGate:after{display:none}
+#hud[data-touch=true] #stick:is([data-run=locked],[data-run=armed],[data-run=running]) i{background:#ffc46e92;border-color:#ffdf9a}
+@media(max-height:340px){#runGate{height:36px;width:36px}}

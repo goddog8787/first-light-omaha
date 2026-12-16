@@ -46,6 +46,7 @@ export function createHarbor(scene) {
     stone:standard('#aaafa1',.92,0,concrete),iron:standard('#424b48',.57,.48),
     rust:standard('#837054',.77,.30,concrete),blue:standard('#596e71',.71,.28),
     canvas:standard('#a49674',.98,0,concrete),rope:standard('#9f8c68',.98),dark:standard('#262f2c',.91),roof:standard('#67797a',.59,.43),
+    vermilion:standard('#bb5025',.86),linen:standard('#e1d6b9',.93),
     lamp:new T.MeshBasicMaterial({color:'#ffcf85'}),side:standard('#bfc2b0',.75,0,concrete)
   };
   const masonry={value:0};
@@ -185,6 +186,59 @@ export function createHarbor(scene) {
     prev.set(side,[x,D+.67,z]);
   }
   collar.dispose();ring.dispose();
+  // Four alternating cork and canvas sections, lashed to the seaward posts.
+  // Each material is merged once with the rest of the static pier.
+  const segment=new T.TorusGeometry(.367,.092,8,9,1.22);
+  const band=new T.TorusGeometry(.367,.096,8,4,Math.PI/2-1.22);
+  const cord=new T.TorusGeometry(.493,.014,5,36);
+  for(const {x,z,side} of mooringPosts){
+    if(!(side<0&&(z===-17||z===6)||side>0&&z===-6))continue;
+    const hook=x+side*.235,y=D+.56;
+    cylinder(mats.iron,x,D+.96,z,.042,.51);
+    beam(mats.iron,[x,D+1.16,z],[hook,D+1.16,z],.038);
+    for(const sign of [-1,1])beam(mats.rope,[hook,D+1.18,z],[hook,y+.29,z+sign*.22],.016);
+    for(let k=0;k<4;k++){
+      const a=k*Math.PI*.5+.16;
+      put(segment,mats.vermilion,coord(hook,y,z),[1,1,1],[0,Math.PI*.5,a]);
+      put(band,mats.linen,coord(hook,y,z),[1,1,1],[0,Math.PI*.5,a+1.22]);
+      beam(mats.rope,[hook,y+.41*Math.sin(a),z-.41*Math.cos(a)],[hook,y+.50*Math.sin(a),z-.50*Math.cos(a)],.019);
+    }
+    put(cord,mats.rope,coord(hook,y,z),[1,1,1],[0,Math.PI*.5,0]);
+  }
+  segment.dispose();band.dispose();cord.dispose();
+
+  // Wind sock at the end of the jetty. Only the fabric moves. The mouth
+  // stays pinned to its stays while gusts travel out to the narrow end.
+  const pole=cx-pier.width/2-.18,az=8.95,ay=D+4.9;
+  cylinder(mats.iron,pole,ay*.5,az,.061,ay);
+  cylinder(mats.rust,pole,D+.38,az,.114,.94);
+  put(ball,mats.linen,coord(pole,ay,az),[.102,.102,.102]);
+  for(const side of [-1,1])beam(mats.rope,[pole,ay,az],[pole+.54,ay+side*.41,az],.016);
+  const clothGeo=new T.CylinderGeometry(.41,.175,2.54,10,20,true);
+  clothGeo.rotateZ(-Math.PI/2);clothGeo.translate(-1.27,0,0);
+  const sleeve=clothGeo.attributes.position,base=sleeve.array.slice();
+  const stripe=new T.BufferAttribute(new Float32Array(sleeve.count*3),3);
+  const red=new T.Color('#ca5229'),white=new T.Color('#e6dcc6');
+  for(let i=0;i<sleeve.count;i++){
+    const c=Math.floor((Math.floor(i/11)+.5)/4)%2?white:red;
+    stripe.setXYZ(i,c.r,c.g,c.b);
+  }
+  clothGeo.setAttribute('color',stripe);
+  const sock=new T.Mesh(clothGeo,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.95}));
+  sock.position.copy(coord(pole+.54,ay,az));sock.name='Jetty windsock';scene.add(sock);
+  let clothTick=-1;
+  function gust(s){
+    const tick=s.reducedMotion?0:Math.floor(s.time*24);
+    if(tick===clothTick)return;
+    clothTick=tick;
+    const t=tick/24;
+    for(let row=0;row<=20;row++){
+      const u=row/20,dy=u*(.129*Math.sin(4*t-6*u)-.46*u+.15*Math.cos(1.53*t));
+      const dz=u*(.36*Math.sin(t*1.64)+.085*Math.cos(6*t-7*u));
+      for(let i=row*11;i<(row+1)*11;i++)sleeve.setXYZ(i,base[i*3],base[i*3+1]+dy,base[i*3+2]+dz);
+    }
+    sleeve.needsUpdate=true;
+  }
   for(const a of structures){
     const y=beachSurface(a.x,a.z);
     if(['car','mortar','sandbags'].includes(a.kind))continue;
@@ -430,6 +484,7 @@ export function createHarbor(scene) {
     return slot+1;
   }
   return {detail(ultra){masonry.value=ultra?1:0;},update(s){
+    gust(s);
     const raised=ease((s.time-s.gateAt)/1.5);
     gate.position.y=D+raised*2.62;
     wheel.rotation.z=(s.phase==='gate'?s.control:raised)*Math.PI*6;

@@ -300,7 +300,7 @@ export function aimGlint(scene,soldier,beachSurface){
 
 export function fragBlasts(scene){
   const {glow,sparks,haze}=textures??=makeTextures();
-  const ringGeo=new T.RingGeometry(.35,1.05,28);ringGeo.rotateX(-Math.PI/2);
+  const ringGeo=new T.RingGeometry(.84,1.05,40);ringGeo.rotateX(-Math.PI/2);
   const slots=Array.from({length:4},()=>{
     const core=new T.Sprite(new T.SpriteMaterial({map:glow,color:0xfff0c4,blending:T.AdditiveBlending,transparent:true,depthWrite:false,toneMapped:false}));
     const fire=new T.Sprite(new T.SpriteMaterial({map:glow,color:0xff7b28,blending:T.AdditiveBlending,transparent:true,depthWrite:false,toneMapped:false}));
@@ -323,7 +323,7 @@ export function fragBlasts(scene){
       slot.fire.visible=on&&!b.water&&age<.85*Math.sqrt(sc);
       slot.spark.visible=on&&age<.95*Math.sqrt(sc);
       slot.smoke.visible=on;
-      slot.ring.visible=on&&age<.65*Math.sqrt(sc);
+      slot.ring.visible=on&&b.water&&age<1.18*Math.sqrt(sc);
       if(!on)continue;
       const wx=-b.x,wy=b.y,wz=b.z,dtSc=Math.sqrt(sc);
       if(slot.core.visible){
@@ -350,16 +350,16 @@ export function fragBlasts(scene){
       }
       const su=age/life;
       const lift=b.water?Math.sin(Math.PI*su)*3.9:su*5.4;
-      slot.smoke.position.set(wx+su*su*1.6*sc,wy+.5+lift*sc,wz);
+      slot.smoke.position.set(wx-su*su*1.6*sc,wy+.5+lift*sc,wz);
       slot.smoke.scale.set((1.6+Math.sqrt(su)*(b.water?3.6:5.6))*sc,(1.8+Math.sqrt(su)*(b.water?6.8:5.4))*sc,1);
       slot.smoke.material.rotation=su*1.6+b.at;
       slot.smoke.material.color.setHex(b.water?0xdbeff5:0x36322f);
-      slot.smoke.material.opacity=Math.sin(Math.min(1,su*4)*Math.PI*.5)*(1-su)*(b.water?.76:.88);
+      slot.smoke.material.opacity=Math.sin(Math.min(1,su*4)*Math.PI*.5)*(1-su)*(b.water?.57:.70);
       if(slot.ring.visible){
-        const ru=age/(.65*dtSc);
+        const ru=age/(1.18*dtSc);
         slot.ring.position.set(wx,wy+.09,wz);
-        slot.ring.scale.setScalar(.6+ru*7.6*sc);
-        slot.ringMat.color.setHex(b.water?0xc5e2e7:0xd7bc91);
+        slot.ring.scale.setScalar(.5+Math.sqrt(ru)*5.4*sc);
+        slot.ringMat.color.setHex(0xc5e2e7);
         slot.ringMat.opacity=(1-ru)*(1-ru)*.28;
       }
     }

@@ -83,8 +83,9 @@ export function handMotion(s,quiet){
   const adjust=quiet?0:Math.sin(Math.PI*smooth((u-.24)/.47));
   const phase=(m?.steps??0)*Math.PI,pace=m?.pace??0;
   const free=quiet||!m?0:1-.91*s.aim;
-  const sway=free?free*(.015*Math.sin(phase)*pace-.16*m.turn-.011*m.lean):0;
-  const bob=free?free*(.0038*Math.sin(m.breath*6.283)-.014*Math.cos(2*phase)*pace-.11*m.tilt-.042*m.dip):0;
+  const swing=pace*(1+.85*(s.sprint??0));
+  const sway=free?free*(.015*Math.sin(phase)*swing-.16*m.turn-.011*m.lean):0;
+  const bob=free?free*(.0038*Math.sin(m.breath*6.283)-.014*Math.cos(2*phase)*swing-.11*m.tilt-.042*m.dip):0;
   return {kick,load,adjust,sway,bob};
 }
 

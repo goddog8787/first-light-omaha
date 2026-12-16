@@ -12,7 +12,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" media="(max-aspect-ratio: 1/1)" href="./assets/cover-keyart-portrait.webp" as="image" type="image/webp" fetchpriority="high">
 <link rel="preload" media="(aspect-ratio > 1/1)" href="./assets/cover-keyart-landscape.webp" as="image" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="./omaha.css?v=coast56">
+<link rel="stylesheet" href="./omaha.css?v=surge57">
 <link rel="stylesheet" href="./desktop.css?v=coast56">
 <link rel="stylesheet" href="./cover.css?v=coast56">
 <style>[hidden]{display:none!important}</style>
@@ -98,7 +98,14 @@
     <div id="touch" hidden>
       <div id="look" aria-hidden="true"></div>
       <div id="touchLayer">
-        <div id="stick" class="touch-control stick" data-t-aria="move" aria-label="Move"><i></i></div>
+        <div id="stick" class="touch-control stick" data-t-aria="move" aria-label="Move"><i></i>
+          <button id="runGate" type="button" hidden disabled>
+            <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <g class="runner"><circle cx="21" cy="5.4" r="3" fill="currentColor" stroke="none"/><path d="m7 14 5-5 6 2-5 9 6 2 1 7M4 25l6-1 3-4m5-9 4 6 6-2"/></g>
+              <g class="padlock"><rect x="7" y="13" width="18" height="14" rx="3"/><path d="M11 13V9a5 5 0 0 1 10 0v4m-5 6v3"/></g>
+            </svg><span></span>
+          </button>
+        </div>
         <button id="crouch" class="touch-control" type="button" data-t="crouch" aria-pressed="false" hidden>Crouch</button>
         <button id="barrage" class="touch-control" type="button" data-t="barrage" hidden>Barrage</button>
         <button id="assist" class="touch-control assist" type="button" data-t="actButton">Use</button>
@@ -174,7 +181,7 @@
   </dialog>
   <dialog id="controls" aria-labelledby="controlsTitle">
     <h2 id="controlsTitle" data-t="controls">Controls</h2>
-    <dl><dt>W A S D</dt><dd data-t="move">Move</dd><dt data-t="mouse">Mouse / swipe</dt><dd data-t="look">Look around</dd><dt>E</dt><dd data-t="useWinch">Hold to signal the engineers</dd><dt>Space</dt><dd data-t="jump">Jump</dd><dt>C</dt><dd data-t="crouchControl">Toggle tactical crouch</dd><dt>R</dt><dd data-t="reload">Reload</dd><dt>RMB / Q</dt><dd data-t="aim">Aim</dd><dt>G</dt><dd data-t="fragControl">Throw Mk II frag grenade</dd><dt>B</dt><dd data-t="barrageControl">Call naval barrage</dd><dt>X</dt><dd data-t="flare">Flare</dd><dt>1 – 3</dt><dd data-t="swapWeapon">Switch weapon</dd><dt>Shift</dt><dd data-t="holdSteady">Brace against incoming fire</dd><dt>P</dt><dd data-t="photoControl">Quick HUD-free screenshot</dd><dt data-t="mousePrimary">Left click / F</dt><dd data-t="fireControl">Fire once ashore</dd><dt class="pc">Esc / Tab</dt><dd class="pc" data-t="orders">Pause &amp; mission log</dd></dl>
+    <dl><dt>W A S D</dt><dd data-t="move">Move</dd><dt data-t="mouse">Mouse / swipe</dt><dd data-t="look">Look around</dd><dt>E</dt><dd data-t="useWinch">Hold to signal the engineers</dd><dt>W × 2</dt><dd data-t="sprintControl">Double-tap and hold to sprint</dd><dt>Space</dt><dd data-t="jump">Jump</dd><dt>C</dt><dd data-t="crouchControl">Toggle tactical crouch</dd><dt>R</dt><dd data-t="reload">Reload</dd><dt>RMB / Q</dt><dd data-t="aim">Aim</dd><dt>G</dt><dd data-t="fragControl">Throw Mk II frag grenade</dd><dt>B</dt><dd data-t="barrageControl">Call naval barrage</dd><dt>X</dt><dd data-t="flare">Flare</dd><dt>1 – 3</dt><dd data-t="swapWeapon">Switch weapon</dd><dt>Shift</dt><dd data-t="holdSteady">Brace against incoming fire</dd><dt>P</dt><dd data-t="photoControl">Quick HUD-free screenshot</dd><dt data-t="mousePrimary">Left click / F</dt><dd data-t="fireControl">Fire once ashore</dd><dt class="pc">Esc / Tab</dt><dd class="pc" data-t="orders">Pause &amp; mission log</dd></dl>
     <p class="pc" data-t="desktopHelp">Watch the gold diamond on your compass. To answer a flashing boat, face its light and hold E. You can check your route with Tab.</p><p class="oldName" data-t="controlHelp">Take the ridge, then reach the pier to guide three landing craft. Face the flashing boat and hold E or Signal to reply. Light the buoys, reconnect the cable and defend the pier. Earn stars by answering the lead boat, guiding each craft for 70% of its guidance time and finishing without regrouping. On touchscreens, drag on Fire to turn.</p>
     <button class="accent" data-close type="button" data-t="back">Back</button>
   </dialog>
@@ -225,11 +232,12 @@
 {
   "imports": {
     "./tripo-lab.js": "./tripo-lab.js?v=vanguard54",
-    "./feedback.js": "./feedback.js?v=vanguard54",
+    "./sprint.js": "./sprint.js?v=surge57",
+    "./feedback.js": "./feedback.js?v=surge57",
     "./kits.js": "./kits.js?v=vanguard54",
     "./armory.js": "./armory.js?v=coast56",
     "./custom-skin.js": "./custom-skin.js?v=vanguard54",
-    "./glints.js": "./glints.js?v=vanguard55",
+    "./glints.js": "./glints.js?v=surge57",
     "./squadron.js": "./squadron.js?v=vanguard55",
     "./airspace.js": "./airspace.js?v=vanguard54",
     "./skirmish.js": "./skirmish.js?v=vanguard54",
@@ -237,7 +245,7 @@
     "./strand-beats.js": "./strand-beats.js?v=vanguard54",
     "./film.js": "./film.js?v=vanguard54",
     "./gpu-film.js": "./gpu-film.js?v=vanguard54",
-    "./weather.js": "./weather.js?v=vanguard55",
+    "./weather.js": "./weather.js?v=surge57",
     "./cases.js": "./cases.js?v=vanguard54",
     "./footpaths.js": "./footpaths.js?v=vanguard54",
     "./visibility.js": "./visibility.js?v=vanguard54",
@@ -248,7 +256,7 @@
     "./swell.js": "./swell.js?v=vanguard54",
     "./pacing.js": "./pacing.js?v=vanguard54",
     "./touch-layout.js": "./touch-layout.js?v=vanguard54",
-    "./beach-fallback.js": "./beach-fallback.js?v=vanguard55",
+    "./beach-fallback.js": "./beach-fallback.js?v=surge57",
     "./beach-props.js": "./beach-props.js?v=vanguard54",
     "./tripo-models.js": "./tripo-models.js?v=vanguard54",
     "./terrain.js": "./terrain.js?v=vanguard54",
@@ -258,29 +266,29 @@
     "./convoy.js": "./convoy.js?v=vanguard54",
     "./harbor-lights.js": "./harbor-lights.js?v=vanguard54",
     "./title-scene.js": "./title-scene.js?v=coast56",
-    "./campaign.js": "./campaign.js?v=coast56",
+    "./campaign.js": "./campaign.js?v=surge57",
     "./carried-prop.js": "./carried-prop.js?v=vanguard54",
-    "./crossing-audio.js": "./crossing-audio.js?v=vanguard55",
+    "./crossing-audio.js": "./crossing-audio.js?v=surge57",
     "./crossing.js": "./crossing.js?v=vanguard55",
     "./flotation.js": "./flotation.js?v=vanguard54",
     "./garrison.js": "./garrison.js?v=vanguard55",
     "./gyro.js": "./gyro.js?v=vanguard54",
     "./harbor-canvas.js": "./harbor-canvas.js?v=vanguard54",
     "./harbor-layout.js": "./harbor-layout.js?v=vanguard54",
-    "./harbor-render.js": "./harbor-render.js?v=vanguard54",
+    "./harbor-render.js": "./harbor-render.js?v=surge57",
     "./infantry.js": "./infantry.js?v=vanguard55",
     "./launch-canvas.js": "./launch-canvas.js?v=vanguard54",
     "./launch-render.js": "./launch-render.js?v=vanguard55",
     "./littoral.js": "./littoral.js?v=vanguard54",
-    "./mission.js": "./mission.js?v=vanguard54",
-    "./omaha-text.js": "./omaha-text.js?v=vanguard54",
+    "./mission.js": "./mission.js?v=surge57",
+    "./omaha-text.js": "./omaha-text.js?v=surge57",
     "./physics.js": "./physics.js?v=vanguard54",
     "./strand-canvas.js": "./strand-canvas.js?v=vanguard54",
     "./strand-render.js": "./strand-render.js?v=vanguard54"
   }
 }
 </script>
-<script type="module" src="./campaign.js?v=coast56"></script>
+<script type="module" src="./campaign.js?v=surge57"></script>
 <script defer src="./cover-fx.js?v=coast56"></script>
 <noscript><style>#skeleton{display:none}#home>*{animation:none!important;opacity:1!important}</style></noscript>
 </body>

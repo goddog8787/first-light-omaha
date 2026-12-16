@@ -18,7 +18,7 @@ export function createMission(veteran=false,choice='dawn') {
     veteran,leadLock:0,leadReplied:false,delivered:0,convoy:null,expired:false,kit,ammo:kit.capacity,reloadUntil:0,jumpHeight:0,jumpSpeed:0,grounded:true,aim:0,supplied:false,flareAt:-Infinity,flareCharge:false,
     phase:'boat',waypoint:0,time:0,x:.98,z:fleet[0].start-2.33,health:100,control:0,secured:0,
     nextVolley:25,volley:0,windup:null,lastGuard:-Infinity,guardPhase:null,pressure:0,anchor:null,hits:[],lastHit:-10,recover:0,regroups:0,checkpoint:{x:.2,z:-8},
-    shake:0,move:0,moveSpread:0,shotBloom:0,spread:0,lastShotDir:null,flashAt:-10,shots:0,allyShots:0,allyKills:0,nextSupport:24,coverFire:[],
+    shake:0,move:0,sprint:0,moveSpread:0,shotBloom:0,spread:0,lastShotDir:null,flashAt:-10,shots:0,allyShots:0,allyKills:0,nextSupport:24,coverFire:[],
     losses:[],lost:0,burst:null,nextBurst:Infinity,burstIndex:0,
     lookouts:[],responses:[],allyCue:null,aborted:null,quietUntil:posts.map(()=>0), firedAt:posts.map(()=>-20), defeated:posts.map(()=>Infinity),
     enemyHP:posts.map(()=>2),lastImpact:null,restYaw:[], projectiles:[], breachAt:Infinity,answerAt:-10,retreatAt:Infinity,wallAt:Infinity,gateAt:Infinity,celebrate:0,
@@ -372,9 +372,10 @@ export function spreadCone(s){
   const sprayComp=Math.max(0,(s.shotBloom??0)-.16)*.75;
   const eff=clamp((moveComp+sprayComp)*(1-.94*(s.aim??0))*(1-.42*(s.crouch??0)),0,1);
   const maxRad=s.kit.id==='swift'?.064:s.kit.id==='frost'?.094:.076;
-  return eff*maxRad;
+  return eff*maxRad*(1+.34*(s.sprint??0));
 }
 export function step(s,dt,input) {
+  if(s.recover||['boat','won','done'].includes(s.phase))s.sprint=0;
   if(s.phase==='done')return [];
   s.time+=dt;
   const events=[];
@@ -488,6 +489,14 @@ export function step(s,dt,input) {
   if(s.grenades?.length){
     const next=[];
     for(const g of s.grenades){
+      // Keep a short history for the two renderers, even on slow frames.
+      if(!s.reducedMotion){
+        const tail=g.tail??=[],at=s.time-dt;
+        if(!tail.length||at-tail.at(-1).at>=.018){
+          const point=tail.length<12?{}:tail.shift();
+          point.x=g.x;point.y=g.y;point.z=g.z;point.at=at;tail.push(point);
+        }
+      }
       g.vy-=14.5*dt;
       let nx=clamp(g.x+g.vx*dt,-extent.x,extent.x),nz=clamp(g.z+g.vz*dt,extent.back,extent.front);
       if(Math.abs(nx)===extent.x){g.vx*=-.55;nx=g.x;}
@@ -503,7 +512,10 @@ export function step(s,dt,input) {
       const floor=Math.max(.08,walkingSurface(g.x,g.z)+.08);
       if(g.y<=floor){
         g.y=floor;
-        if(g.vy<-1.15){g.bounces++;events.push('fragBounce');}
+        if(g.vy<-1.15){
+          g.bounces++;events.push('fragBounce');
+          g.contact={x:g.x,y:g.y,z:g.z,at:s.time,water:g.z<0&&deckHeight(g.x,g.z)===null};
+        }
         g.vy=Math.abs(g.vy)>.6?-g.vy*.38:0;
         g.vx*=.62;g.vz*=.62;
       }
@@ -542,11 +554,13 @@ export function step(s,dt,input) {
   s.aim+=((input.aim&&!s.reloadUntil?1:0)-s.aim)*(1-Math.exp(-dt*16));
   const wantCrouch=!input.jump&&Boolean(input.crouch)&&s.grounded;
   s.crouch=clamp((s.crouch??0)+((wantCrouch?1:0)-(s.crouch??0))*(1-Math.exp(-dt*12)),0,1);
-  const speed=(input.steady||input.aim?2.4:4.15)*(water?.74:1)*(1-.34*s.crouch);
   s.move=Math.min(1,Math.hypot(input.x,input.z));
+  const running=input.sprint&&s.move>.75&&!input.steady&&!input.aim&&!input.crouch;
+  s.sprint+=((running?1:0)-s.sprint)*(1-Math.exp(-dt*(running?9:15)));
+  const speed=(input.steady||input.aim?2.4:4.15+1.1*s.sprint)*(water?.74:1)*(1-.34*s.crouch);
   movePlayer(s,input.x*speed*dt,input.z*speed*dt,dt,input.jump);
   if(!s.grounded)s.crouch=clamp((s.crouch??0)-dt*8,0,1);
-  const moveTarget=clamp(((s.move*.78*(input.steady?.52:1))+(s.grounded?0:.45))*(1-.90*s.aim)*(1-.42*s.crouch),0,1);
+  const moveTarget=clamp(((s.move*(.78+.22*s.sprint)*(input.steady?.52:1))+(s.grounded?0:.45))*(1-.90*s.aim)*(1-.42*s.crouch),0,1);
   const moveRate=moveTarget>s.moveSpread?9.2:(s.aim>.35?14:input.steady?9.5:6.8);
   s.moveSpread+=(moveTarget-s.moveSpread)*(1-Math.exp(-dt*moveRate));
   s.shotBloom*=Math.exp(-dt*5.2);

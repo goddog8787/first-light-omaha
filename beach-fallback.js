@@ -74,6 +74,19 @@ export function createCanvas(container){
       cloud(-15.35+u*u*5,1.6+9*u,10,1+u*3,1.4+u*3,'32,37,42',.85*(1-u*u));
     }
     cloud(-15.35,1.9,9.4,1,1.38,'255,122,36',.95);
+    for(const m of state.marks??[]){
+      const p=to(m.x,m.y+.015,m.z);
+      if(!p||p.depth<.6)continue;
+      const wood=m.material==='wood';
+      draw.push({d:p.depth-.3,paint(ctx){
+        ctx.save();ctx.translate(p.x,p.y);
+        ctx.scale(m.r*p.scale,m.r*p.scale*Math.max(.09,Math.min(1,(cam.y-m.y)/p.depth)));
+        const g=ctx.createRadialGradient(0,0,0,0,0,1);
+        g.addColorStop(0,'#17130f');g.addColorStop(.62,wood?'#241b14':'#382b21bd');
+        g.addColorStop(.82,wood?'#8e6744':'#c4a87ca8');g.addColorStop(1,'#85674400');
+        ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
+      }});
+    }
     for(const g of state.grenades??[]){
       if(!cam.quiet)for(const p of g.tail??[]){
         const fade=1-(state.time-p.at)/.26;
@@ -101,7 +114,7 @@ export function createCanvas(container){
           .24+spread*(water?.41:.76)+.53*a,.68*h,water?'211,229,232':'73,65,56',.85*fade);
       }
       if(i>=cues.length&&a<1.18){
-        cloud(x,y+.16,z,spread*(2.5+a),.18+a*.53,water?'226,242,255':'180,152,116',.76*(1-a/1.18));
+        cloud(x,y+.18,z,spread*(4.1+a),.36+a*.84,water?'226,242,255':'180,152,116',.76*(1-a/1.18));
       }
       if(!water&&!cam.quiet&&a<.45)
         cloud(x,y+.72*size,z-.53,(1.5+3*a)*size,(1+3*a)*size,'255,160,61',1-a/.45);

@@ -56,7 +56,7 @@ const gyro=createGyro({
   status:key=>{lastGyro=key;ui.gyroStatus.textContent=t(key);}
 });
 const phases=['boat','wall','gate','head','quay','convoy'];
-let pauseAt=-Infinity,locked=false,tipKey='';
+let pauseAt=-Infinity,locked=false,freeCursor=false,tipKey='';
 function groupSettings(touch){
   ui.settings.dataset.touch=String(touch);
   ui.touchTab.setAttribute('aria-pressed',touch);
@@ -343,6 +343,7 @@ orientation.addEventListener('change',orientationChanged);
 window.addEventListener('resize',orientationChanged);
 function requestLock(){
   if(mobile||!gesture)return;
+  freeCursor=false;
   try{
     const promise=ui.viewport.requestPointerLock?.();
     promise?.catch(()=>{});
@@ -720,7 +721,7 @@ window.addEventListener('blur',()=>{if(!mobile&&mode==='play')pause();else reset
 document.addEventListener('pointerlockchange',()=>{
   const wasLocked=locked;
   locked=document.pointerLockElement===ui.viewport;
-  if(wasLocked&&!locked&&!mobile&&mode==='play')pause();
+  if(wasLocked&&!locked&&!freeCursor&&!mobile&&mode==='play')pause();
 });
 document.addEventListener('mousemove',e=>{
   if(mode!=='play'||mobile)return;
@@ -730,7 +731,10 @@ document.addEventListener('mousemove',e=>{
     // Some locked cursors warp to the window origin on mouse-button changes.
     // Ignore only the first implausible origin delta, preserving normal drags.
     const fromLockPoint=Math.abs(x+lockX)<2&&Math.abs(y+lockY)<2;
-    const warp=(fromLockPoint||e.timeStamp-buttonTime<100)&&!e.clientX&&!e.clientY&&!e.buttons&&
+    // Chromium can retain the locked client coordinates while reporting
+    // movement all the way to (0,0) on a button transition.
+    const resetDelta=fromLockPoint||(Math.abs(x+e.clientX)<2&&Math.abs(y+e.clientY)<2);
+    const warp=(resetDelta||(!e.clientX&&!e.clientY&&e.timeStamp-buttonTime<100))&&!e.buttons&&
       x<=0&&y<=0&&(Math.abs(x)>innerWidth*.23||Math.abs(y)>innerHeight*.23);
     buttonTime=-Infinity;
     if(!warp)moveLook(x,y);
@@ -753,6 +757,21 @@ document.addEventListener('keydown',e=>{
   if(e.code==='Tab'&&!mobile){e.preventDefault();if(!e.repeat)pause();return;}
   if(e.code==='Escape'){e.preventDefault();pause();return;}
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
+  if(e.altKey||e.metaKey)return;
+  // Prevent browser shortcuts from stealing movement and actions while playing.
+  if(['KeyW','KeyA','KeyS','KeyD','KeyF','KeyG','KeyR','KeyQ','KeyP','KeyB','KeyE','KeyX','KeyC','KeyV','Digit1','Digit2','Digit3','ControlLeft','ControlRight'].includes(e.code))e.preventDefault();
+  if(e.code==='KeyV'&&!mobile){
+    if(!e.repeat){
+      if(document.pointerLockElement){
+        freeCursor=true;mouseFire=mouseAim=firePress=false;lookDrag=null;
+        document.exitPointerLock();
+      }else{gesture=true;requestLock();}
+    }
+    return;
+  }
+  if(e.code==='Enter'&&!mobile&&state.phase==='boat'){
+    e.preventDefault();if(!e.repeat)ui.skipBoat.click();return;
+  }
   if(!e.repeat&&e.code==='KeyW'){
     keySprint=e.timeStamp-lastForward<310;lastForward=e.timeStamp;
   }
@@ -762,7 +781,7 @@ document.addEventListener('keydown',e=>{
   if(!e.repeat&&e.code==='KeyR')reloadPress=true;
   if(!e.repeat&&e.code==='KeyQ')aimed=!aimed;
   if(!e.repeat&&e.code==='KeyB')triggerBarrage();
-  if(!e.repeat&&(e.code==='KeyC'||e.code==='ControlLeft')&&!e.metaKey&&!e.altKey){
+  if(!e.repeat&&e.code==='KeyC'){
     if(state.phase!=='boat'&&!state.recover){
       crouched=!crouched;
       if(options.sound)soundscape?.crouchCloth?.(crouched);
@@ -776,9 +795,9 @@ document.addEventListener('keydown',e=>{
       else fragPress=true;
     }
   }
-  if(!e.repeat&&e.code==='Digit1')cycleKit('dawn');
-  if(!e.repeat&&e.code==='Digit2')cycleKit('swift');
-  if(!e.repeat&&e.code==='Digit3')cycleKit('frost');
+  if(!e.repeat&&/^(Digit|Numpad)[123]$/.test(e.code)){
+    cycleKit(['dawn','swift','frost'][Number(e.code.at(-1))-1]);
+  }
   keys.add(e.code);
 });
 document.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='KeyW')keySprint=false;});
@@ -989,6 +1008,7 @@ function quickKeys(s){
     if(bReadyHud)entries.push(key('B','barrage'));
     if(s.flareCharge)entries.push(key('X','flare'));
   }
+  entries.splice(1,0,key('V','cursorKey'),s.phase==='boat'?key('Enter','skipBoat'):key('W + Ctrl','sprintKey'));
   ui.tips.replaceChildren(...entries);
 }
 function updateHud(){
@@ -1263,7 +1283,7 @@ function frame(now){
   const z=(fb*Math.cos(camera.yaw)-lr*Math.sin(camera.yaw))/divisor;
   const events=[];
   if(state.recover>0||state.phase==='boat'||jumpPress)crouched=false;
-  const input={x,z,sprint:fb>.65&&(stick.sprint||keySprint)&&canSprint(),yaw:camera.yaw,pitch:camera.pitch,act:keys.has('KeyE')||touchAct,fire:keys.has('KeyF')||touchFire||mouseFire,aim:aimed||mouseAim,jump:jumpPress,flare:flarePress,frag:fragPress,barrage:barragePress,crouch:crouched,reload:reloadPress,steady:keys.has('ShiftLeft')||keys.has('ShiftRight')||touchSteady};
+  const input={x,z,sprint:fb>.65&&(stick.sprint||keySprint||(keys.has('KeyW')&&(keys.has('ControlLeft')||keys.has('ControlRight'))))&&canSprint(),yaw:camera.yaw,pitch:camera.pitch,act:keys.has('KeyE')||touchAct,fire:keys.has('KeyF')||touchFire||mouseFire,aim:aimed||mouseAim,jump:jumpPress,flare:flarePress,frag:fragPress,barrage:barragePress,crouch:crouched,reload:reloadPress,steady:keys.has('ShiftLeft')||keys.has('ShiftRight')||touchSteady};
   const armedFrame=['wall','gate','head','quay','convoy'].includes(state.phase)&&!state.recover;
   if(armedFrame&&input.aim!==wasAimed){
     wasAimed=input.aim;

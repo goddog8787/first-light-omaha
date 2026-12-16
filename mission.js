@@ -1,3 +1,4 @@
+import {addBlast} from './aftermath.js';
 import {profile} from './kits.js';
 import {harborTarget,openConvoy,advanceConvoy,guardsLeft} from './convoy.js';
 import {squadAdvance,reactNearby,advanceSquad} from './garrison.js';
@@ -23,7 +24,7 @@ export function createMission(veteran=false,choice='dawn') {
     lookouts:[],responses:[],allyCue:null,aborted:null,quietUntil:posts.map(()=>0), firedAt:posts.map(()=>-20), defeated:posts.map(()=>Infinity),
     enemyHP:posts.map(()=>2),lastImpact:null,restYaw:[], projectiles:[], breachAt:Infinity,answerAt:-10,retreatAt:Infinity,wallAt:Infinity,gateAt:Infinity,celebrate:0,
     headshots:0,playerKills:0,playerHits:0,bunkersCleared:0,playerTracers:[],lastNearMissAt:-10,nearMissOrigin:null,signaling:false,
-    frags:2,grenades:[],blasts:[],lastFragAt:-10,lastFragKills:0,
+    frags:2,grenades:[],blasts:[],marks:[],lastFragAt:-10,lastFragKills:0,
     crouch:0,barrageCharge:0,barrage:null,barragesCalled:0,lastBarrageKills:0
   };
 }
@@ -448,8 +449,7 @@ export function step(s,dt,input) {
       if(!shell.whistled&&s.time>=shell.at-.48){shell.whistled=true;events.push('barrageWhistle');}
       if(!shell.hit&&s.time>=shell.at){
         shell.hit=true;
-        const water=shell.z<0&&deckHeight(shell.x,shell.z)===null;
-        s.blasts??=[];s.blasts.push({x:shell.x,y:shell.y,z:shell.z,at:s.time,water,heavy:true,scale:1.85});
+        addBlast(s,shell,true);
         events.push('barrageImpact');
         let bKills=0;
         for(let i=0;i<posts.length;i++){
@@ -520,8 +520,7 @@ export function step(s,dt,input) {
         g.vx*=.62;g.vz*=.62;
       }
       if(s.time>=g.detonateAt){
-        const water=g.z<0&&deckHeight(g.x,g.z)===null;
-        s.blasts??=[];s.blasts.push({x:g.x,y:g.y,z:g.z,at:s.time,water});
+        addBlast(s,g);
         events.push('fragBoom');
         let fragKills=0;
         for(let i=0;i<posts.length;i++){

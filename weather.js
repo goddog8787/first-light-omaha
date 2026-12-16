@@ -393,9 +393,33 @@ export function createWeather(scene,cloud){
       // Uneven ground skirt, then separated curls of dust or returning foam.
       // Reuse the existing batch and trade particles for detail under load.
       for(const b of s.blasts??[]){
-        const age=t-b.at,life=b.heavy?2.1:1.45,sc=b.heavy?1.65:1;
+        const wood=b.material==='wood',stone=b.material==='stone',metal=b.material==='metal';
+        const loose=!b.water&&!wood&&!stone&&!metal;
+        const age=t-b.at,life=b.heavy?2.1:b.water?1.45:loose?2.85:1.95,sc=b.heavy?1.65:1;
         if(age<0||age>life)continue;
         const lifeFade=1-age/life,by0=b.y??ground(b.x,b.z);
+        // A spreading front at ground level, followed by staggered lifting fans.
+        if(!b.water&&!b.heavy){
+          const count=thin?6:lean?9:ultra?22:16;
+          for(let j=0;j<count;j++){
+            const v=hash(j+b.at),a=j*2.4+b.at,u=age-v*.068;
+            if(u<0)continue;
+            const rise=1-Math.exp(-u*6),fade=rise*lifeFade**1.42;
+            const r=(.28+rise*(1.65+1.6*v)+u*.44)*(loose?1:.68);
+            const x=b.x+r*Math.sin(a)+u*u*.18,z=b.z+r*Math.cos(a);
+            const y=wood?by0:ground(x,z);
+            const k=(stone?.59:wood?.37:metal?.24:.49)*dim;
+            const w=(.8+rise*1.4+u*.83)*(loose?1:.79);
+            const shade=k*(.74+v*.54),green=shade*(stone||metal?.99:.81),blue=shade*(stone||metal?1:.59);
+            puff(x,y+.19+u*(.16+.28*v),z,w,w*(.39+.28*v),a+u*.37,
+              shade,green,blue,fade*.96,3.2+j*.051);
+            if(!calm&&u<1.32&&j%2===0){
+              const h=(.78+v*4.25)*rise*(1-u*.48)*(loose?1:.73);
+              puff(b.x+(x-b.x)*.53,by0+h*.54,b.z+(z-b.z)*.53,.48+u*1.57,h*1.62,
+                -.49*Math.sin(a),shade*.65,green*.65,blue*.65,Math.min(1,u*21)*(1-u/1.32),3.71+j*.04);
+            }
+          }
+        }
         const lobes=thin||calm?3:lean?5:ultra?11:8;
         for(let i=0;i<lobes;i++){
           const seed=i*2.39996+b.at,offset=hash(i+b.at),u=(age-.085*offset)/life;
@@ -435,7 +459,12 @@ export function createWeather(scene,cloud){
           const cy=by0+v0*age-4.9*age*age;
           if(cy<by0)continue;
           const c=b.water?(.86+.08*(i%2)):(.22+.14*(i%3));
-          const spark=!b.water&&i%3===1&&age<.61;
+          if(wood||stone){
+            const w=(.045+hash(i)*.052)*sc,c=dim*(.36+hash(i+3)*.37);
+            puff(cx,cy,cz,w,w*(wood?4.9:1.38),i+age*13,c,c*(wood?.65:.97),c*(wood?.33:.94),lifeFade,2);
+            continue;
+          }
+          const spark=!b.water&&(metal||i%3===1)&&age<.61;
           const w=(b.water?.18:spark?.078:.135)*sc;
           puff(cx,cy,cz,w,w*(spark?4.1:b.water?1.95:1.42),spark?-.7*Math.cos(ang):age*8+i,
             spark?1:c*dim,spark?.73:c*(b.water?.96:.78)*dim,spark?.28:c*(b.water?1.04:.62)*dim,lifeFade*.93,b.water?0:2);

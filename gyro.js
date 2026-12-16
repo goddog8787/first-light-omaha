@@ -19,7 +19,7 @@ export function createGyro({active,apply,status,corrected}){
     const [horizontal,vertical]=screenRates(rate,angle,corrected());
     const dead=n=>Math.sign(n)*Math.max(0,Math.abs(n)-.85);
     const radians=Math.min(elapsed,.055)*Math.PI/180;
-    apply(-dead(horizontal)*radians,dead(vertical)*radians);
+    apply(dead(horizontal)*radians,dead(vertical)*radians);
   }
   function stop(){
     if(watching)window.removeEventListener('devicemotion',sample);

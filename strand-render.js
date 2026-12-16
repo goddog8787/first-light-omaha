@@ -1,6 +1,7 @@
 import {schedule} from './jobs.js';
 import {createSpray} from './spray.js';
 import {surfaceGLSL} from './swell.js';
+import {terrainWear} from './aftermath.js';
 import {terrainSampler} from './footing.js';
 import * as T from './vendor/three.module.min.js';
 import {setDressing} from './tripo-models.js';
@@ -115,12 +116,15 @@ export function buildCoast(scene,ready){
   sky.renderOrder=3;scene.add(sky);
 
   const seabed=beachGrid();
+  const shade=new T.BufferAttribute(new Float32Array(seabed.attributes.position.count),1);
+  seabed.setAttribute('wear',shade);
+  const updateWear=terrainWear(seabed.attributes.position,shade);
   const landMat=new T.MeshStandardMaterial({color:0xffffff,map:sand,roughness:.88});
   landMat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,shared);
-    shader.vertexShader='varying vec3 beachPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nbeachPos=(modelMatrix*vec4(position,1.)).xyz;');
-    shader.fragmentShader='varying vec3 beachPos; uniform sampler2D field;\n'+atmosphere+shader.fragmentShader;
+    shader.vertexShader='attribute float wear; varying float worn; varying vec3 beachPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nworn=wear; beachPos=(modelMatrix*vec4(position,1.)).xyz;');
+    shader.fragmentShader='varying float worn; varying vec3 beachPos; uniform sampler2D field;\n'+atmosphere+shader.fragmentShader;
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
       vec2 bp=beachPos.xz;
       float basin=texture2D(field,bp*.026).r*.63+texture2D(field,bp*.073+vec2(.32,.11)).r*.37;
@@ -175,6 +179,7 @@ export function buildCoast(scene,ready){
       outgoingLight+=specTint*wetSpec*(.38*max(pools,washFilm)+.16*wet)*(1.-.45*moonlit);
       vec3 wetSky=cloudLight(reflected);
       outgoingLight=mix(outgoingLight,wetSky,(.14+.73*fresnel)*max(pools,wet*.55));
+      outgoingLight*=clamp(1.-worn*(.89+.29*cuts+.31*fine),.24,1.45);
       #include <opaque_fragment>
     `);
   };
@@ -377,7 +382,7 @@ export function buildCoast(scene,ready){
     scene.userData.guardFloor=lite?liteFloor:floor;
     beach.geometry=lite?sandLite:seabed;water.geometry=lite?seaLite:oceanGeo;
     sand.anisotropy=cliff.anisotropy=lite?2:8;
-  },update(camera,state){sky.position.copy(camera.position);shared.clock.value=state.time;shared.moonlit.value=state.night?1:0;
+  },update(camera,state){updateWear(state.marks);sky.position.copy(camera.position);shared.clock.value=state.time;shared.moonlit.value=state.night?1:0;
     shared.dawnProgress.value=computeDawn(state);
     fleetHorizon.update(state.time,state.night,state.reducedMotion,state.barrage);
     spray.update(state);

@@ -50,14 +50,15 @@ export function createHarbor(scene) {
     lamp:new T.MeshBasicMaterial({color:'#ffcf85'}),side:standard('#bfc2b0',.75,0,concrete)
   };
   const masonry={value:0};
+  const soot={value:Array.from({length:12},()=>new T.Vector3())},sootCount={value:0};
   // Project run-off in world space to keep stains continuous across separate forms.
   for(const m of [mats.stone,mats.side]){
     m.color.multiplyScalar(.68);
     m.onBeforeCompile=shader=>{
-      shader.uniforms.masonry=masonry;
+      Object.assign(shader.uniforms,{masonry,soot,sootCount});
       shader.vertexShader='varying vec3 wall;\n'+shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\nwall=position;');
-      shader.fragmentShader='uniform float masonry;varying vec3 wall;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      shader.fragmentShader='uniform vec3 soot[12]; uniform int sootCount; uniform float masonry;varying vec3 wall;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
         vec2 wrap=vec2(wall.x+wall.z,wall.y);
         vec3 grit=texture2D(map,wrap*.47).rgb;
         float seep=texture2D(map,wrap*vec2(.85,.071)).r;
@@ -66,6 +67,12 @@ export function createHarbor(scene) {
         float line=1.-smoothstep(.004,.019,abs(fract(wall.y*2.3)-.5));
         diffuseColor.rgb*=grit*(.56+.58*stain)*mix(vec3(1.),vec3(.37,.334,.276),salt);
         diffuseColor.rgb*=1.-.34*line;
+        for(int j=0;j<12;j++){
+          if(j>=sootCount)break;
+          vec3 delta=wall-soot[j];
+          float burn=1.-smoothstep(.12,1.84,dot(delta,delta)+.38*grit.g);
+          diffuseColor.rgb*=1.-.83*burn;
+        }
         if(masonry>.5){
           vec2 face=abs(inverseTransformDirection(normalize(vNormal),viewMatrix).y)>.75?wall.xz:wrap;
           vec3 aggregate=texture2D(map,face*2.63+grit.gb*.052).rgb;
@@ -90,11 +97,34 @@ export function createHarbor(scene) {
   }
   mats.plank.normalMap=grain;mats.plank.normalScale.set(.68,.68);
   mats.plank.customProgramCacheKey=()=>'pier-wet-plank-v1';
+  const holes={value:Array.from({length:12},()=>new T.Vector3())},holeCount={value:0};
+  let lastMark=null;
+  function updateMarks(marks){
+    const latest=marks?.at(-1)??null;
+    if(lastMark===latest)return;
+    lastMark=latest;holeCount.value=sootCount.value=0;
+    for(const m of marks??[])if(m.material==='wood'){
+      holes.value[holeCount.value++].set(-m.x,m.z,m.r);
+    }else if(m.material==='stone'){
+      soot.value[sootCount.value++].set(-m.x,m.y+.37,m.z);
+    }
+  }
   mats.plank.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,{holes,holeCount});
     shader.vertexShader='varying vec3 plankWorld;\n'+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nplankWorld=(modelMatrix*vec4(position,1.)).xyz;');
-    shader.fragmentShader='varying vec3 plankWorld;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+    shader.fragmentShader='uniform vec3 holes[12]; uniform int holeCount; varying vec3 plankWorld;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
+      for(int h=0;h<12;h++){
+        if(h>=holeCount)break;
+        vec2 delta=(plankWorld.xz-holes[h].xy)/holes[h].z;
+        if(dot(delta,delta)>3.6)continue;
+        float tooth=fract(sin(floor(plankWorld.z*34.)*76.5)*1421.67);
+        float d=length(delta*vec2(.84,1.26))+.31*tooth;
+        if(d<.99)discard;
+        diffuseColor.rgb*=mix(vec3(.065,.041,.025),vec3(1.),smoothstep(1.07,1.72,d));
+        if(d<1.055)diffuseColor.rgb+=vec3(.21,.106,.038)*tooth;
+      }
       float wetPatch=smoothstep(-.15,.62,sin(plankWorld.x*1.15+cos(plankWorld.z*.42)*1.8)*cos(plankWorld.z*.63+.35*plankWorld.x));
       roughnessFactor=mix(.76,.32,wetPatch);
     `);
@@ -484,7 +514,7 @@ export function createHarbor(scene) {
     return slot+1;
   }
   return {detail(ultra){masonry.value=ultra?1:0;},update(s){
-    gust(s);
+    gust(s);updateMarks(s.marks);
     const raised=ease((s.time-s.gateAt)/1.5);
     gate.position.y=D+raised*2.62;
     wheel.rotation.z=(s.phase==='gate'?s.control:raised)*Math.PI*6;

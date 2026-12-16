@@ -1,3 +1,4 @@
+import {createTitleScene} from './title-scene.js';
 import {hitOpacity,recoil,bodyMotion,scenery} from './feedback.js';
 import {armory} from './armory.js';
 import {primeOpening} from './opening.js';
@@ -176,14 +177,16 @@ function updateSettings(){
     else control.value=String(options[id]);
   }
   ui.senseRead.value=ui.sensitivity.value+'%';
+  ui.app.dataset.night=String(options.night);
+  ui.likeBtn.setAttribute('aria-label',options.language==='zh'?'喜歡這款遊戲':'Like this game');
   ui.modeRead.textContent=t(options.veteran?'expert':'regular')+'  /  '+t(options.night?'clearNight':'clearDay');
   if(ui.toggleDiff){
-    ui.toggleDiff.textContent=t(options.veteran?'expert':'regular');
+    ui.toggleDiff.querySelector('span').textContent=t(options.veteran?'expert':'regular');
     ui.toggleDiff.dataset.on=String(options.veteran);
     ui.toggleDiff.title=t('quickModeHint');
   }
   if(ui.toggleLight){
-    ui.toggleLight.textContent=t(options.night?'clearNight':'clearDay');
+    ui.toggleLight.querySelector('span').textContent=t(options.night?'clearNight':'clearDay');
     ui.toggleLight.dataset.on=String(options.night);
     ui.toggleLight.title=t('quickModeHint');
   }
@@ -246,46 +249,9 @@ for(const id of Object.keys(defaults)){
   });
 }
 updateSettings();
-const titleCtx=ui.titleFx?.getContext('2d');
-const titleEmbers=Array.from({length:18},(_,i)=>({x:.52+((i*37)%45)/100,y:((i*53)%100)/100,v:.022+((i*19)%14)/400,r:1+(i%3)*.7,p:i*1.9}));
-function drawTitleFx(now){
-  if(!titleCtx||!ui.titleFx)return;
-  const w=ui.titleFx.clientWidth,h=ui.titleFx.clientHeight;
-  if(!w||!h)return;
-  const dpr=Math.min(1.5,devicePixelRatio||1),cw=Math.round(w*dpr),ch=Math.round(h*dpr);
-  if(ui.titleFx.width!==cw||ui.titleFx.height!==ch){ui.titleFx.width=cw;ui.titleFx.height=ch;}
-  titleCtx.setTransform(dpr,0,0,dpr,0,0);
-  titleCtx.clearRect(0,0,w,h);
-  const tSec=options.motion?1.2:now*.001;
-  // Subtle moonlit atmosphere overlay when moonlight is previewed on title
-  if(options.night){
-    titleCtx.fillStyle='rgba(14,27,46,0.34)';
-    titleCtx.fillRect(0,0,w,h);
-  }
-  // Distant pulsing lead-boat Aldis signal ("two short, one long")
-  const pulse=lampPulse(tSec);
-  const bx=w*.56,by=h*.45,br=Math.max(16,w*.022)*(0.7+0.4*pulse);
-  const g=titleCtx.createRadialGradient(bx,by,0,bx,by,br);
-  const rgb=options.night?'168,208,255':'255,212,130';
-  g.addColorStop(0,`rgba(${rgb},${(.28+.58*pulse).toFixed(3)})`);
-  g.addColorStop(1,`rgba(${rgb},0)`);
-  titleCtx.fillStyle=g;titleCtx.beginPath();titleCtx.arc(bx,by,br,0,Math.PI*2);titleCtx.fill();
-  // Gentle Channel mist wisps
-  for(let i=0;i<3;i++){
-    const mx=((tSec*(14+i*5)+i*w*.35)%(w*1.4))-w*.2,my=h*(.56+i*.11);
-    const mg=titleCtx.createRadialGradient(mx,my,10,mx,my,w*.26);
-    mg.addColorStop(0,options.night?'rgba(84,116,148,0.09)':'rgba(218,224,220,0.08)');
-    mg.addColorStop(1,'rgba(218,224,220,0)');
-    titleCtx.fillStyle=mg;titleCtx.fillRect(mx-w*.26,my-h*.14,w*.52,h*.28);
-  }
-  // Slow rising embers on the coastal horizon
-  for(const e of titleEmbers){
-    const u=(e.y+tSec*e.v)%1,ex=e.x*w+Math.sin(tSec*1.4+e.p)*10,ey=h*(.78-u*.48);
-    const alpha=Math.sin(u*Math.PI)*.42;
-    titleCtx.fillStyle=`rgba(255,180,96,${alpha.toFixed(3)})`;
-    titleCtx.beginPath();titleCtx.arc(ex,ey,e.r,0,Math.PI*2);titleCtx.fill();
-  }
-}
+const paintCover=createTitleScene(ui.titleFx,ui.cover);
+function drawTitleFx(now){if(mode==='title')paintCover(now,options);}
+drawTitleFx(performance.now());
 function readyAudio(){
   if(!options.sound)return;
   try{
@@ -364,6 +330,7 @@ function launch(event,replay=false,assault=assaultSession){
   begin(true,assaultSession);
 }
 function orientationChanged(){
+  if(mode==="title")requestAnimationFrame(drawTitleFx);
   renderer?.resize(options.quality);
   if(!pending||!orientation.matches)return;
   pending=false;ui.rotate.close();begin(false,assaultSession);

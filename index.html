@@ -10,10 +10,11 @@
 <meta property="og:type" content="website">
 <meta property="og:image" content="./assets/cover-keyart-landscape.webp">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preload" media="(max-width:899px)" href="./assets/cover-keyart-portrait.webp" as="image" type="image/webp" fetchpriority="high">
-<link rel="preload" media="(min-width:900px)" href="./assets/cover-keyart-landscape.webp" as="image" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="./omaha.css?v=vanguard55">
-<link rel="stylesheet" href="./desktop.css?v=vanguard54">
+<link rel="preload" media="(max-aspect-ratio: 1/1)" href="./assets/cover-keyart-portrait.webp" as="image" type="image/webp" fetchpriority="high">
+<link rel="preload" media="(aspect-ratio > 1/1)" href="./assets/cover-keyart-landscape.webp" as="image" type="image/webp" fetchpriority="high">
+<link rel="stylesheet" href="./omaha.css?v=coast56">
+<link rel="stylesheet" href="./desktop.css?v=coast56">
+<link rel="stylesheet" href="./cover.css?v=coast56">
 <style>[hidden]{display:none!important}</style>
 </head>
 <body>
@@ -21,38 +22,44 @@
   <div id="viewport" aria-hidden="true"></div>
   <div id="cover" aria-hidden="true"></div>
   <canvas id="titleFx" aria-hidden="true"></canvas>
-  <header id="mast"><span class="wordmark"><svg class="rankBadge" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 2l9 3v8c0 6-4 10-9 13C9 23 5 19 5 13V5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M14 6l1.7 3.6 3.9.5-2.9 2.7.8 3.9L14 15l-3.5 1.7.8-3.9-2.9-2.7 3.9-.5z" fill="currentColor"/><path d="M8.5 19.5 14 16.8l5.5 2.7M8.5 22.5 14 19.8l5.5 2.7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><svg class="pc crest" viewBox="0 0 56 56" fill="none" stroke="currentColor" aria-hidden="true">
-    <circle cx="28" cy="28" r="21" stroke-width="1.5"/><circle cx="28" cy="28" r="17" stroke-dasharray="1 3.45"/>
-    <path fill="currentColor" stroke="none" d="M28 0l5 23 23 5-23 5-5 23-5-23-23-5 23-5z"/><path fill="#20282a" stroke="none" d="M28 7v21h21L33 24zM7 28h21v21l-5-17z"/></svg>
-    <span class="oldName">FIRST LIGHT</span><span class="pc" data-t="chapter">Chapter Zero</span></span><button class="pc outline" id="expand" type="button" data-t-aria="full" aria-label="Fullscreen" aria-pressed="false"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 8V2h6m4 0h6v6m0 4v6h-6m-4 0H2v-6"/></svg></button><button id="tripoLabButton" class="outline" type="button" data-t="tripoLab">Tripo 3D Lab</button><button id="settingsButton" class="outline" type="button" data-t="settings">Settings</button><button id="likeBtn" type="button" aria-label="Like this game"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.9-10-9.3C.4 8.6 2.2 5 5.7 5c2 0 3.4 1.1 4.3 2.4h4C15 6.1 16.4 5 18.3 5c3.5 0 5.3 3.6 3.7 6.7C19.5 16.1 12 21 12 21z" transform="scale(.92) translate(1,0)"/></svg><span id="likeCount">128</span></button></header>
+  <header id="mast">
+    <div class="insignia"><svg aria-hidden="true" class="glyph wings" viewBox="0 0 76 30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path fill="currentColor" stroke="none" d="M0 5h23l3 5H5zm7 8h18l2 4H12zm8 7h13l2 4h-9zM76 5H53l-3 5h21zm-7 8H51l-2 4h15zm-8 7H48l-2 4h9zM38 4l3.2 7.3 8 .8-6 5.3L45 25l-7-4-7 4 1.8-7.6-6-5.3 8-.8Z"/><circle cx="38" cy="15" r="14"/></svg><span>OMAHA <b>1944</b></span></div>
+    <button id="likeBtn" type="button" aria-label="Like" aria-pressed="false"><svg aria-hidden="true" class="glyph " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 21S2 14.6 2 8.9C2 3 9 2.1 12 6.7 15 2.1 22 3 22 8.9 22 14.6 12 21 12 21Z"/></svg></button>
+    <button id="expand" type="button" data-t-aria="full" aria-label="Fullscreen" aria-pressed="false"><svg aria-hidden="true" class="glyph " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+    <button id="tripoLabButton" type="button" ><svg aria-hidden="true" class="glyph " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 2l9 5v10l-9 5-9-5V7ZM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5"/></svg><span data-t="tripoLab">Tripo 3D Lab</span></button>
+    <button id="settingsButton" type="button" ><svg aria-hidden="true" class="glyph " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M9.5 4l.6-2h3.8l.6 2 2.1.9 2-.9L21 6.6l-1 2 .9 2.1 2 .6v3l-2 .6-.9 2.1 1 2-2.6 2.5-2-1-2.1.9-.6 2H10l-.6-2-2.1-.9-2 1-2.6-2.6 1-2-.9-2.1-2-.6v-3l2-.6.9-2.1-1-2L5.4 4l2 .9Z"/><circle cx="12" cy="12.6" r="4"/></svg><span data-t="settings">Settings</span></button>
+  </header>
   <section id="home" aria-labelledby="name">
-    <p class="eyebrow"><i class="rule"></i><svg class="cross" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10 1v5M10 14v5M1 10h5M14 10h5" stroke="currentColor" stroke-width="1.4"/></svg><span data-t="titleDate">DOG GREEN · 6 JUNE 1944 · 06:30</span><svg class="cross" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10 1v5M10 14v5M1 10h5M14 10h5" stroke="currentColor" stroke-width="1.4"/></svg><i class="rule flip"></i></p>
-    <div class="titleWrap"><h1 id="name">FIRST <em>LIGHT<span class="oldName">.</span></em></h1></div>
-    <div class="subWrap"><span class="subRule"></span><span class="medallion"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="20" cy="20" r="13.5" fill="none" stroke="currentColor" stroke-width=".8" stroke-dasharray="1 3.2"/><path fill="currentColor" d="M20 6l3 11 11 3-11 3-3 11-3-11-11-3 11-3z"/></svg></span><span class="subRule"></span></div>
-    <h2 data-t="subtitle">OPERATION NEPTUNE</h2>
-    <div class="introPanel"><i class="cnr tl"></i><i class="cnr tr"></i><i class="cnr bl"></i><i class="cnr br"></i><p class="intro" data-t="intro">Take the ridge with the 29th, signal the boats in — the cable crew is your only link inland.</p></div>
-    <div class="actions"><button id="play" type="button" class="accent"><i class="chev l"></i><span data-t="playCampaign">Campaign</span><kbd class="pc">Enter</kbd><i class="chev r"></i></button><div class="subRow"><button id="playAssault" type="button" class="outline"><span data-t="playAssault">Quick Assault</span></button><button id="chooseKit" class="outline" type="button">Kit · Dawn</button></div></div>
+    <div class="poster">
+      <div class="dateline"><span data-t="titleDate">DOG GREEN · 6 JUNE 1944 · 06:30</span></div>
+      <h1 id="name" aria-label="First Light"><svg aria-hidden="true" viewBox="0 0 248 94"><path fill="currentColor" fill-rule="evenodd" d="M0 0H47V17H19V39H41V56H19V94H0Z M53 0H72V94H53Z M79 0H121L133 12V44L124 53L134 94H114L105 57H98V94H79Z M98 17V40H111L114 37V20L111 17Z M151 0H180L192 12V30H173V19L170 16H161L158 19V30L192 56V82L180 94H151L139 82V63H158V75L161 78H170L173 75V64L139 38V12Z M198 0H248V17H232V94H213V17H198Z"/></svg><svg aria-hidden="true" viewBox="0 0 248 94"><path fill="currentColor" fill-rule="evenodd" d="M0 0H19V77H45V94H0Z M51 0H70V94H51Z M89 0H119L131 12V31H112V20L109 17H99L96 20V74L99 77H109L112 74V57H104V41H131V82L119 94H89L77 82V12Z M138 0H157V38H173V0H192V94H173V55H157V94H138Z M198 0H248V17H232V94H213V17H198Z"/></svg></h1>
+      <div class="operation"><span data-t="chapter">Chapter Zero</span><i></i><span data-t="subtitle">Operation Neptune</span></div>
+    </div>
+    <div class="launchMenu">
+      <button id="play" type="button" ><svg aria-hidden="true" class="glyph " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 22V3M4 4c6-5 10 4 17 0l-3 5 3 5c-7 4-11-5-17 0"/></svg><span data-t="playCampaign">Campaign</span><kbd>ENTER</kbd><svg aria-hidden="true" class="glyph arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+      <button id="playAssault" type="button" ><svg aria-hidden="true" class="glyph " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M14 2 4 14h7l-1 8 10-13h-7Z"/></svg><span data-t="playAssault">Quick Assault</span></button>
+      <button id="chooseKit" type="button" ><svg aria-hidden="true" class="glyph " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 7h18q1 0 1 1v11q0 1-1 1H3q-1 0-1-1V8q0-1 1-1ZM8 7V4h8v3M2 12h20M7 10v5m10-5v5"/></svg><span id="kitLabel">Kit · Dawn</span></button>
+    </div>
   </section>
-  <div id="skeleton" aria-hidden="true"><i class="sk skEyebrow"></i><i class="sk skTitle"></i><i class="sk skSub"></i><i class="sk skLine"></i><i class="sk skLine short"></i><i class="sk skBtns"></i></div>
-  <div id="briefWrap">
-    <div class="gooLayer" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
-    <button id="briefPlus" type="button" aria-expanded="false" aria-label="Mission brief"><span class="plusIcon"></span></button>
-    <section id="briefPanel" hidden aria-label="Mission brief">
-      <h3 data-t="briefTitle">Mission brief</h3>
+  <footer id="homeFoot">
+    <button id="briefPlus" type="button" aria-haspopup="dialog" aria-controls="briefPanel"><svg aria-hidden="true" class="glyph " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M2 5l7-2 6 2 7-2v16l-7 2-6-2-7 2ZM9 3v5m6 8v5M6 15l4-4 4 2 4-5m-3 0h3v3"/></svg><span data-t="briefTitle">Mission brief</span></button>
+    <button id="controlsButton" type="button" ><svg aria-hidden="true" class="glyph " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M8 6h8q4 0 5 5l1 6q-1 5-6-1H8q-5 6-6 1l1-6q1-5 5-5ZM6 11h4m-2-2v4m7-1h.2m2.5-2h.2"/></svg><span data-t="controls">Controls</span></button>
+    <button id="historyButton" type="button" ><svg aria-hidden="true" class="glyph " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14M5 9l4 .3M5 12l4 .3M15 9.3l4-.3m-4 3.3 4-.3"/></svg><span data-t="history">Historical notes</span></button>
+    <span id="modeRead" hidden></span>
+    <button id="toggleDiff" type="button" ><svg aria-hidden="true" class="glyph " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 6l9-4 9 4v5l-9-4-9 4Zm0 9 9-4 9 4v5l-9-4-9 4Z"/></svg><span></span></button>
+    <button id="toggleLight" type="button" ><svg aria-hidden="true" class="glyph " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M2 17h20M6 17a6 6 0 0 1 12 0M12 4v3M4 8l2 2m14-2-2 2M6 21h12"/><path class="moon" d="M21 14A9.5 9.5 0 0 1 10 3a9.4 9.4 0 1 0 11 11Z"/></svg><span></span></button>
+  </footer>
+  <dialog id="briefPanel" aria-labelledby="briefTitle">
+    <div class="briefHeader"><h3 id="briefTitle" data-t="briefTitle">Mission brief</h3><button type="button" data-close aria-label="Close">×</button></div>
+    <p data-t="intro">Take the ridge with the 29th, signal the boats in — the cable crew is your only link inland.</p>
       <div class="squad"><span class="squadLabel" data-t="squadLabel">29th Squad</span><div class="avatars"><span class="avatar" style="--i:0" tabindex="0"><b>柯</b><em data-t="sq1">Sgt. Cole</em></span><span class="avatar" style="--i:1" tabindex="0"><b>艾</b><em data-t="sq2">Ellis</em></span><span class="avatar" style="--i:2" tabindex="0"><b>線</b><em data-t="sq3">Cable crew</em></span><span class="avatar" style="--i:3" tabindex="0"><b>工</b><em data-t="sq4">Engineers</em></span></div></div>
       <ol class="objList"><li style="--i:0"><span>01</span><div><h4 data-t="obj1">Take the ridge</h4><p data-t="obj1d">Break through to the strongpoint.</p></div></li><li style="--i:1"><span>02</span><div><h4 data-t="obj2">Signal the boats</h4><p data-t="obj2d">Guide three landing craft in.</p></div></li><li style="--i:2"><span>03</span><div><h4 data-t="obj3">Lay the cable</h4><p data-t="obj3d">Open the only link inland.</p></div></li></ol>
       <ul class="briefStats"><li><b data-count="3">0</b><span data-t="statBoats">boats to signal</span></li><li><b data-count="5">0</b><span data-t="statMins">min run</span></li><li><b data-count="29">0</b><span data-t="statDiv">Infantry Division</span></li></ul>
       <label class="callsign"><span data-t="callsign">Callsign</span><span class="inputWrap"><input id="callsignInput" maxlength="12" autocomplete="off" placeholder="e.g. Dog-1"><button id="callsignClear" type="button" aria-label="Clear">×</button></span></label>
       <button id="callsignSave" type="button" class="outline" data-t="callsignSave">Save callsign</button>
       <label class="checkRow"><input type="checkbox" id="tipsCheck" checked><span class="checkBox"><svg viewBox="0 0 12 10" aria-hidden="true"><path d="M1 5.5 4.5 8.5 11 1.5"/></svg></span><span data-t="tipsLabel">Show tips before launch</span></label>
-    </section>
-  </div>
+  </dialog>
   <div id="toast" role="status" aria-live="polite" hidden><span class="toastCheck"><svg viewBox="0 0 14 12" aria-hidden="true"><path d="M1.5 6.5 5 10 12.5 2"/></svg></span><span id="toastText"></span></div>
-  <div id="goOverlay" aria-hidden="true"><span class="goCheck"><svg viewBox="0 0 60 48"><path d="M6 26 22 42 54 6"/></svg></span><b data-t="toastGo">Mission accepted — go!</b></div>
-  <canvas id="fxCanvas" aria-hidden="true"></canvas>
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="goo"><feGaussianBlur in="SourceGraphic" stdDeviation="6" result="blur"/><feColorMatrix in="blur" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9"/></filter></defs></svg>
-  <footer id="homeFoot"><div class="footRow"><button id="controlsButton" class="footBtn" type="button" data-t="controls">Controls</button><span class="footSep"></span><div id="modeSwitches"><button id="toggleDiff" class="footBtn chipBtn" type="button"></button><span id="modeRead" hidden></span></div><span class="footSep"></span><button id="historyButton" class="footBtn linkBtn" type="button" data-t="history">Historical notes</button></div>
-  <div id="homeMeta"><span data-t="sellA">First-person</span><i>·</i><span data-t="sellB">3–5 min run</span><i>·</i><span data-t="sellC">Touch + keyboard</span><i>·</i><button id="toggleLight" class="metaBtn chipBtn" type="button"></button></div></footer>
   <section id="hud" hidden aria-label="Game HUD">
     <div id="scopeOverlay" aria-hidden="true"><div id="scopeSheen"></div><svg viewBox="0 0 400 400" fill="none"><circle cx="200" cy="200" r="186" stroke="#182220" stroke-width="10"/><circle cx="200" cy="200" r="182" stroke="#f2dec040" stroke-width="1"/><path d="M200 18v156M200 226v156M18 200h156M226 200h156" stroke="#121819" stroke-width="1.4"/><path d="M18 200h108M274 200h108M200 274v108" stroke="#0c1011" stroke-width="4.6"/><path d="M144 196v8M164 196v8M236 196v8M256 196v8M196 144h8M196 164h8M196 236h8M196 256h8" stroke="#121819" stroke-width="1.3"/><path d="M200 226h10m-10 24h14m-14 24h18" stroke="#e8dec688" stroke-width="1"/><text x="216" y="229" fill="#e8dec699" font-size="7" font-family="monospace">100</text><text x="220" y="253" fill="#e8dec699" font-size="7" font-family="monospace">200</text><text x="224" y="277" fill="#e8dec699" font-size="7" font-family="monospace">300</text><path d="M192 200h16M200 192v16" stroke="#fff2cf88" stroke-width=".9"/><circle cx="200" cy="200" r="1.5" fill="#fff2cf"/></svg><div id="scopeBreath" data-t="scopeBreathHint">SHIFT STEADY</div></div>
     <div id="cinemaTop" aria-hidden="true"></div>
@@ -220,7 +227,7 @@
     "./tripo-lab.js": "./tripo-lab.js?v=vanguard54",
     "./feedback.js": "./feedback.js?v=vanguard54",
     "./kits.js": "./kits.js?v=vanguard54",
-    "./armory.js": "./armory.js?v=vanguard54",
+    "./armory.js": "./armory.js?v=coast56",
     "./custom-skin.js": "./custom-skin.js?v=vanguard54",
     "./glints.js": "./glints.js?v=vanguard55",
     "./squadron.js": "./squadron.js?v=vanguard55",
@@ -250,7 +257,8 @@
     "./beach.js": "./beach.js?v=vanguard55",
     "./convoy.js": "./convoy.js?v=vanguard54",
     "./harbor-lights.js": "./harbor-lights.js?v=vanguard54",
-    "./campaign.js": "./campaign.js?v=vanguard55",
+    "./title-scene.js": "./title-scene.js?v=coast56",
+    "./campaign.js": "./campaign.js?v=coast56",
     "./carried-prop.js": "./carried-prop.js?v=vanguard54",
     "./crossing-audio.js": "./crossing-audio.js?v=vanguard55",
     "./crossing.js": "./crossing.js?v=vanguard55",
@@ -272,8 +280,8 @@
   }
 }
 </script>
-<script type="module" src="./campaign.js?v=vanguard55"></script>
-<script defer src="./cover-fx.js?v=vanguard55"></script>
+<script type="module" src="./campaign.js?v=coast56"></script>
+<script defer src="./cover-fx.js?v=coast56"></script>
 <noscript><style>#skeleton{display:none}#home>*{animation:none!important;opacity:1!important}</style></noscript>
 </body>
 </html>

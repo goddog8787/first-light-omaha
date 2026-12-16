@@ -33,7 +33,7 @@ export function armory(ui,language,show){
     ui.kitList.append(b);return b;
   });
   function render(){
-    ui.chooseKit.textContent=(zh()?'武器 · ':'Kit · ')+(useSkin?'GLB':name(chosen));
+    (ui.kitLabel??ui.chooseKit).textContent=(zh()?'武器 · ':'Kit · ')+(useSkin?'GLB':name(chosen));
     ui.kitTitle.textContent=zh()?'選擇武器':'Choose your kit';
     ui.kitRule.textContent=zh()?'身體命中兩次或頭部命中一次即可擊倒敵人。':'Two body hits or one head hit defeat a guard.';
     const rates=zh()?['均衡','快速','沉穩']:['Balanced','Rapid','Measured'];

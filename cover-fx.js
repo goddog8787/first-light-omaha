@@ -22,6 +22,7 @@
   let toastTimer = 0;
   function showToast(text, type = 'ok') {
     if (!toast) return;
+    if (panel.open) panel.append(toast);
     toastText.textContent = text;
     toast.classList.toggle('error', type === 'error');
     toast.hidden = false;
@@ -33,173 +34,86 @@
     }, 2600);
   }
 
-  /* ---------- confetti ---------- */
-  const canvas = $('#fxCanvas'), ctx = canvas?.getContext('2d');
-  let parts = [], rafId = 0;
-  function sizeCanvas() { if (canvas) { canvas.width = innerWidth; canvas.height = innerHeight; } }
-  sizeCanvas(); addEventListener('resize', sizeCanvas);
-  const COLORS = ['#f2c386', '#ffe9bf', '#9fd8c4', '#e8d9b5', '#ffc171'];
-  function burst(x, y, n = 70, power = 1) {
-    if (!ctx || reduced || app.dataset.screen !== 'title') return;
-    for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2, v = (2 + Math.random() * 7) * power;
-      parts.push({
-        x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 3.2 * power,
-        w: 4 + Math.random() * 5, h: 3 + Math.random() * 4,
-        rot: Math.random() * Math.PI, vr: (Math.random() - .5) * .35,
-        life: 1, decay: .008 + Math.random() * .012,
-        color: COLORS[(Math.random() * COLORS.length) | 0]
+  // Print wear is generated once. A single static mask covers both lines of type.
+  const stock = document.createElement('canvas');
+  stock.width=960;stock.height=740;
+  const ink=stock.getContext('2d');
+  let seed=1944;
+  function rnd(){seed=seed*16807%2147483647;return seed/2147483647;}
+  if(ink){
+    ink.fillStyle='#fff';ink.fillRect(0,0,960,740);
+    ink.globalCompositeOperation='destination-out';
+    for(let i=0;i<17000;i++){
+      const x=rnd()*960,y=rnd()*740,sz=.55+Math.pow(rnd(),6)*3.4;
+      ink.globalAlpha=.1+rnd()*.72;
+      ink.fillRect(x,y,sz,sz*.8);
+      if(i%8===0)ink.fillRect(x+3,y-1,rnd()*10,1);
+      if(i%170===0)ink.fillRect(x,y,1,rnd()*51);
+    }
+    $('#name').style.setProperty('--wear','url('+stock.toDataURL()+')');
+    stock.width=stock.height=160;
+    const pixels=ink.createImageData(160,160);
+    for(let i=0;i<pixels.data.length;i+=4){
+      pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=rnd()>.5?255:0;
+      pixels.data[i+3]=rnd()*180;
+    }
+    ink.putImageData(pixels,0,0);
+    app.style.setProperty('--grain','url('+stock.toDataURL()+')');
+  }
+
+  // Only move the scene. Keep title and controls still under the pointer.
+  if(finePointer&&!reduced){
+    const cover=$('#cover');
+    let pending=0,x=0,y=0;
+    function shift(e){
+      if(app.dataset.screen!=='title'||app.dataset.lowMotion==='true')return;
+      x=e?(e.clientX/innerWidth-.5)*-12:0;
+      y=e?(e.clientY/innerHeight-.5)*-8:0;
+      if(!pending)pending=requestAnimationFrame(()=>{
+        pending=0;
+        cover.style.setProperty('--px',x+'px');
+        cover.style.setProperty('--py',y+'px');
       });
     }
-    if (!rafId) tick();
-  }
-  function tick() {
-    if (app.dataset.screen !== 'title') {
-      parts.length = 0;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      rafId = 0;
-      return;
-    }
-    rafId = requestAnimationFrame(tick);
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    parts = parts.filter(p => p.life > 0);
-    if (!parts.length) { cancelAnimationFrame(rafId); rafId = 0; return; }
-    for (const p of parts) {
-      p.x += p.vx; p.y += p.vy; p.vy += .22; p.vx *= .985; p.rot += p.vr; p.life -= p.decay;
-      ctx.save(); ctx.globalAlpha = Math.max(p.life, 0); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
-      ctx.fillStyle = p.color; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
-    }
-  }
-  const burstAt = (el, n, power) => {
-    const r = el.getBoundingClientRect();
-    burst(r.left + r.width / 2, r.top + r.height / 2, n, power);
-  };
-
-  /* ---------- title char split (text reveal) ---------- */
-  const h1 = $('#home h1');
-  if (h1) {
-    const letters = (word, base) => [...word].map((c, i) =>
-      `<span class="ch" style="--d:${base + i}">${c}</span>`).join('');
-    h1.innerHTML = letters('FIRST', 0) + ' <em>' + letters('LIGHT', 6) +
-      '<span class="oldName ch" style="--d:11">.</span></em>';
+    addEventListener('pointermove',shift,{passive:true});
+    document.addEventListener('pointerleave',()=>shift(null));
   }
 
-  /* ---------- eyebrow digit pop-in ---------- */
-  const eyebrow = $('#home .eyebrow [data-t="titleDate"]');
-  let wrapping = false;
-  function wrapDigits() {
-    if (!eyebrow || wrapping) return;
-    const raw = eyebrow.textContent;
-    if (!/\d/.test(raw)) return;
-    wrapping = true;
-    let d = 0;
-    eyebrow.innerHTML = raw.replace(/\d/g, c => `<span class="dg" style="--d:${d++}">${c}</span>`);
-    wrapping = false;
+  const likeBtn=$('#likeBtn');
+  function like(value){
+    likeBtn.classList.toggle('liked',value);
+    likeBtn.setAttribute('aria-pressed',String(value));
   }
-  if (eyebrow) {
-    new MutationObserver(() => { if (!wrapping && !eyebrow.querySelector('.dg')) wrapDigits(); })
-      .observe(eyebrow, { childList: true, characterData: true, subtree: true });
-    wrapDigits();
-  }
-
-  /* ---------- skeleton -> reveal ---------- */
-  let readyDone = false;
-  function markReady() {
-    if (readyDone) return; readyDone = true;
-    app.classList.add('ready');
-    setTimeout(() => $('#skeleton')?.remove(), 700);
-  }
-  addEventListener('load', () => setTimeout(markReady, 450));
-  setTimeout(markReady, 2600);
-
-  /* ---------- 3D tilt + parallax ---------- */
-  if (finePointer && !reduced) {
-    const home = $('#home'), cover = $('#cover');
-    let tx = 0, ty = 0, cx = 0, cy = 0, tiltRaf = 0;
-    const step = () => {
-      cx += (tx - cx) * .07; cy += (ty - cy) * .07;
-      if (tw) tw.style.setProperty('--ry', (cx * 3.2).toFixed(2) + 'deg');
-      const tw = $('.titleWrap'); if (tw) tw.style.setProperty('--rx', (-cy * 2.4).toFixed(2) + 'deg');
-      cover.style.setProperty('--px', (cx * -12).toFixed(1) + 'px');
-      cover.style.setProperty('--py', (cy * -8).toFixed(1) + 'px');
-      if (Math.abs(tx - cx) > .001 || Math.abs(ty - cy) > .001) tiltRaf = requestAnimationFrame(step);
-      else tiltRaf = 0;
-    };
-    addEventListener('pointermove', e => {
-      if (app.dataset.screen !== 'title') return;
-      tx = e.clientX / innerWidth - .5; ty = e.clientY / innerHeight - .5;
-      if (!tiltRaf) tiltRaf = requestAnimationFrame(step);
-    }, { passive: true });
-  }
-
-  /* ---------- text state swaps ---------- */
-  function watchSwap(el, onChange) {
-    if (!el) return;
-    let last = el.textContent;
-    new MutationObserver(() => {
-      if (el.textContent === last) return;
-      last = el.textContent;
-      el.classList.remove('swapIn'); void el.offsetWidth; el.classList.add('swapIn');
-      onChange?.(last);
-    }).observe(el, { childList: true, characterData: true, subtree: true });
-  }
-  watchSwap($('#toggleDiff'), t => showToast(t));
-  watchSwap($('#toggleLight'), t => showToast(t));
-  watchSwap($('#chooseKit'), () => showToast(T('toastKit', 'Kit ready')));
-
-  /* ---------- like button ---------- */
-  const likeBtn = $('#likeBtn'), likeCount = $('#likeCount');
-  if (likeBtn) {
-    let liked = localStorage.getItem('fl_liked') === '1';
-    const render = () => {
-      likeBtn.classList.toggle('liked', liked);
-      likeCount.textContent = String(128 + (liked ? 1 : 0));
-    };
-    render();
-    likeBtn.addEventListener('click', () => {
-      liked = !liked;
-      localStorage.setItem('fl_liked', liked ? '1' : '0');
-      render();
-      likeBtn.classList.remove('pop'); void likeBtn.offsetWidth; likeBtn.classList.add('pop');
-      if (liked) { burstAt(likeBtn, 26, .55); showToast(T('toastLike', 'Thanks for the support')); }
-    });
-  }
-
-  /* ---------- squad + card stack tap toggles ---------- */
-  $('.avatars')?.addEventListener('click', () => $('.squad')?.classList.toggle('open'));
-  const stack = $('#cardStack');
-  stack?.addEventListener('click', () => stack.classList.toggle('open'));
-
-  /* ---------- brief panel (gooey plus) ---------- */
-  const wrap = $('#briefWrap'), plus = $('#briefPlus'), panel = $('#briefPanel');
-  let briefToasted = false;
-  function countUp(el) {
-    const target = +el.dataset.count, t0 = performance.now(), dur = 750;
-    const step = now => {
-      const k = Math.min((now - t0) / dur, 1), e = 1 - Math.pow(1 - k, 3);
-      el.textContent = String(Math.round(target * e));
-      if (k < 1) requestAnimationFrame(step);
-      else { el.style.transform = 'scale(1.18)'; setTimeout(() => el.style.transform = '', 160); }
-    };
-    el.style.transition = 'transform .16s';
-    requestAnimationFrame(step);
-  }
-  plus?.addEventListener('click', () => {
-    const open = wrap.classList.toggle('open');
-    plus.setAttribute('aria-expanded', String(open));
-    if (open) {
-      panel.hidden = false;
-      panel.querySelectorAll('[data-count]').forEach(countUp);
-      if (!briefToasted) { briefToasted = true; showToast(T('toastBrief', 'Brief open')); }
-    } else {
-      setTimeout(() => { if (!wrap.classList.contains('open')) panel.hidden = true; }, 320);
-    }
+  try{like(localStorage.getItem('fl_liked')==='1');}catch{like(false);}
+  likeBtn.addEventListener('click',()=>{
+    const liked=!likeBtn.classList.contains('liked');
+    like(liked);
+    try{localStorage.setItem('fl_liked',liked?'1':'0');}catch{}
+    likeBtn.classList.remove('pop');void likeBtn.offsetWidth;likeBtn.classList.add('pop');
+    if(liked)showToast(T('toastLike','Thanks for the support'));
+  });
+  $('.avatars').addEventListener('click',()=>$('.squad').classList.toggle('open'));
+  const plus=$('#briefPlus'),panel=$('#briefPanel');
+  plus.addEventListener('click',()=>{
+    panel.showModal();
+    panel.scrollTop=0;
+    panel.querySelectorAll('[data-count]').forEach(el=>el.textContent=el.dataset.count);
+  });
+  panel.addEventListener('close',()=>{
+    toast.hidden=true;
+    app.append(toast);
+  });
+  panel.addEventListener('click',e=>{
+    if(e.target!==panel)return;
+    const r=panel.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)panel.close();
   });
 
   /* ---------- callsign: dissolve clear + error shake + save ---------- */
   const input = $('#callsignInput'), clearBtn = $('#callsignClear'), saveBtn = $('#callsignSave');
   if (input) {
-    const saved = localStorage.getItem('fl_callsign');
+    let saved;
+    try { saved = localStorage.getItem('fl_callsign'); } catch {}
     if (saved) { input.value = saved; input.closest('.inputWrap').classList.add('hasVal'); }
     input.addEventListener('input', () =>
       input.closest('.inputWrap').classList.toggle('hasVal', input.value.length > 0));
@@ -219,33 +133,21 @@
         showToast(T('toastEmpty', 'Enter a callsign first'), 'error');
         input.focus(); return;
       }
-      localStorage.setItem('fl_callsign', v);
-      burstAt(saveBtn, 18, .45);
+      try { localStorage.setItem('fl_callsign', v); }
+      catch { showToast(lang()==='zh'?'瀏覽器無法儲存呼號':'Browser storage unavailable', 'error'); return; }
       showToast(T('toastSaved', 'Callsign saved'));
     });
   }
   const tips = $('#tipsCheck');
   if (tips) {
-    tips.checked = localStorage.getItem('fl_tips') !== '0';
-    tips.addEventListener('change', () => localStorage.setItem('fl_tips', tips.checked ? '1' : '0'));
+    try { tips.checked = localStorage.getItem('fl_tips') !== '0'; } catch {}
+    tips.addEventListener('change', () => { try { localStorage.setItem('fl_tips', tips.checked ? '1' : '0'); } catch {} });
   }
-
-  /* ---------- campaign start: confetti + success check ---------- */
-  const go = $('#goOverlay');
-  function celebrate(btn, big) {
-    burstAt(btn, big ? 110 : 60, big ? 1.15 : .8);
-    if (go && big) {
-      go.classList.remove('play'); void go.offsetWidth; go.classList.add('play');
-      setTimeout(() => go.classList.remove('play'), 1000);
-    }
-  }
-  $('#play')?.addEventListener('click', e => celebrate(e.currentTarget, true));
-  $('#playAssault')?.addEventListener('click', e => celebrate(e.currentTarget, false));
 
   /* ---------- kit dialog morph (dropdown morph) ---------- */
   const kitBtn = $('#chooseKit'), kitDialog = $('#kitDialog');
   kitBtn?.addEventListener('click', () => {
-    if (!kitDialog || reduced) return;
+    if (!kitDialog || reduced || app.dataset.lowMotion==='true') return;
     requestAnimationFrame(() => requestAnimationFrame(() => {
       if (!kitDialog.open) return;
       const b = kitBtn.getBoundingClientRect(), d = kitDialog.getBoundingClientRect();

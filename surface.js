@@ -2,6 +2,9 @@ import * as T from './vendor/three.module.min.js';
 import {take} from './opening.js';
 import {schedule} from './jobs.js';
 
+// Only these models ship both a packed mesh and a PBR bundle.
+const packedSurfaces=new Set(['bags','car','craft','steel','tank','teeth','wire']);
+
 // Quantized positions, UV seams, split normals and 24-ray baked visibility
 // from the source meshes. Keep the original material and collision envelope.
 export async function fullMesh(key){
@@ -87,7 +90,7 @@ export function surfaceDetail(scene){
     }).catch(e=>console.warn('Keeping regular surface',entry.key,e.message));
   }
   function track(key,mesh,prepare){
-    if(key==='mortar')return;
+    if(!packedSurfaces.has(key))return;
     if(!entries.has(key))entries.set(key,{key,prepare,materials:new Map(),attach:[],swaps:[]});
     const entry=entries.get(key);
     const mat=mesh.material;

@@ -455,6 +455,11 @@ export function createHarbor(scene) {
     const turn=key!=='mortar';
     dressing.place(key,[{x:p.x,z:p.z,width:turn?p.d:p.w,depth:turn?p.w:p.d,height:p.h,yaw:turn?Math.PI/2:0}],key==='tank'?tankProxy:null);
   }
+  // Static scenery only. Keep the aid station clear of the wire and the
+  // vehicles and ruined house beyond the eastern patrol lanes.
+  dressing.place('tent',[{x:-28,z:24.9,width:5,height:2.7,depth:4.8,yaw:3.24}]);
+  dressing.place('house',[{x:45,z:45.5,y:beachSurface(45,45.5)-.35,width:8.2,height:6.5,depth:6.6,yaw:2.79}]);
+  dressing.place('convoy',[{x:36,z:22.75,width:6.4,height:3.1,depth:6,yaw:.5}]);
   const contactCloud=surfaceCloud(scene),sparksFx=hitSparks(scene),ringFx=breachRing(scene,beachSurface);
   const blastsFx=bunkerBlasts(scene,bunkers,bunkerStart,beachSurface),glintFx=aimGlint(scene,soldier,beachSurface);
   const fragFx=fragBlasts(scene);

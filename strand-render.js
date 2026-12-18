@@ -328,6 +328,17 @@ export function buildCoast(scene,ready){
     x:p.x,z:p.z,width:width*p.scale,height:height*p.scale,depth:depth*p.scale,yaw:p.yaw
   }));
   dressing.place('steel',obstacleSlots('iron',2.1,1.62,1.42),beams);
+  // Visual dressing in shore coordinates. The stretcher faces the aid tent.
+  dressing.place('medics',[{x:-28.75,z:16.8,width:2.7,height:1.82,depth:.75,yaw:1.45}]);
+  dressing.place('fighter',[{x:-38,z:9.15,width:10.4,height:3.2,depth:10.4,yaw:1.15}]);
+  dressing.place('gear',[
+    {x:-19,z:3.5,width:1.7,height:.45,depth:1.44,yaw:.4},
+    // Set the bags into the outer lip of the crater near (10, 10).
+    {x:11.6,z:7.4,y:beachSurface(11.6,7.4)-.135,width:1.5,height:.4,depth:1.27,yaw:2.1},
+    {x:-20.35,z:25.7,width:1.9,height:.5,depth:1.61,yaw:1.2}
+  ]);
+  // The cable boat starts at (58, -118). Keep the anchored hull seaward of it.
+  dressing.place('lst',[{x:58,z:-137,y:-2.4,width:16.5,height:13.5,depth:56,yaw:1.45}]);
   let alive=true;
   schedule(()=>new GLTFLoader().loadAsync(new URL('./assets/strand-props.glb',import.meta.url).href),1).then(gltf=>{
     for(const model of gltf.scene.children){

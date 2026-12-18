@@ -1,6 +1,6 @@
 # First Light · Neptune Vanguard
 
-The ten Tripo models supplied by the artist are used in the playable WebGL campaign. Each GLB contains quantized geometry and a base-color WebP. The mid-distance uniforms load normal maps separately. The close-up models include material maps.
+The playable WebGL campaign uses 17 artist-supplied Tripo models in v59. The original ten are listed below. Each GLB contains quantized geometry and a base-color WebP. The mid-distance uniforms load normal maps separately. The close-up models include material maps.
 
 | Model | Use |
 | --- | --- |
@@ -10,6 +10,20 @@ The ten Tripo models supplied by the artist are used in the playable WebGL campa
 | M2 mortar | Scenery near the inland casemate. |
 | Concertina wire | Five sections lower when the engineer event opens the passage. |
 | Curved sandbags, dragon’s teeth and Czech hedgehogs | Repeated shore and ridge obstacles. |
+
+## v59 · Seven additional Tripo models
+
+These GLBs in `assets/tripo/` add nine static instances to the WebGL campaign. They use the existing scenery loader and embedded materials. They add no collision, item pickups or mission triggers. Triangle counts are per GLB, taken from the indexed `Close` mesh.
+
+| Model | File | Use | Triangles |
+| --- | --- | --- | ---: |
+| Stretcher team | `medics.glb` | Two medics carrying a casualty toward the western aid tent. | 49,972 |
+| Grounded fighter | `fighter.glb` | Aircraft wreck on the western beach, visible on approach. | 56,816 |
+| Ruined house | `house.glb` | Damaged building on the eastern rise, facing the beach. | 102,920 |
+| Landing ship, tank (LST) | `lst.glb` | Anchored offshore beyond the incoming cable boat. | 110,712 |
+| Vehicle convoy | `convoy.glb` | Parked vehicles east of the pier ramp, separate from the mission boats. | 82,048 |
+| Field gear | `gear.glb` | Three scattered equipment piles sharing one instanced mesh. | 49,850 |
+| Medical tent | `tent.glb` | Aid station inland of the western seawall, with the entrance facing the beach. | 60,290 |
 
 The original coastal FBX also provides details in assets/strand-props.glb. The Canvas compatibility renderer uses directional portraits and lightweight scenery.
 
@@ -32,7 +46,7 @@ Built on [the playable convoy revision](https://github.com/goddog8787/relay-zero
 
 The supplied military topographic map was rendered from the FBX and its base-color texture with an orthographic camera in Blender. The pause screen pairs the resulting WebP with the live six-stage chapter log. No extra 3D map is loaded during play.
 
-The existing ten in-world models, including their extra mesh levels, share a 117,348-byte ambient occlusion file. The bake samples 36 hemisphere rays per vertex against the corresponding original game mesh. The browser uses normalized vertex colors for the effect, so instances reuse the same data. Missing entries default to neutral lighting. The ocean uses the same wave spectrum for the water, boat motion and squad wakes.
+The original ten in-world models, including their extra mesh levels, share a 117,348-byte ambient occlusion file. The bake samples 36 hemisphere rays per vertex against the corresponding original game mesh. The browser uses normalized vertex colors for the effect, so instances reuse the same data. Missing entries default to neutral lighting. The ocean uses the same wave spectrum for the water, boat motion and squad wakes.
 
 ## Character close-ups
 
@@ -57,12 +71,12 @@ High and Ultra stream seven sets of source geometry and material maps after the 
 | Concrete block | 14,350 | 1536 | 768 |
 | Wire | 14,060 | 1536 | 768 |
 
-The aircraft and particle effects are procedural. The game's shared clock synchronizes each flyover with a stereo engine pass. Run `node tests/surfaces.mjs` to verify the packed index buffers, bow clearance and texture containers.
+The flying aircraft and particle effects are procedural. The grounded fighter added in v59 is a separate static model. The game's shared clock synchronizes each flyover with a stereo engine pass. Run `node tests/surfaces.mjs` to verify the packed index buffers, bow clearance and texture containers.
 
 ## Tripo 3D Lab · Interactive Showcase
 
-Open **Tripo 3D Lab** directly from the title screen to inspect all 10 runtime Tripo GLB models in a dedicated WebGL2 PBR turntable stage before deploying:
+Open **Tripo 3D Lab** directly from the title screen to inspect the original 10 Tripo models in a dedicated WebGL2 PBR turntable stage before deploying:
 
-- **Full cast coverage**: `ally-detail` / `ally`, `guard-detail` / `guard` (with normal maps & baked AO), `craft`, `tank`, `car`, `mortar`, `wire`, `bags`, `steel`, and `teeth`.
+- **Original collection**: `ally-detail` / `ally`, `guard-detail` / `guard` (with normal maps & baked AO), `craft`, `tank`, `car`, `mortar`, `wire`, `bags`, `steel`, and `teeth`.
 - **LOD & inspection fidelity**: Automatically hides the `Distant` sub-mesh on multi-LOD models so close-up triangle/vertex telemetry and wireframe view reflect pure high-detail geometry.
 - **Interactive studio controls**: Orbit/drag & scroll/pinch zoom, auto-turntable toggle, wireframe overlay, 3 lighting rigs (**Dawn**, **Moonlight**, **Studio**), bilingual EN/ZH captions, Armory deep-link, and deterministic WebGL resource disposal on dialog close.

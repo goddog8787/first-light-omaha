@@ -18,7 +18,7 @@ export function createMission(veteran=false,choice='dawn') {
   return {
     veteran,leadLock:0,leadReplied:false,delivered:0,convoy:null,expired:false,kit,ammo:kit.capacity,reloadUntil:0,jumpHeight:0,jumpSpeed:0,grounded:true,aim:0,supplied:false,flareAt:-Infinity,flareCharge:false,
     phase:'boat',waypoint:0,time:0,x:.98,z:fleet[0].start-2.33,health:100,control:0,secured:0,
-    nextVolley:25,volley:0,windup:null,lastGuard:-Infinity,guardPhase:null,pressure:0,anchor:null,hits:[],lastHit:-10,recover:0,regroups:0,checkpoint:{x:.2,z:-8},
+    protectedUntil:0,nextVolley:25,volley:0,windup:null,lastGuard:-Infinity,guardPhase:null,pressure:0,anchor:null,hits:[],lastHit:-10,recover:0,regroups:0,checkpoint:{x:.2,z:-8},
     shake:0,move:0,sprint:0,moveSpread:0,shotBloom:0,spread:0,lastShotDir:null,flashAt:-10,shots:0,allyShots:0,allyKills:0,nextSupport:24,coverFire:[],
     losses:[],lost:0,burst:null,nextBurst:Infinity,burstIndex:0,
     lookouts:[],responses:[],allyCues:[],cancelled:[],supportCursor:0,
@@ -446,7 +446,7 @@ function battle(s,input,events){
       continue;
     }
     p.processed=true;
-    if(!clearPath(s,p.origin,target))continue;
+    if(s.time<s.protectedUntil||!clearPath(s,p.origin,target))continue;
     const amount=Math.min(s.health,(p.burst?8:14)*(input.steady?.5:1)*(1-.25*(s.crouch??0)));
     s.lastHit=s.time;s.health=Math.max(0,s.health-amount);s.shake=input.steady?.2:.37;
     s.hits.push({at:s.time,origin:p.origin,source:p.id,x:s.x,z:s.z,amount});events.push('incoming');
@@ -515,7 +515,7 @@ export function step(s,dt,input) {
       s.jumpHeight=s.jumpSpeed=s.reloadUntil=s.aim=s.moveSpread=s.shotBloom=s.spread=s.crouch=0;s.ammo=s.kit.capacity;s.grounded=true;
       s.barrage=null;
       if(s.grenades)s.grenades.length=0;
-      s.physics?.regroup(s);s.health=90;s.nextVolley=s.time+5;s.hits.length=0;
+      s.physics?.regroup(s);s.health=90;s.protectedUntil=s.time+2.5;s.nextVolley=s.time+5;s.hits.length=0;
       s.nextBurst=s.time+4;
       events.push('backIn');
     }
@@ -536,7 +536,7 @@ export function step(s,dt,input) {
       if(s.leadLock>=1){s.leadReplied=true;s.flareCharge=true;events.push('leadReply');}
     }
     if(s.time>=boatSeconds){
-      s.phase='wall';s.checkpoint={x:s.x,z:s.z};s.nextVolley=s.time+3.2;s.nextBurst=s.time+1.2;events.push('landing');
+      s.phase='wall';s.protectedUntil=s.time+2.5;s.checkpoint={x:s.x,z:s.z};s.nextVolley=s.time+3.2;s.nextBurst=s.time+1.2;events.push('landing');
     }
     return events;
   }

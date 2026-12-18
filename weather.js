@@ -105,6 +105,12 @@ export function createWeather(scene,cloud){
     }
     loc.setXYZW(n,-x,y,z,w);form.setXYZ(n,h,a,kind);tint.setXYZW(n,r,g,b,opacity);n++;
   }
+  const lampPoint=new T.Vector3();
+  function navigationLight(ship,x,y,z,size,r,g,b,brightness){
+    lampPoint.set(x,y,z).applyMatrix4(ship.matrixWorld);
+    puff(-lampPoint.x,lampPoint.y,lampPoint.z,size,size,0,r,g,b,brightness,2);
+    puff(-lampPoint.x,lampPoint.y,lampPoint.z,size*2.8,size*2.8,0,r,g,b,brightness*.22,2);
+  }
   const plumes=[[-15.35,10.1,1.26,1],[-22,36,2,.77],[10,50,2.38,.87],[27,39.5,2.0,.70],[16.4,25.4,1.02,.79],[-37,17,.62,1.12]];
   const steps=[];
   function stepSpray(person,index,camera){
@@ -119,6 +125,29 @@ export function createWeather(scene,cloud){
     const lean=pressure>0,thin=pressure>1;
     n=0;const t=s.time,night=s.night,dim=night?.59:1,calm=s.reducedMotion;
     accents.update(s,lite,ultra,pressure);
+    // Share culling, textures and the existing weather draw with both props.
+    const ship=scene.userData.landingShip,light=ship?.userData.lights;
+    if(light>0){
+      ship.updateMatrixWorld();
+      navigationLight(ship,5.88,4.48,-12.6,.96,1,.06,.02,light);
+      navigationLight(ship,-5.61,4.48,-13.1,.96,.04,1,.49,light);
+      navigationLight(ship,0,11.22,-13.66,1.15,1,.86,.57,light*(calm?.85:.4+.6*Math.pow(.5+.5*Math.sin(t*2.2),4)));
+    }
+    const motor=scene.userData.fighterEngine;
+    if(motor&&(s.x-motor.x)**2+(s.z-motor.z)**2<90*90){
+      const {x,y,z}=motor,billows=thin?5:9;
+      for(let i=0;i<billows;i++){
+        const u=frac(i/billows+t*.18),w=.5+1.6*u,lum=(.053+.13*u)*dim;
+        puff(x+u*u*2.8+.12*Math.sin(8*u+t),y+u*4.6,z+.3*u,w,w*1.31,i+t*.29,
+          lum,lum,lum*1.07,Math.min(1,10*u)*.59*(1-u*u),3.2+.021*i);
+      }
+      const flicker=calm?.4:.68+.25*Math.sin(14*t)+.07*Math.cos(23*t);
+      puff(x,y+.09,z,.64,.64*flicker+.24,-.3,1,.37,.04,flicker,1);
+      if(!calm)for(let i=0;i<(thin?2:5);i++){
+        const u=frac(t*.39+.037*i);
+        if(u<.38)puff(x+u*(1.7+i*.29),y+u*(3.3-.3*i),z+.075*i,.043,.098,-.55,1,.57,.14,1-u/.38,2);
+      }
+    }
     const count=lite?9:ultra?21:15;
     for(let j=0;j<plumes.length;j++){
       const [x,z,h,size]=plumes[j],y=ground(x,z)+h;

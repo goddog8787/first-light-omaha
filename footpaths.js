@@ -21,6 +21,12 @@ boxes.push({left:16.46,right:23.54,near:-1,far:19.32});
 for(const {from,to,opens} of wireSections){
   if(!opens)boxes.push({left:from-.6,right:to+.6,near:wire.z-.92,far:wire.z+.92});
 }
+// NPC routing only. The player and ballistics retain the original map.
+// Keep the ramp shoulders clear for passing and route around the new sets.
+boxes.push({left:24.95,right:35.05,near:19.05,far:28.95},
+  {left:16.6,right:27.95,near:42.65,far:53.35},
+  {left:-34.5,right:-19.55,near:-3.35,far:11.55},
+  {left:-30.35,right:-23.65,near:21.65,far:28.15});
 const inside=(x,z,b)=>x>b.left&&x<b.right&&z>b.near&&z<b.far;
 export const free=(x,z)=>!boxes.some(b=>inside(x,z,b));
 const corners=[];

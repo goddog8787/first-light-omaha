@@ -424,6 +424,9 @@ export function createHarbor(scene) {
       const ang=k*Math.PI*2/5;cylinder(mats.iron,edge+.133*Math.cos(ang),D+2.51,z+.133*Math.sin(ang),.011,.30);
     }
   }
+  // Support the seaward edge of the ruin on sloping ground.
+  const houseY=beachSurface(22.25,48)-.35;
+  block(mats.stone,22.25,houseY-.44,48,6.25,.96,4.95,0,2.79);
   const rollers=[];for(const [x,z,r] of [[13.65,17,.73],[12.5,18.8,.51],[24.5,-19.5,.43]]){
     const y=deckHeight(x,z)??beachSurface(x,z);
     for(let l=0;l<4;l++){const ring=new T.TorusGeometry(r-l*.08,.048,8,48);
@@ -455,11 +458,32 @@ export function createHarbor(scene) {
     const turn=key!=='mortar';
     dressing.place(key,[{x:p.x,z:p.z,width:turn?p.d:p.w,depth:turn?p.w:p.d,height:p.h,yaw:turn?Math.PI/2:0}],key==='tank'?tankProxy:null);
   }
-  // Static scenery only. Keep the aid station clear of the wire and the
-  // vehicles and ruined house beyond the eastern patrol lanes.
-  dressing.place('tent',[{x:-28,z:24.9,width:5,height:2.7,depth:4.8,yaw:3.24}]);
-  dressing.place('house',[{x:45,z:45.5,y:beachSurface(45,45.5)-.35,width:8.2,height:6.5,depth:6.6,yaw:2.79}]);
-  dressing.place('convoy',[{x:36,z:22.75,width:6.4,height:3.1,depth:6,yaw:.5}]);
+  const canvasWind={value:new T.Vector3()};
+  dressing.place('tent',[{x:-27,z:24.9,width:5,height:2.7,depth:4.8,yaw:3.24}],null,scene,(mesh,size)=>{
+    // The doorway faces local +Z. Use the existing albedo to colour the
+    // lantern spill, so the light costs no shadow or extra lighting pass.
+    mesh.material.customProgramCacheKey=()=>'aid-station';
+    mesh.material.onBeforeCompile=shader=>{
+      shader.uniforms.cloth=canvasWind;shader.uniforms.bounds={value:size};
+      shader.vertexShader='uniform vec3 cloth,bounds;varying vec3 canvasPt;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        vec3 p=position/bounds;
+        float hem=smoothstep(.015,.11,p.y)*(1.-smoothstep(.24,.58,p.y));
+        float flap=smoothstep(.24,.38,p.z)*(1.-smoothstep(.19,.38,abs(p.x)));
+        float wave=sin(cloth.x*2.4+12.*p.x+5.*p.y)+.3*sin(cloth.x*4.6+17.*p.z);
+        canvasPt=p;
+        p.z+=cloth.y*wave*hem*(.0015+.006*flap);
+        vec3 transformed=p*bounds;
+      `);
+      shader.fragmentShader='uniform vec3 cloth;varying vec3 canvasPt;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+        #include <emissivemap_fragment>
+        vec3 offset=(canvasPt-vec3(0.,.32,.31))*vec3(4.9,2.25,3.1);
+        float spill=max(0.,1.-dot(offset,offset));
+        totalEmissiveRadiance+=vec3(1.,.42,.085)*cloth.z*spill*spill*(.28+diffuseColor.rgb);
+      `);
+    };
+  });
+  dressing.place('house',[{x:22.25,z:48,y:houseY,width:8.2,height:6.5,depth:6.6,yaw:2.79}]);
+  dressing.place('convoy',[{x:30,z:24,y:beachSurface(30,24)-.085,width:6.4,height:3.1,depth:6,yaw:.5}]);
   const contactCloud=surfaceCloud(scene),sparksFx=hitSparks(scene),ringFx=breachRing(scene,beachSurface);
   const blastsFx=bunkerBlasts(scene,bunkers,bunkerStart,beachSurface),glintFx=aimGlint(scene,soldier,beachSurface);
   const fragFx=fragBlasts(scene);
@@ -519,6 +543,7 @@ export function createHarbor(scene) {
     return slot+1;
   }
   return {detail(ultra){masonry.value=ultra?1:0;},update(s){
+    canvasWind.value.set(s.time,s.reducedMotion?0:1,s.night?2.1:1.15);
     gust(s);updateMarks(s.marks);
     const raised=ease((s.time-s.gateAt)/1.5);
     gate.position.y=D+raised*2.62;

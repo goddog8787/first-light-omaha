@@ -834,11 +834,16 @@ ui.settingsButton.addEventListener('click',()=>show(ui.settings));
 ui.controlsButton.addEventListener('click',()=>show(ui.controls));
 ui.historyButton.addEventListener('click',()=>show(ui.history));
 ui.resultHistory.addEventListener('click',()=>show(ui.history,ui.result));
+// Pause on press, including a second touch while the stick is held.
+// A drag or cancelled release need not generate a synthetic click.
 ui.pause.addEventListener('pointerdown',e=>{
-  if(!mobile||mode!=='play'||e.button!==0)return;
-  e.preventDefault();pause();
+  if(mode!=='play'||e.button!==0)return;
+  e.stopPropagation();e.preventDefault();pause();
+},{capture:true});
+ui.pause.addEventListener('click',e=>{
+  e.stopPropagation();
+  if(mode==='play')pause(); // keyboard and assistive activation
 });
-ui.pause.addEventListener('click',pause);
 let capturing=false;
 async function captureFromCanvas(snapshot,fromKey=false){
   if(capturing||!snapshot||!renderer)return;
@@ -936,7 +941,9 @@ ui.saveCard?.addEventListener('click',async()=>{
 });
 ui.pauseControls.addEventListener('click',()=>show(ui.controls,ui.paused));
 ui.pauseSettings.addEventListener('click',()=>show(ui.settings,ui.paused));
-ui.resume.addEventListener('click',resume);
+ui.resume.addEventListener('click',e=>{
+  if(mode==='paused'&&(!e.detail||performance.now()-pauseAt>180))resume();
+});
 ui.leave.addEventListener('click',menu);
 ui.resultMenu.addEventListener('click',menu);
 // Relative heading in the fictional chapter: zero faces inland.

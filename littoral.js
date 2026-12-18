@@ -37,7 +37,14 @@ function populate(){
       if((Math.abs(x-pier.x)<6&&z<pier.land+1)||t<.22||points.some(p=>Math.hypot(p.x-x,p.z-z)<4.5)||passage(x,z))continue;
       const kind=t<.51?'iron':t<.65?'Steel':t<.78?'Block':t<.90?'Debris':'post';
       const scale=.81+random()*.47,yaw=random()*Math.PI*2;
-      props.push({x,z,scale,yaw,kind});
+      // Keep the same random draws and indices, but clear the fighter,
+      // eastern motor pool and ruined house of scenery seeded underneath.
+      let offset=0;
+      if(kind==='Steel'&&Math.hypot(x+29.17,z-4.84)<.1)offset=-9;
+      if(kind==='Block'&&Math.hypot(x+30.85,z+2.41)<.1)offset=-5;
+      if(kind==='post'&&Math.hypot(x-26.07,z-24.96)<.1)offset=10;
+      if(kind==='Debris'&&Math.hypot(x-22.3,z-52.49)<.1)offset=8;
+      props.push({x:x+offset,z,scale,yaw,kind});
     }
   }
   return props;

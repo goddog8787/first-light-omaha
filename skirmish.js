@@ -70,6 +70,7 @@ export function configureAssault(s,seaRush=false){
     s.physicalY=walkingSurface(s.x,s.z);
     s.checkpoint={x:.4,z:6.5};
   }
+  if(!seaRush)s.protectedUntil=s.time+2.5;
   spawnWave(s,1);
   return s;
 }
@@ -90,6 +91,7 @@ export function skipCrossing(s){
   s.checkpoint={x:s.x,z:s.z};
   s.leadReplied=true;
   s.flareCharge=true;
+  s.protectedUntil=s.time+2.5;
   s.nextVolley=s.time+2.4;
   s.nextBurst=s.time+1.6;
   s.nextSupport=s.time+1.4;

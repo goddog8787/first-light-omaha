@@ -273,7 +273,7 @@ export function createLaunches(scene,ready,onFailure){
       crew.visible=!infantry.ready;
       for(let i=0;i<passengers.length;i++){
         const actor=crewIdentity(id,i),local=passengerPose(id,i,time),seed=i+id*12;
-        const w=local.waiting*(1-local.fall);
+        const w=id===3?0:local.waiting*(1-local.fall);
         const r0=chaos(seed+1),r1=chaos(seed+7),r2=chaos(seed+13),r3=chaos(seed+19),r4=chaos(seed+29),r5=chaos(seed+37),r6=chaos(seed+43);
         const side=Math.sign(local.x)||1;
         // Fade the deck offset continuously, even while stepping around a seat.
@@ -317,7 +317,7 @@ export function createLaunches(scene,ready,onFailure){
           const awake=1-(rawMarch?.fall??local.fall);
           const breath=Math.sin(local.phase)*awake;
           mRoll+=.027*Math.sin(mPhase)*mPace*(1-(rawMarch?.low??0))*awake;
-          const gun=infantry.add(camera,a.x,a.y+.18*(rawMarch?.fall??0),a.z,mYaw,mRoll,mPitch,mHeight,mPhase,mPace,
+          const gun=infantry.add(camera,a.x,a.y+(a.restLift??.18)*(rawMarch?.fall??0),a.z,mYaw,mRoll,mPitch,mHeight,mPhase,mPace,
             mStoop,mHead,seed,false,rawMarch?.firing??0,rawMarch?0:1-local.off,mCrouch,breath,rawMarch?.low??0,
             rawMarch?.aim??0);
           if(gun&&rawMarch?.firing)recordTip(state.coverFire.find(f=>f.k===seed),gun);

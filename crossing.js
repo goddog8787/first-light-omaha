@@ -24,7 +24,21 @@ export function course(boat,t){
   return {x:boat.x+Math.sin(k*Math.PI)*Math.sin(boat.yaw)*2.8,z:boat.start+(boat.end-boat.start)*travel};
 }
 export function boatPose(boat,t,state){
-  if(state?.boats?.[boat.id])return state.boats[boat.id];
+  const fixed=state?.boats?.[boat.id];
+  // The fourth launch stays alongside the pier. Rapier freezes the fleet
+  // after landing, so settle this non-playable hull against the live sea.
+  // Average over the waterplane instead of following each short crest.
+  if(boat.id===3&&t>30.85){
+    const p=fixed??course(boat,t),u=ease((t-30.85)/1.4);
+    const {x,z}=p,yaw=boat.yaw,c=Math.cos(yaw),s=Math.sin(yaw);
+    const sample=(a,b)=>waveHeight(x+c*a+s*b,z-s*a+c*b,t);
+    const fore=sample(0,3),aft=sample(0,-3),left=sample(-1.4,0),right=sample(1.4,0);
+    const y=(fore+aft+left+right+2*sample(0,0))/6-.23;
+    return {x,z,yaw,y:(fixed?.y??sample(0,0))*(1-u)+u*y,
+      pitch:(fixed?.pitch??0)*(1-u)+u*(aft-fore)*.066,
+      roll:(fixed?.roll??0)*(1-u)+u*(right-left)*.12};
+  }
+  if(fixed)return fixed;
   const p=course(boat,t);
   return {...p,y:waveHeight(p.x,p.z,t),yaw:boat.yaw,
     roll:(waveHeight(p.x+1.4,p.z,t)-waveHeight(p.x-1.4,p.z,t))/2.8,
@@ -154,6 +168,14 @@ export function passengerPose(id,index,t){
       const near=1-ease((Math.abs(z-obstacle.z-.24)-.35)/.88);
       bypass=Math.max(bypass,near*ease(distance/.49));
     }
+  }
+  // Two staggered files on the stationary pier launch. Keep the fallen
+  // passenger's berth separate and the rear and forward rails clear.
+  if(id===3){
+    const row=index>>1;
+    return {x:side*(.96+.045*Math.sin(2.4*index)),z:-1.52+row*1.08+.11*side,
+      height:actor.height*(1-bend*.57),lean:fall*.96+.035*Math.sin(phase),
+      gait,pace,crouch,brace,turn:turn*.72,head,phase,sway,waiting,lift:0,off:0,walk,fall,bend};
   }
   return {x:seat.x+shift+side*(.15*fall-.54*bypass)+ease((z-rampEnd)/3.6)*(seat.x*1.4+Math.sin(index*2.2)*1.5),
     z,height:actor.height*(1-bend*.57),lean:fall*.96+Math.sin(phase)*.035+walk*.04,

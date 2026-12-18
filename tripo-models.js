@@ -106,7 +106,7 @@ export function discard(model){
 }
 export function setDressing(scene){
   let closed=false;
-  function place(key,slots,proxy=null,parent=scene){
+  function place(key,slots,proxy=null,parent=scene,prepare=null){
     if(!slots.length)return;
     loadModel(key).then(model=>{
       if(closed){discard(model);return;}
@@ -114,11 +114,12 @@ export function setDressing(scene){
       g.computeBoundingBox();const size=g.boundingBox.getSize(new T.Vector3());
       const group=new T.InstancedMesh(g,source.material,slots.length),o=new T.Object3D();
       group.name='Tripo '+key;group.castShadow=group.receiveShadow=true;
-      slots.forEach(({x,z,y,width,height,depth,yaw=0},i)=>{
-        o.position.set(-x,y??beachSurface(x,z)-.035,z);o.rotation.y=yaw;
+      slots.forEach(({x,z,y,width,height,depth,yaw=0,pitch=0},i)=>{
+        o.position.set(-x,y??beachSurface(x,z)-.035,z);o.rotation.set(pitch,yaw,0,'YXZ');
         o.scale.set(width/size.x,height/size.y,depth/size.z);o.updateMatrix();group.setMatrixAt(i,o.matrix);
       });
       if(parent===scene&&slots.length>=6)group.userData.shoreRadius=key==='bags'?5.5:3.8;
+      prepare?.(group,size);
       group.computeBoundingSphere();parent.add(group);scene.userData.surfaces?.track(key,group);
       if(proxy)proxy.visible=false;
     }).catch(err=>console.warn('Scenery unavailable:',key,err.message));

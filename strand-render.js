@@ -1,3 +1,4 @@
+import {sceneBeats} from './strand-beats.js';
 import {schedule} from './jobs.js';
 import {createSpray} from './spray.js';
 import {surfaceGLSL} from './swell.js';
@@ -24,10 +25,16 @@ const atmosphere=`
   uniform vec3 sunDir;uniform float moonlit;uniform float cloudReady;uniform float dawnProgress;uniform float clock;
   vec3 cloudLight(vec3 d){
     float h=max(.0,d.y);
-    vec2 uv=d.xz/(1.+h)*.49+.5+vec2(clock*.0018,clock*.0006);
+    // Keep both sky discs inside the texture. Mirroring a moving seam
+    // across the horizon used to stretch streaks into vertical curtains.
+    vec2 disk=d.xz/(1.+h);
+    vec2 drift=vec2(sin(clock*.009),cos(clock*.007));
+    vec2 uv=.5+.405*disk+.066*drift;
+    vec2 crosswind=mat2(.6,.8,-.8,.6)*disk;
     vec3 sampled=texture2D(cloudMap,uv).rgb;
-    vec3 upper=texture2D(cloudMap,uv*1.45-vec2(clock*.0011,.17)).rgb;
-    sampled=mix(sampled,upper,.28);
+    vec3 upper=texture2D(cloudMap,.5+.34*crosswind+.093*drift.yx).rgb;
+    sampled=mix(sampled,upper,.43);
+    sampled=mix(vec3(.64,.68,.71),sampled,.46+.54*smoothstep(.01,.32,h));
     float bands=sin(d.x*7.+d.z*5.)*cos(d.z*9.-d.x*4.)*.5+.5;
     vec3 fallbackSky=mix(vec3(.62,.68,.73),vec3(.28,.36,.44),smoothstep(.0,.75,h))+vec3(.04,.045,.05)*bands*(1.-smoothstep(.0,.5,h));
     vec3 sky=mix(fallbackSky,sampled,step(.5,cloudReady)*step(.001,dot(sampled,vec3(1.))));
@@ -329,8 +336,34 @@ export function buildCoast(scene,ready){
   }));
   dressing.place('steel',obstacleSlots('iron',2.1,1.62,1.42),beams);
   // Visual dressing in shore coordinates. The stretcher faces the aid tent.
-  dressing.place('medics',[{x:-28.75,z:16.8,width:2.7,height:1.82,depth:.75,yaw:1.45}]);
-  dressing.place('fighter',[{x:-38,z:9.15,width:10.4,height:3.2,depth:10.4,yaw:1.15}]);
+  const gait={value:new T.Vector4()},engine=new T.Vector3(-30.45,2.23,5.55);
+  let lastTime=-1,stepTime=0,holdUntil=-1,medics;
+  dressing.place('medics',[{x:-22,z:15,width:2.7,height:1.82,depth:.75,yaw:1.45}],null,scene,(mesh,size)=>{
+    medics=mesh;
+    // A single unrigged scan. Separate the two pairs of boots by their
+    // local X valleys and keep both grips coupled to the litter.
+    mesh.material.customProgramCacheKey=()=>'field-medics';
+    mesh.material.onBeforeCompile=shader=>{
+      shader.uniforms.gait=gait;shader.uniforms.bounds={value:size};
+      shader.vertexShader='uniform vec4 gait;uniform vec3 bounds;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        vec3 p=position/bounds;
+        float foot=1.-smoothstep(.045,.39,p.y);
+        float pair=2.*smoothstep(.268,.335,abs(p.x))-1.;
+        float leg=pair*sign(p.x)*gait.x;
+        p.x+=foot*leg*.034;
+        p.y+=foot*.027*max(0.,leg);
+        float carried=smoothstep(.08,.43,p.y);
+        p.y+=carried*(gait.y+.014*gait.z*p.x-.031*gait.w);
+        p.z+=carried*.016*gait.z;
+        p.x-=smoothstep(.70,.98,p.y)*.029*gait.w;
+        vec3 transformed=p*bounds;
+      `);
+    };
+  });
+  // Pitch the wreck about its local axle so the tail wheel reaches the sand.
+  dressing.place('fighter',[{x:-27,z:4.1,y:beachSurface(-27,4.1)-.32,width:10.4,height:3.2,depth:10.4,yaw:1.15,pitch:-.032}],null,scene,()=>{
+    scene.userData.fighterEngine=engine;
+  });
   dressing.place('gear',[
     {x:-19,z:3.5,width:1.7,height:.45,depth:1.44,yaw:.4},
     // Set the bags into the outer lip of the crater near (10, 10).
@@ -338,7 +371,38 @@ export function buildCoast(scene,ready){
     {x:-20.35,z:25.7,width:1.9,height:.5,depth:1.61,yaw:1.2}
   ]);
   // The cable boat starts at (58, -118). Keep the anchored hull seaward of it.
-  dressing.place('lst',[{x:58,z:-137,y:-2.4,width:16.5,height:13.5,depth:56,yaw:1.45}]);
+  const ship=new T.Group();
+  ship.position.set(-58,0,-137);ship.rotation.order='YXZ';ship.rotation.y=1.45;scene.add(ship);
+  dressing.place('lst',[{x:0,z:0,y:-2.4,width:16.5,height:13.5,depth:56}],null,ship,()=>{
+    scene.userData.landingShip=ship;
+  });
+  // Sample the same spectrum as the water in the ship's local frame.
+  // Four stations reject short crests. Smooth only these visual offsets.
+  const C=Math.cos(1.45),S=Math.sin(1.45);
+  const seaAt=(x,z,t)=>waveHeight(58-C*x-S*z,-137-S*x+C*z,t)-.1;
+  function fieldMotion(s){
+    const t=s.time,reset=lastTime<0||t<lastTime||t-lastTime>.5;
+    const dt=reset?0:t-lastTime;
+    if(reset){stepTime=t;holdUntil=-1;}
+    lastTime=t;
+    if(medics){
+      const check=b=>{
+        if(b.at<=t&&t-b.at<1&&(b.x+22)**2+(b.z-15)**2<49)holdUntil=Math.max(holdUntil,b.at+1);
+      };
+      s.blasts?.forEach(check);sceneBeats(s).live.forEach(check);
+      const remain=holdUntil-t;
+      if(remain<=0)stepTime+=dt;
+      const a=stepTime*5.7,m=s.reducedMotion?0:1;
+      gait.value.set(m*Math.sin(a),m*.012*(.5-.5*Math.cos(2*a)),m*Math.cos(a),
+        m*Math.min(1,Math.max(0,remain*4),Math.max(0,(1-remain)*7)));
+    }
+    const bow=seaAt(0,21,t),stern=seaAt(0,-21,t),port=seaAt(-6,0,t),star=seaAt(6,0,t);
+    const gain=reset?1:1-Math.exp(-dt*1.15),amp=s.reducedMotion?0:1;
+    ship.position.y+=gain*(amp*(bow+stern+port+star)*.25-ship.position.y);
+    ship.rotation.x+=gain*(amp*(stern-bow)/42-ship.rotation.x);
+    ship.rotation.z+=gain*(amp*(star-port)/24-ship.rotation.z);
+    ship.userData.lights=s.night?1:Math.max(0,.56-1.6*shared.dawnProgress.value);
+  }
   let alive=true;
   schedule(()=>new GLTFLoader().loadAsync(new URL('./assets/strand-props.glb',import.meta.url).href),1).then(gltf=>{
     for(const model of gltf.scene.children){
@@ -394,7 +458,7 @@ export function buildCoast(scene,ready){
     beach.geometry=lite?sandLite:seabed;water.geometry=lite?seaLite:oceanGeo;
     sand.anisotropy=cliff.anisotropy=lite?2:8;
   },update(camera,state){updateWear(state.marks);sky.position.copy(camera.position);shared.clock.value=state.time;shared.moonlit.value=state.night?1:0;
-    shared.dawnProgress.value=computeDawn(state);
+    shared.dawnProgress.value=computeDawn(state);fieldMotion(state);
     fleetHorizon.update(state.time,state.night,state.reducedMotion,state.barrage);
     spray.update(state);
     shared.wader.value.set(-state.x,state.z,state.phase==='wall'?state.move:0);
@@ -417,7 +481,7 @@ export function buildCoast(scene,ready){
       releaseProbe();
       (beach.geometry===seabed?sandLite:seabed).dispose();
       (water.geometry===oceanGeo?seaLite:oceanGeo).dispose();
-      alive=false;fleetHorizon.dispose();spray.dispose();dressing.close();for(const t of [cloud,sand,noise,cliff,lace,shadowMap])t.dispose();}};
+      alive=false;delete scene.userData.landingShip;delete scene.userData.fighterEngine;fleetHorizon.dispose();spray.dispose();dressing.close();for(const t of [cloud,sand,noise,cliff,lace,shadowMap])t.dispose();}};
 }
 
 function makeBluff(scene,map){

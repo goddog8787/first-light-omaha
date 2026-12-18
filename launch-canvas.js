@@ -41,7 +41,7 @@ export function appendLaunches(cam,state,w,h,draw){
       const a=march??xyz,viewAngle=(march?.yaw??p.yaw+occupant.turn)-Math.atan2(cam.x-a.x,cam.z-a.z);
       const idx=(Math.round(viewAngle*8/Math.PI)+32)%16;
       draw.push({d:base.depth,paint(c){
-        c.save();c.translate(base.x,base.y-height*.2*(march?.fall??0));c.rotate(march?march.roll+.05*march.pace*Math.sin(march.phase):occupant.lean);
+        c.save();c.translate(base.x,base.y-base.scale*(march?.restLift??.18)*(march?.fall??0));c.rotate(march?march.roll+.05*march.pace*Math.sin(march.phase):occupant.lean);
         if(portraits.naturalWidth)c.drawImage(portraits,idx%4*portraits.naturalWidth/4,Math.floor(idx/4)*portraits.naturalHeight/4,portraits.naturalWidth/4,portraits.naturalHeight/4,-width*.56,-height*1.04,width*1.12,height*1.075);
         else{c.fillStyle='#585c46';c.fillRect(-width*.33,-height*.79,width*.66,height*.79);c.beginPath();c.arc(0,-height*.84,width*.23,0,Math.PI*2);c.fill();}
         c.restore();

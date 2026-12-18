@@ -1,6 +1,6 @@
 # First Light · Neptune Vanguard
 
-The playable WebGL campaign uses 17 artist-supplied Tripo models in v59. The original ten are listed below. Each GLB contains quantized geometry and a base-color WebP. The mid-distance uniforms load normal maps separately. The close-up models include material maps.
+The playable WebGL campaign uses 17 artist-supplied Tripo models in v61 (asset tag `vanguard61`). The original ten are listed below. Each GLB contains quantized geometry and a base-color WebP. The mid-distance uniforms load normal maps separately. The close-up models include material maps.
 
 | Model | Use |
 | --- | --- |
@@ -13,7 +13,7 @@ The playable WebGL campaign uses 17 artist-supplied Tripo models in v59. The ori
 
 ## v59 · Seven additional Tripo models
 
-These GLBs in `assets/tripo/` add nine static instances to the WebGL campaign. They use the existing scenery loader and embedded materials. They add no collision, item pickups or mission triggers. Triangle counts are per GLB, taken from the indexed `Close` mesh.
+These GLBs in `assets/tripo/` add nine scenery instances to the WebGL campaign. They use the existing scenery loader and embedded materials. They add no collision, item pickups or mission triggers. Triangle counts are per GLB, taken from the indexed `Close` mesh.
 
 | Model | File | Use | Triangles |
 | --- | --- | --- | ---: |
@@ -24,6 +24,10 @@ These GLBs in `assets/tripo/` add nine static instances to the WebGL campaign. T
 | Vehicle convoy | `convoy.glb` | Parked vehicles east of the pier ramp, separate from the mission boats. | 82,048 |
 | Field gear | `gear.glb` | Three scattered equipment piles sharing one instanced mesh. | 49,850 |
 | Medical tent | `tent.glb` | Aid station inland of the western seawall, with the entrance facing the beach. | 60,290 |
+
+## v61 · Field animation
+
+The medics use synchronized vertex motion and pause near explosions. The tent uses a warm emissive spill and a wind-driven flap. The fighter emits smoke, flame and sparks. The LST follows the shared sea spectrum and carries low-light navigation and signal lights. These effects reuse the existing scenery, materials and particle system. The GLBs and triangle counts are unchanged.
 
 The original coastal FBX also provides details in assets/strand-props.glb. The Canvas compatibility renderer uses directional portraits and lightweight scenery.
 
@@ -71,7 +75,7 @@ High and Ultra stream seven sets of source geometry and material maps after the 
 | Concrete block | 14,350 | 1536 | 768 |
 | Wire | 14,060 | 1536 | 768 |
 
-The flying aircraft and particle effects are procedural. The grounded fighter added in v59 is a separate static model. The game's shared clock synchronizes each flyover with a stereo engine pass. Run `node tests/surfaces.mjs` to verify the packed index buffers, bow clearance and texture containers.
+The flying aircraft and particle effects are procedural. The grounded fighter added in v59 is a separate ground model with engine effects. The game's shared clock synchronizes each flyover with a stereo engine pass. Run `node tests/surfaces.mjs` to verify the packed index buffers, bow clearance and texture containers.
 
 ## Tripo 3D Lab · Interactive Showcase
 

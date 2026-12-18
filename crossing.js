@@ -1,8 +1,10 @@
 import {waveHeight} from './swell.js';
 export {waveHeight};
 export const crossingSeconds=23;
+// Stagger the port launch astern to open the initial sightline to the wreck.
+// Its course still finishes at the original landing point and time.
 export const fleet=[
-  [0,-54,-14,0], [8.1,-44,-8,-.09], [-9.4,-41,-9,.06],
+  [0,-54,-14,0], [8.1,-44,-8,-.09], [-9.4,-50,-9,.06],
   [13.8,-35,-7,-.15], [-22,-47,-12,.12], [32,-49,-14,-.13], [-38,-32,-6,.11]
 ].map(([x,start,end,yaw],id)=>({id,x,start,end,yaw}));
 export const clamp01=x=>Math.max(0,Math.min(1,x));
@@ -23,8 +25,37 @@ export function course(boat,t){
   const travel=1-(1-k)**1.35;
   return {x:boat.x+Math.sin(k*Math.PI)*Math.sin(boat.yaw)*2.8,z:boat.start+(boat.end-boat.start)*travel};
 }
+// Fit a water plane to both rails. Cap the height at the low-side
+// waterline so a short trough cannot reveal a sliver of the keel.
+export function mooredPose(p,t){
+  const {x,z,yaw}=p,c=Math.cos(yaw),s=Math.sin(yaw);
+  const sea=(a,b)=>waveHeight(x+c*a+s*b,z-s*a+c*b,t);
+  const lf=sea(-1.4,3.8),rf=sea(1.4,3.8),la=sea(-1.4,-3.8),ra=sea(1.4,-3.8);
+  const lm=sea(-1.4,0),rm=sea(1.4,0);
+  const pitch=(la+ra-lf-rf)*.053,roll=(rf+rm+ra-lf-lm-la)*.072;
+  let y=(lf+rf+la+ra+lm+rm+2*sea(0,0))*.125-.245;
+  for(let side=-1;side<=1;side+=2){
+    const a=side*1.4;
+    for(let j=-2;j<=2;j++){
+      const b=1.9*j;
+      const level=j===0?(side<0?lm:rm):j===-2?(side<0?la:ra):j===2?(side<0?lf:rf):sea(a,b);
+      y=Math.min(y,level+b*pitch-a*roll+.27);
+    }
+  }
+  return {x,z,yaw,y,pitch,roll};
+}
 export function boatPose(boat,t,state){
   const fixed=state?.boats?.[boat.id];
+  // The starboard launch rests against the caisson, well short of
+  // course(). Retain its actual stopped X/Z rather than the route end.
+  if(boat.id===5&&t>30.85){
+    const p=mooredPose({...(fixed??course(boat,t)),yaw:boat.yaw},t);
+    if(fixed&&t<32.25){
+      const u=ease((t-30.85)/1.4);
+      for(const key of ['y','pitch','roll'])p[key]=fixed[key]+(p[key]-fixed[key])*u;
+    }
+    return p;
+  }
   // The fourth launch stays alongside the pier. Rapier freezes the fleet
   // after landing, so settle this non-playable hull against the live sea.
   // Average over the waterplane instead of following each short crest.
@@ -171,9 +202,9 @@ export function passengerPose(id,index,t){
   }
   // Two staggered files on the stationary pier launch. Keep the fallen
   // passenger's berth separate and the rear and forward rails clear.
-  if(id===3){
+  if(id===3||id===5){
     const row=index>>1;
-    return {x:side*(.96+.045*Math.sin(2.4*index)),z:-1.52+row*1.08+.11*side,
+    return {x:side*(.96+.045*Math.sin(2.4*index)),z:-1.67+row*1.145+.09*side,
       height:actor.height*(1-bend*.57),lean:fall*.96+.035*Math.sin(phase),
       gait,pace,crouch,brace,turn:turn*.72,head,phase,sway,waiting,lift:0,off:0,walk,fall,bend};
   }

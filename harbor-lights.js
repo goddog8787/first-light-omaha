@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 import {passages,vessel,activeLamp,buoys,reel} from './convoy.js';
 import {mergeGeometries} from './vendor/addons/utils/BufferGeometryUtils.js';
-import {waveHeight,deckY,lampPulse} from './crossing.js';
+import {waveHeight,deckY,lampPulse,mooredPose} from './crossing.js';
 
 export function harborLights(scene,template){
   const group=new T.Group();group.name='Second wave';group.visible=false;scene.add(group);
@@ -99,8 +99,8 @@ export function harborLights(scene,template){
     boats.forEach(({body,flag,blink,station,bulb},i)=>{
       body.visible=i<=s.convoy.index;station.visible=passages[i]===activeLamp(c)&&c.task!=='pickup';
       if(!body.visible)return;
-      const b=vessel(s,i),t=s.time,h=waveHeight(b.x,b.z,t);
-      body.position.set(-b.x,h,b.z);body.rotation.set(.035*Math.cos(t*1.7+i),-b.yaw,.057*Math.sin(t*1.33+i),'YXZ');
+      const t=s.time,b=mooredPose(vessel(s,i),t);
+      body.position.set(-b.x,b.y,b.z);body.rotation.set(b.pitch,-b.yaw,-b.roll,'YXZ');
       const echo=s.phase==='won'||s.phase==='done';
       const pulse=lampPulse(echo?3.5-s.celebrate-i*.31:t);
       const k=echo?.27+.73*pulse:i===c.index?(c.guiding?1:.30+.70*pulse):.31;

@@ -21,7 +21,9 @@ const lead=[
 const middle=[[-5,21],[-1,24],[7,25],[10,28],[-8,24],[-11,27],[3,23],[14,23]];
 const upper=[[-7,31],[1,37],[10,35],[13,41],[4,42],[-5,38],[7,45],[15,37]];
 const final=[[-15,33],[6,40],[20,33],[22,28],[12,44],[2,38],[17,27],[15,22]];
-const atRamp=p=>p.x>14&&p.x<26&&p.z<27;
+// Reserve a shoulder-width buffer on both sides of each boundary.
+const staging=p=>(p.x>14&&p.x<34&&p.z<27)||
+  (p.x> -19&&p.x< -6&&p.z>6&&p.z<21);
 // Three assault craft put men ashore. Twelve seats each keeps the beach at a
 // section scale so the player can read individual riflemen and their fire.
 const cast=Array.from({length:squadSize},(_,k)=>{
@@ -288,9 +290,12 @@ const frames=new WeakMap();
 const cell=(x,z)=>Math.floor(x/2)*256+Math.floor(z/2);
 function fits(map,v,r){
   const center=cell(v.x,v.z);
-  if(atRamp(v))r=Math.max(1.14,r);
+  const wide=staging(v);
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
-    for(let q=map.get(center+i*256+j);q;q=q.next)if(!q.released&&sq(v,q)<r*r)return false;
+    for(let q=map.get(center+i*256+j);q;q=q.next)if(!q.released){
+      const span=wide||staging(q)?Math.max(1.14,r):r;
+      if(sq(v,q)<span*span)return false;
+    }
   }
   return true;
 }
@@ -319,7 +324,7 @@ function steer(map,s,wanted,prev,dt,a){
     }
     if(best)break;
   }
-  if(!best&&atRamp(anchor)&&prev&&dt&&fits(map,prev,.7))return {x:prev.x,z:prev.z,via};
+  if(!best&&staging(anchor)&&prev&&dt&&fits(map,prev,.7))return {x:prev.x,z:prev.z,via};
   if(!best)return anchor;
   if(prev&&dt&&clear(prev,best)){
     const u=Math.min(1,dt*4.7/Math.max(.001,Math.sqrt(sq(prev,best))));
@@ -385,13 +390,12 @@ function frame(s){
     const lost=s.losses[a.k];
     if(lost){
       const fall=ease((s.time-lost.at)/.7);
-      // Settle onto the bed as the roll finishes. Relative to the local
-      // surface the shoulder pivot can sink 15–25 cm, never below sand.
-      const bed=beachSurface(lost.x,lost.z);
-      const depth=lost.z<tideLine(lost.x)+.6?Math.max(0,waveHeight(lost.x,lost.z,s.time)-bed):0;
-      const sink=Math.min(.25,.15+.22*depth);
-      const restLift=.18+ease(depth/.18)*(Math.max(.018,depth-sink)-.18);
-      f.out[a.k]={...lost,restLift,pace:0,low:0,prone:0,fall,roll:fall*1.49,aim:0,firing:0};
+      // Use a persistent tidal band. A negative wave-to-bed depth at
+      // low tide must never select the dry, standing-height offset.
+      const wet=ease((tideLine(lost.x)+.45-lost.z)/1.35);
+      const sea=wet?Math.min(.1,waveHeight(lost.x,lost.z,s.time)):0;
+      const restLift=mix(.18,Math.max(-.13,sea-.34-lost.y),wet);
+      f.out[a.k]={...lost,restLift,pace:0,low:0,prone:0,fall,roll:fall*(1.49+.075*wet),aim:0,firing:0};
       continue;
     }
     let wading;
@@ -477,8 +481,8 @@ function frame(s){
   for(const p of f.out){
     if(!p)continue;
     if(p.fall!=null)continue;
-    // Only upright stances fit in the approach lanes.
-    let target=atRamp(p)?0:p.prone??0;
+    // Keep the staging lanes clear for other soldiers.
+    let target=p.x>14&&p.x<34&&p.z<27?0:p.prone??0;
     if(target&&s.allyCues.some(c=>f.out[c.k]===p))target=0;
     const prior=p.lastDrop??0;
     if(target>.002||prior>.002){

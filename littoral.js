@@ -40,6 +40,7 @@ function populate(){
       // Keep the same random draws and indices, but clear the fighter,
       // eastern motor pool and ruined house of scenery seeded underneath.
       let offset=0;
+      if(kind==='post'&&Math.hypot(x+23.77,z+4.41)<.12)offset=-9;
       if(kind==='Steel'&&Math.hypot(x+29.17,z-4.84)<.1)offset=-9;
       if(kind==='Block'&&Math.hypot(x+30.85,z+2.41)<.1)offset=-5;
       if(kind==='post'&&Math.hypot(x-26.07,z-24.96)<.1)offset=10;

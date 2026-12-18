@@ -7,7 +7,7 @@ import {terrainSampler} from './footing.js';
 import * as T from './vendor/three.module.min.js';
 import {setDressing} from './tripo-models.js';
 import {passages,vessel} from './convoy.js';
-import {fleet,boatPose,waveHeight} from './crossing.js';
+import {fleet,boatPose,waveHeight,mooredPose} from './crossing.js';
 import {beachSurface} from './mission.js';
 import {bankPoint,flotsam,sunDirection} from './littoral.js';
 import {horizon} from './airspace.js';
@@ -336,9 +336,9 @@ export function buildCoast(scene,ready){
   }));
   dressing.place('steel',obstacleSlots('iron',2.1,1.62,1.42),beams);
   // Visual dressing in shore coordinates. The stretcher faces the aid tent.
-  const gait={value:new T.Vector4()},engine=new T.Vector3(-30.45,2.23,5.55);
+  const gait={value:new T.Vector4()},engine=new T.Vector3(-27.40,2.20,-1.70);
   let lastTime=-1,stepTime=0,holdUntil=-1,medics;
-  dressing.place('medics',[{x:-22,z:15,width:2.7,height:1.82,depth:.75,yaw:1.45}],null,scene,(mesh,size)=>{
+  dressing.place('medics',[{x:-22,z:15,width:2.7,height:1.82,depth:.75,yaw:Math.atan2(9.9,-5)}],null,scene,(mesh,size)=>{
     medics=mesh;
     // A single unrigged scan. Separate the two pairs of boots by their
     // local X valleys and keep both grips coupled to the litter.
@@ -350,8 +350,8 @@ export function buildCoast(scene,ready){
         float foot=1.-smoothstep(.045,.39,p.y);
         float pair=2.*smoothstep(.268,.335,abs(p.x))-1.;
         float leg=pair*sign(p.x)*gait.x;
-        p.x+=foot*leg*.034;
-        p.y+=foot*.027*max(0.,leg);
+        p.x+=foot*leg*.043;
+        p.y+=foot*.035*max(0.,leg);
         float carried=smoothstep(.08,.43,p.y);
         p.y+=carried*(gait.y+.014*gait.z*p.x-.031*gait.w);
         p.z+=carried*.016*gait.z;
@@ -361,15 +361,16 @@ export function buildCoast(scene,ready){
     };
   });
   // Pitch the wreck about its local axle so the tail wheel reaches the sand.
-  dressing.place('fighter',[{x:-27,z:4.1,y:beachSurface(-27,4.1)-.32,width:10.4,height:3.2,depth:10.4,yaw:1.15,pitch:-.032}],null,scene,()=>{
+  dressing.place('fighter',[{x:-24,z:0,y:beachSurface(-24,0)-.34,width:10.4,height:3.2,depth:10.4,yaw:2.02,pitch:-.028}],null,scene,()=>{
     scene.userData.fighterEngine=engine;
   });
-  dressing.place('gear',[
+  const gearSlots=[
     {x:-19,z:3.5,width:1.7,height:.45,depth:1.44,yaw:.4},
     // Set the bags into the outer lip of the crater near (10, 10).
     {x:11.6,z:7.4,y:beachSurface(11.6,7.4)-.135,width:1.5,height:.4,depth:1.27,yaw:2.1},
     {x:-20.35,z:25.7,width:1.9,height:.5,depth:1.61,yaw:1.2}
-  ]);
+  ];
+  const gearMotion=fieldPacks(scene,dressing,gearSlots);
   // The cable boat starts at (58, -118). Keep the anchored hull seaward of it.
   const ship=new T.Group();
   ship.position.set(-58,0,-137);ship.rotation.order='YXZ';ship.rotation.y=1.45;scene.add(ship);
@@ -385,6 +386,7 @@ export function buildCoast(scene,ready){
     const dt=reset?0:t-lastTime;
     if(reset){stepTime=t;holdUntil=-1;}
     lastTime=t;
+    gearMotion(s);
     if(medics){
       const check=b=>{
         if(b.at<=t&&t-b.at<1&&(b.x+22)**2+(b.z-15)**2<49)holdUntil=Math.max(holdUntil,b.at+1);
@@ -393,14 +395,14 @@ export function buildCoast(scene,ready){
       const remain=holdUntil-t;
       if(remain<=0)stepTime+=dt;
       const a=stepTime*5.7,m=s.reducedMotion?0:1;
-      gait.value.set(m*Math.sin(a),m*.012*(.5-.5*Math.cos(2*a)),m*Math.cos(a),
+      gait.value.set(m*Math.sin(a),m*.018*(.5-.5*Math.cos(2*a)),m*Math.cos(a),
         m*Math.min(1,Math.max(0,remain*4),Math.max(0,(1-remain)*7)));
     }
     const bow=seaAt(0,21,t),stern=seaAt(0,-21,t),port=seaAt(-6,0,t),star=seaAt(6,0,t);
     const gain=reset?1:1-Math.exp(-dt*1.15),amp=s.reducedMotion?0:1;
-    ship.position.y+=gain*(amp*(bow+stern+port+star)*.25-ship.position.y);
-    ship.rotation.x+=gain*(amp*(stern-bow)/42-ship.rotation.x);
-    ship.rotation.z+=gain*(amp*(star-port)/24-ship.rotation.z);
+    ship.position.y+=gain*(amp*(bow+stern+port+star)*.38-ship.position.y);
+    ship.rotation.x+=gain*(amp*(stern-bow)/32-ship.rotation.x);
+    ship.rotation.z+=gain*(amp*(star-port)/19-ship.rotation.z);
     ship.userData.lights=s.night?1:Math.max(0,.56-1.6*shared.dawnProgress.value);
   }
   let alive=true;
@@ -465,8 +467,8 @@ export function buildCoast(scene,ready){
     shared.boatCount.value=state.convoy?state.convoy.index+1:0;
     for(let i=0;i<shared.boatCount.value;i++){
       const b=vessel(state,i),current=i===state.convoy.index&&state.phase==='convoy';
-      const pitch=.035*Math.cos(state.time*1.7+i);
-      shared.hullTilt.value[7+i].set(waveHeight(b.x,b.z,state.time),Math.sin(pitch),Math.cos(pitch),-Math.tan(.057*Math.sin(state.time*1.33+i)));
+      const pose=mooredPose(b,state.time);
+      shared.hullTilt.value[7+i].set(pose.y,Math.sin(pose.pitch),Math.cos(pose.pitch),Math.tan(pose.roll));
       shared.arriving.value[i].set(-b.x,b.z,-Math.sin(b.yaw),Math.cos(b.yaw));
       const tint=signalColors[i],k=current?(state.convoy.guiding?1.15:.64+.29*Math.sin(state.time*5.8)):.4;
       shared.lanterns.value[i].set(tint.r*k,tint.g*k,tint.b*k,current?Math.min(1,(1-state.convoy.progress)*12):0);
@@ -481,7 +483,7 @@ export function buildCoast(scene,ready){
       releaseProbe();
       (beach.geometry===seabed?sandLite:seabed).dispose();
       (water.geometry===oceanGeo?seaLite:oceanGeo).dispose();
-      alive=false;delete scene.userData.landingShip;delete scene.userData.fighterEngine;fleetHorizon.dispose();spray.dispose();dressing.close();for(const t of [cloud,sand,noise,cliff,lace,shadowMap])t.dispose();}};
+      alive=false;delete scene.userData.landingShip;delete scene.userData.fighterEngine;delete scene.userData.packs;fleetHorizon.dispose();spray.dispose();dressing.close();for(const t of [cloud,sand,noise,cliff,lace,shadowMap])t.dispose();}};
 }
 
 function makeBluff(scene,map){
@@ -610,6 +612,79 @@ function makeFragments(scene,texture,shared){
       '#include <begin_vertex>\ntransformed.x+=tip*sin(clock*2.4+position.x*.45+position.z*.3)*.065;\ntransformed.z+=tip*cos(clock*1.9+position.x*.35)*.032;');
   };
   const dune=new T.Mesh(g,grass);dune.receiveShadow=true;scene.add(dune);
+}
+
+// All three piles share a single indexed mesh. Two planes through the
+// gaps of this scan isolate the upright pack (including its strap).
+function fieldPacks(scene,dressing,slots){
+  const kick=new T.InstancedBufferAttribute(new Float32Array(slots.length*4),4);
+  kick.setUsage(T.DynamicDrawUsage);
+  const packs=slots.map(p=>({...p,y:p.y??beachSurface(p.x,p.z)-.035,at:-Infinity,move:0,from:0,amplitude:0}));
+  let last=-1;
+  dressing.place('gear',slots,null,scene,(mesh,size)=>{
+    scene.userData.packs=packs;
+    mesh.geometry.setAttribute('packMotion',kick);
+    const deform=shader=>{
+      shader.uniforms.packBounds={value:size};
+      shader.vertexShader=`
+        uniform vec3 packBounds;
+        attribute vec4 packMotion;
+        bool rollingPack(vec3 p){
+          return packMotion.w>.5 && p.x>.11 && p.z+.054*p.x-.147*p.y<-.117;
+        }
+        mat2 rollPack(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
+      `+shader.vertexShader.replace('#include <beginnormal_vertex>',`
+        #include <beginnormal_vertex>
+        if(rollingPack(position/packBounds))objectNormal.yz=rollPack(packMotion.x)*objectNormal.yz;
+      `).replace('#include <begin_vertex>',`
+        vec3 transformed=position;
+        vec3 p=position/packBounds;
+        if(rollingPack(p)){
+          vec3 metres=vec3(1.7,.45,1.44),pivot=vec3(.246,.50,-.226);
+          vec3 rel=(p-pivot)*metres;
+          rel.yz=rollPack(packMotion.x)*rel.yz;
+          rel.y+=packMotion.y;
+          rel.z-=packMotion.z;
+          transformed=(rel/metres+pivot)*packBounds;
+        }
+      `);
+    };
+    mesh.material.onBeforeCompile=deform;
+    mesh.material.customProgramCacheKey=()=>'field-pack-roll';
+    const shadow=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});
+    shadow.onBeforeCompile=deform;
+    shadow.customProgramCacheKey=()=>'field-pack-depth';
+    mesh.customDepthMaterial=shadow;
+    mesh.material.addEventListener('dispose',()=>shadow.dispose());
+  });
+  return s=>{
+    if(!scene.userData.packs)return;
+    const t=s.time,rewind=t<last,live=sceneBeats(s).live;
+    let dirty=false;
+    for(let i=0;i<packs.length;i++){
+      const p=packs[i];
+      if(rewind||s.reducedMotion){
+        p.at=-Infinity;p.move=0;
+        if(kick.getW(i)){kick.setXYZW(i,0,0,0,0);dirty=true;}
+        if(s.reducedMotion)continue;
+      }
+      for(let j=0;j<live.length+(s.blasts?.length??0);j++){
+        const b=j<live.length?live[j]:s.blasts[j-live.length];
+        if(t<b.at||t-b.at>.5||b.at-p.at<1.35)continue;
+        const d=Math.hypot(p.x-b.x,p.z-b.z),radius=b.heavy?6:4.6;
+        if(d>radius)continue;
+        p.at=b.at;p.from=p.move;p.amplitude=.75+.35*(1-d/radius);
+      }
+      if(!Number.isFinite(p.at)||last>=p.at+1.12)continue;
+      const u=Math.min(1,Math.max(0,(t-p.at)/1.12));
+      const f=Math.min(1,u/.78),bounce=Math.max(0,(u-.78)/.22);
+      const rise=p.amplitude*(2.24*f*(1-f)+.32*bounce*(1-bounce));
+      p.move=p.from+(.43-2*p.from)*(f*f*(3-2*f));
+      kick.setXYZW(i,-Math.sign(.215-p.from)*Math.PI*2*f,rise,p.move,1);dirty=true;
+    }
+    if(dirty)kick.needsUpdate=true;
+    last=t;
+  };
 }
 
 function makeShips(scene){

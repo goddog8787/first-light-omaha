@@ -64,6 +64,8 @@ export function createWeather(scene,cloud){
       void main(){
         vec2 p=uvP*2.-1.;
         float r=dot(p,p);
+        // A rotating four-sided fleck for paper or broken roof tile.
+        if(kind<-.5){gl_FragColor=shade;return;}
         if(r>=1.)discard;
         float alpha=1.-r;vec3 rgb=shade.rgb;
         if(kind>2.5){
@@ -111,6 +113,64 @@ export function createWeather(scene,cloud){
     puff(-lampPoint.x,lampPoint.y,lampPoint.z,size,size,0,r,g,b,brightness,2);
     puff(-lampPoint.x,lampPoint.y,lampPoint.z,size*2.8,size*2.8,0,r,g,b,brightness*.22,2);
   }
+  function fieldEffects(s,t,thin,calm,light){
+    const {motorPool,ruin,packs}=scene.userData;
+    if(motorPool&&(s.x-30)**2+(s.z-24)**2<52*52){
+      if(light>0)for(const p of motorPool.lamps){
+        // Only the front of each lamp faces the player.
+        const dx=s.x-p.x,dz=s.z-p.z;
+        const facing=(-.4794*dx+.8776*dz)/Math.max(1,Math.hypot(dx,dz));
+        const k=light*Math.min(1,Math.max(0,2.3*facing));
+        puff(p.x,p.y,p.z,.27,.27,0,1,.91,.64,k,2);
+        puff(p.x,p.y,p.z,.86,.86,0,1,.67,.28,k*.34,2);
+      }
+      const count=thin?4:6;
+      for(let j=0;j<2;j++){
+        const p=motorPool.pipes[j];
+        for(let i=0;i<count;i++){
+          const u=frac(t*.64+i/count+.28*j),size=.28+.9*u;
+          puff(p.x+.70*u,p.y+.38*u+.70*u*u,p.z-1.85*u,size,size*1.16,
+            t*.18+i,.145,.15,.16,(1-u)*.78,i%2?0:3.84+i*.019);
+        }
+      }
+    }
+    if(ruin&&(s.x-22.25)**2+(s.z-48)**2<68*68){
+      const age=(t+5)%17,p=ruin.window,q=ruin.roof;
+      for(let i=0;i<(thin?4:7);i++){
+        const u=(age-i*.48)/4.4;
+        if(u<=0||u>=1)continue;
+        const size=.48+u*1.72;
+        puff(p.x+u*u*1.67,p.y+3.1*u,p.z-.98*u,size,size*1.2,u+i,
+          .24,.22,.20,.40*Math.sin(Math.PI*u),3.57+i*.023);
+      }
+      if(!calm&&age>2&&age<4.9){
+        for(let j=0;j<(thin?3:6);j++){
+          const a=age-2-j*.127;
+          if(a<0||a>1.8)continue;
+          const dx=(hash(j+8)-.5)*.64;
+          if(a<.795)puff(q.x+dx+.21*a,q.y-.14*a-4.9*a*a,q.z-.44*a,
+            .126,.085,8*a+j,.35,.24,.14,.96,-1);
+          const u=a/1.8,w=.26+.8*u;
+          puff(q.x+dx+.54*u,q.y-2.65*u,q.z-.38*u,w,w*1.4,u+j,
+            .64,.55,.43,.32*Math.sin(Math.PI*u),3.36+j*.023);
+        }
+      }
+    }
+    if(packs&&!calm)for(const p of packs){
+      const age=t-p.at;
+      if(age<0||age>2.35)continue;
+      for(let j=0;j<(thin?4:8);j++){
+        const a=age-.024*j;
+        if(a<0)continue;
+        const u=a/(1.35+.83*hash(j+1));
+        if(u>=1)continue;
+        const angle=j*2.4,k=u*(2+hash(j+3)),spin=6*a+j;
+        puff(p.x+k*Math.cos(angle)+u*u,p.y+.34*(1-u)+u*(1-u)*(4+3*hash(j+11)),
+          p.z+k*Math.sin(angle),.156,.036+.09*Math.abs(Math.sin(spin)),spin,
+          .92,.85,.68,Math.min(.94,5*(1-u)),-1);
+      }
+    }
+  }
   const plumes=[[-15.35,10.1,1.26,1],[-22,36,2,.77],[10,50,2.38,.87],[27,39.5,2.0,.70],[16.4,25.4,1.02,.79],[-37,17,.62,1.12]];
   const steps=[];
   function stepSpray(person,index,camera){
@@ -119,6 +179,8 @@ export function createWeather(scene,cloud){
     steps.push(person);
   }
   function update(s,camera,level=0){
+    // lookAt changes orientation before the next renderer pass. Cull against this frame.
+    camera?.updateMatrixWorld?.();
     view=camera?.matrixWorldInverse.elements;
     if(view){hx=1/camera.projectionMatrix.elements[0];hy=1/camera.projectionMatrix.elements[5];}
     pressure=lite?2:level;
@@ -133,13 +195,14 @@ export function createWeather(scene,cloud){
       navigationLight(ship,-5.61,4.48,-13.1,.96,.04,1,.49,light);
       navigationLight(ship,0,11.22,-13.66,1.15,1,.86,.57,light*(calm?.85:.4+.6*Math.pow(.5+.5*Math.sin(t*2.2),4)));
     }
+    fieldEffects(s,t,thin,calm,light??(night?1:0));
     const motor=scene.userData.fighterEngine;
     if(motor&&(s.x-motor.x)**2+(s.z-motor.z)**2<90*90){
-      const {x,y,z}=motor,billows=thin?5:9;
+      const {x,y,z}=motor,billows=thin?7:10;
       for(let i=0;i<billows;i++){
-        const u=frac(i/billows+t*.18),w=.5+1.6*u,lum=(.053+.13*u)*dim;
+        const u=frac(i/billows+t*.18),w=.72+1.65*u,lum=(.053+.13*u)*dim;
         puff(x+u*u*2.8+.12*Math.sin(8*u+t),y+u*4.6,z+.3*u,w,w*1.31,i+t*.29,
-          lum,lum,lum*1.07,Math.min(1,10*u)*.59*(1-u*u),3.2+.021*i);
+          lum,lum,lum*1.07,Math.min(1,13*u)*.66*(1-u*u),3.2+.021*i);
       }
       const flicker=calm?.4:.68+.25*Math.sin(14*t)+.07*Math.cos(23*t);
       puff(x,y+.09,z,.64,.64*flicker+.24,-.3,1,.37,.04,flicker,1);

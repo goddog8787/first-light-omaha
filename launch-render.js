@@ -273,7 +273,7 @@ export function createLaunches(scene,ready,onFailure){
       crew.visible=!infantry.ready;
       for(let i=0;i<passengers.length;i++){
         const actor=crewIdentity(id,i),local=passengerPose(id,i,time),seed=i+id*12;
-        const w=id===3?0:local.waiting*(1-local.fall);
+        const w=(id===3||id===5)?0:local.waiting*(1-local.fall);
         const r0=chaos(seed+1),r1=chaos(seed+7),r2=chaos(seed+13),r3=chaos(seed+19),r4=chaos(seed+29),r5=chaos(seed+37),r6=chaos(seed+43);
         const side=Math.sign(local.x)||1;
         // Fade the deck offset continuously, even while stepping around a seat.
@@ -312,6 +312,8 @@ export function createLaunches(scene,ready,onFailure){
             mHead=Math.max(-1.02,Math.min(1.02,local.head+w*((chaos(seed+41)-.5)*.55+.16*Math.sin(time*(.65+r2*.8)+seed))));
             mCrouch=Math.max(.04,Math.min(.96,local.crouch+crouchShift));
           }
+          // During the opening the port file takes cover below the gunwale.
+          if(id===0&&side<0&&time<14)mCrouch=Math.max(mCrouch,(.91+.06*r3)*(1-ease((time-10)/4)));
           if(local.off>.9||rawMarch)wakes.add(a,seed,camera);
           if(rawMarch)weather.stepSpray(a,seed,camera);
           const awake=1-(rawMarch?.fall??local.fall);

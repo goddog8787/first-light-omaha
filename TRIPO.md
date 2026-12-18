@@ -1,6 +1,6 @@
 # First Light · Neptune Vanguard
 
-The playable WebGL campaign uses 17 artist-supplied Tripo models in v61 (asset tag `vanguard61`). The original ten are listed below. Each GLB contains quantized geometry and a base-color WebP. The mid-distance uniforms load normal maps separately. The close-up models include material maps.
+The playable WebGL campaign uses 17 artist-supplied Tripo models in v62 (asset tag `vanguard62`). The original ten are listed below. Each GLB contains quantized geometry and a base-color WebP. The mid-distance uniforms load normal maps separately. The close-up models include material maps.
 
 | Model | Use |
 | --- | --- |
@@ -24,6 +24,10 @@ These GLBs in `assets/tripo/` add nine scenery instances to the WebGL campaign. 
 | Vehicle convoy | `convoy.glb` | Parked vehicles east of the pier ramp, separate from the mission boats. | 82,048 |
 | Field gear | `gear.glb` | Three scattered equipment piles sharing one instanced mesh. | 49,850 |
 | Medical tent | `tent.glb` | Aid station inland of the western seawall, with the entrance facing the beach. | 60,290 |
+
+## v62 · Shore effects and approach
+
+The grounded fighter is visible off the port bow during the approach. The stretcher team faces the tent entrance. The trucks idle with exhaust and low-light headlamps, while the upper window and roof of the damaged house release occasional smoke and debris. Nearby explosions roll the upright pack in each gear pile and scatter paper. The same integrated Tripo geometry and textures are used throughout. No new model downloads are needed.
 
 ## v61 · Field animation
 

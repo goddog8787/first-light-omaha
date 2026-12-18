@@ -471,7 +471,7 @@ export function createHarbor(scene) {
         float flap=smoothstep(.24,.38,p.z)*(1.-smoothstep(.19,.38,abs(p.x)));
         float wave=sin(cloth.x*2.4+12.*p.x+5.*p.y)+.3*sin(cloth.x*4.6+17.*p.z);
         canvasPt=p;
-        p.z+=cloth.y*wave*hem*(.0015+.006*flap);
+        p.z+=cloth.y*wave*hem*(.0015+.009*flap);
         vec3 transformed=p*bounds;
       `);
       shader.fragmentShader='uniform vec3 cloth;varying vec3 canvasPt;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
@@ -482,8 +482,36 @@ export function createHarbor(scene) {
       `);
     };
   });
-  dressing.place('house',[{x:22.25,z:48,y:houseY,width:8.2,height:6.5,depth:6.6,yaw:2.79}]);
-  dressing.place('convoy',[{x:30,z:24,y:beachSurface(30,24)-.085,width:6.4,height:3.1,depth:6,yaw:.5}]);
+  // Local anchors in metres, measured on the two scans. Convert once to
+  // shore coordinates, independently of draw distance and quality.
+  function anchor(p,x,y,z){
+    const c=Math.cos(p.yaw),s=Math.sin(p.yaw);
+    return {x:p.x-c*x-s*z,y:p.y+y,z:p.z-s*x+c*z};
+  }
+  const house={x:22.25,z:48,y:houseY,width:8.2,height:6.5,depth:6.6,yaw:2.79};
+  dressing.place('house',[house],null,scene,()=>{
+    scene.userData.ruin={window:anchor(house,-.24,3.48,2.18),roof:anchor(house,1.53,3.46,2.42)};
+  });
+  const motor={x:30,z:24,y:beachSurface(30,24)-.085,width:6.4,height:3.1,depth:6,yaw:.5};
+  const idle={value:0};
+  dressing.place('convoy',[motor],null,scene,(mesh,size)=>{
+    scene.userData.motorPool={
+      pipes:[anchor(motor,2.82,.80,-2.99),anchor(motor,-2.74,.53,-1.53)],
+      lamps:[anchor(motor,1.31,1.42,2.75),anchor(motor,2.46,1.45,2.75),
+        anchor(motor,-2.60,1.18,2.37),anchor(motor,-1.615,1.17,2.37)]
+    };
+    // Keep all tyre contact points fixed. Only vibrate the bodywork.
+    mesh.material.customProgramCacheKey=()=>'convoy-idle';
+    mesh.material.onBeforeCompile=shader=>{
+      shader.uniforms.motorIdle=idle;shader.uniforms.motorSize={value:size};
+      shader.vertexShader='uniform float motorIdle;uniform vec3 motorSize;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        vec3 transformed=position;
+        float flex=smoothstep(.18,.48,position.y/motorSize.y);
+        transformed.y+=motorSize.y*motorIdle*flex;
+        transformed.x+=motorSize.x*motorIdle*.21*flex;
+      `);
+    };
+  });
   const contactCloud=surfaceCloud(scene),sparksFx=hitSparks(scene),ringFx=breachRing(scene,beachSurface);
   const blastsFx=bunkerBlasts(scene,bunkers,bunkerStart,beachSurface),glintFx=aimGlint(scene,soldier,beachSurface);
   const fragFx=fragBlasts(scene);
@@ -543,7 +571,9 @@ export function createHarbor(scene) {
     return slot+1;
   }
   return {detail(ultra){masonry.value=ultra?1:0;},update(s){
-    canvasWind.value.set(s.time,s.reducedMotion?0:1,s.night?2.1:1.15);
+    idle.value=s.reducedMotion||Math.hypot(s.x-30,s.z-24)>32?0:
+      .0012*Math.sin(s.time*41)+.00045*Math.sin(s.time*29);
+    canvasWind.value.set(s.time,s.reducedMotion?0:1,s.night?2.1:1.62);
     gust(s);updateMarks(s.marks);
     const raised=ease((s.time-s.gateAt)/1.5);
     gate.position.y=D+raised*2.62;
@@ -654,5 +684,5 @@ export function createHarbor(scene) {
       tracerPool.instanceMatrix.needsUpdate=true;
       if(tracerPool.instanceColor)tracerPool.instanceColor.needsUpdate=true;
     }
-  },dispose(){contactCloud.dispose?.();sparksFx.dispose?.();blastsFx.dispose?.();glintFx.dispose?.();fragFx.dispose?.();fragGeo.dispose();fragMat.dispose();fragSparkGeo.dispose();fragSparkMat.dispose();for(const m of fragMeshes)scene.remove(m.g);dressing.close();dustMat.dispose();grainGeo.dispose();wood.dispose();oak.dispose();grain.dispose();concrete.dispose();flagTex.dispose();tracerGeo.dispose();tracerMat.dispose();tracerAlpha.dispose();tracerPool.dispose();}};
+  },dispose(){delete scene.userData.ruin;delete scene.userData.motorPool;contactCloud.dispose?.();sparksFx.dispose?.();blastsFx.dispose?.();glintFx.dispose?.();fragFx.dispose?.();fragGeo.dispose();fragMat.dispose();fragSparkGeo.dispose();fragSparkMat.dispose();for(const m of fragMeshes)scene.remove(m.g);dressing.close();dustMat.dispose();grainGeo.dispose();wood.dispose();oak.dispose();grain.dispose();concrete.dispose();flagTex.dispose();tracerGeo.dispose();tracerMat.dispose();tracerAlpha.dispose();tracerPool.dispose();}};
 }

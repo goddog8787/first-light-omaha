@@ -440,7 +440,7 @@ function begin(userGesture,assault=false){
   }).catch(()=>{if(state===mission)ui.viewport.dataset.physics='fallback';});
   if(state.phase==='boat'){
     const eye=passengerEye(state,options.motion);
-    Object.assign(camera,{x:eye.x,y:eye.y,z:eye.z,yaw:assault?.05:.20,fov:63,pitch:assault?-.03:-.050,roll:eye.roll,deckPitch:eye.pitch});
+    Object.assign(camera,{x:eye.x,y:eye.y,z:eye.z,yaw:assault?.05:-.10,fov:63,pitch:assault?-.03:-.050,roll:eye.roll,deckPitch:eye.pitch});
     ui.app.dataset.cinema=String(!options.motion);
   }else{
     Object.assign(camera,{x:state.x,y:walkingSurface(state.x,state.z)+1.66,z:state.z,yaw:0,fov:63,pitch:-.02,roll:0,deckPitch:0});

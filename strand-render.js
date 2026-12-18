@@ -263,7 +263,7 @@ export function buildCoast(scene,ready){
       col+=spec*(glint*(1.18+2.2*fade)+sheen*.46);
       float scatter=transmission*smoothstep(.01,.32,local.y+detail.y+crest*.12);
       col+=vec3(.085,.31,.255)*scatter*(1.+.45*grazing);
-      float hullShade=0.,wake=0.,silhouette=0.;
+      float hullShade=0.,wake=0.,silhouette=0.,contact=0.;
       vec2 offset=eye.xz*clamp(1.24/max(.05,eye.y),0.,9.)+ripple*3.;
       if(abs(p.x)<52.&&p.y> -85.)for(int i=0;i<7;i++){
         vec2 rel=p-launches[i].xy;
@@ -271,6 +271,10 @@ export function buildCoast(scene,ready){
         float aft=-dot(rel,launches[i].zw);
         if(inHull(dot(rel,vec2(launches[i].w,-launches[i].z)),aft,hullTilt[i]))discard;
         hullShade=max(hullShade,(1.-smoothstep(1.,4.7,across))*(1.-smoothstep(3.,7.5,abs(aft))));
+        if(i==5){
+          float rimDist=abs(max(across-1.89,abs(aft)-4.02)+.16*(macro.r-.5));
+          contact=(1.-smoothstep(.05,.58,rimDist))*smoothstep(28.,33.,t);
+        }
         vec2 groundRay=rel-offset;
         float hullWidth=abs(dot(groundRay,vec2(launches[i].w,-launches[i].z)));
         float hullLength=abs(dot(groundRay,launches[i].zw));
@@ -301,7 +305,7 @@ export function buildCoast(scene,ready){
         float shine=smoothstep(.35,.77,macro.r+detail.y*.5);
         glimmer+=lanterns[i].rgb*reflection*shine*(1.-smoothstep(.1,1.45,perp));
       }
-      col*=1.-.54*hullShade;
+      col*=1.-.54*hullShade*(1.-.55*contact);
       col=mix(col,vec3(.016,.035,.045),silhouette*clamp(.51+detail.y*.75,0.,.8));
       float band=.5+.5*sin(phase);
       float lace=texture2D(field,p*.28+vec2(t*.004,-t*.017)).r;
@@ -316,6 +320,7 @@ export function buildCoast(scene,ready){
       float edgeWater=waterDepth+.14*fine.x+.1*(macro.r-.5);
       float laceRim=(1.-smoothstep(.008,.065,abs(edgeWater)))*smoothstep(.12,.59,lace);
       foam+=(1.-foam)*max(.35*rim*rim,laceRim*.53);
+      foam=max(foam,contact*clamp(.08+.68*strands+.17*lace,0.,.64));
       foam=max(foam,wake*(1.-smoothstep(20.,30.,t))*(.22+strands*.75));
       foam=max(foam,min(1.,churn*(.17+strands*1.75+.34*lace)));
       vec3 froth=mix(vec3(.41,.46,.49),vec3(1.1,1.02,.90),.48+.4*crest+.11*macro.r);
@@ -347,14 +352,14 @@ export function buildCoast(scene,ready){
       shader.uniforms.gait=gait;shader.uniforms.bounds={value:size};
       shader.vertexShader='uniform vec4 gait;uniform vec3 bounds;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         vec3 p=position/bounds;
-        float foot=1.-smoothstep(.045,.39,p.y);
+        float foot=1.-smoothstep(.06,.46,p.y);
         float pair=2.*smoothstep(.268,.335,abs(p.x))-1.;
         float leg=pair*sign(p.x)*gait.x;
-        p.x+=foot*leg*.043;
-        p.y+=foot*.035*max(0.,leg);
+        p.x+=foot*leg*.073;
+        p.y+=foot*.058*max(0.,leg);
         float carried=smoothstep(.08,.43,p.y);
-        p.y+=carried*(gait.y+.014*gait.z*p.x-.031*gait.w);
-        p.z+=carried*.016*gait.z;
+        p.y+=carried*(gait.y+.026*gait.z*p.x-.031*gait.w);
+        p.z+=carried*.032*gait.z;
         p.x-=smoothstep(.70,.98,p.y)*.029*gait.w;
         vec3 transformed=p*bounds;
       `);
@@ -394,15 +399,22 @@ export function buildCoast(scene,ready){
       s.blasts?.forEach(check);sceneBeats(s).live.forEach(check);
       const remain=holdUntil-t;
       if(remain<=0)stepTime+=dt;
-      const a=stepTime*5.7,m=s.reducedMotion?0:1;
-      gait.value.set(m*Math.sin(a),m*.018*(.5-.5*Math.cos(2*a)),m*Math.cos(a),
+      // Camera shake preferences damp environmental movement, not the stride clock.
+      const a=stepTime*5.7,m=s.reducedMotion?.83:1;
+      gait.value.set(m*Math.sin(a),m*.044*(.5-.5*Math.cos(2*a)),m*Math.cos(a),
         m*Math.min(1,Math.max(0,remain*4),Math.max(0,(1-remain)*7)));
     }
     const bow=seaAt(0,21,t),stern=seaAt(0,-21,t),port=seaAt(-6,0,t),star=seaAt(6,0,t);
-    const gain=reset?1:1-Math.exp(-dt*1.15),amp=s.reducedMotion?0:1;
-    ship.position.y+=gain*(amp*(bow+stern+port+star)*.38-ship.position.y);
-    ship.rotation.x+=gain*(amp*(stern-bow)/32-ship.rotation.x);
-    ship.rotation.z+=gain*(amp*(star-port)/19-ship.rotation.z);
+    // Smooth a six-second swell under the short waves. Bound displacement
+    // so even the high side of the anchored hull keeps its draft.
+    const gain=reset?1:1-Math.exp(-dt*1.45),amp=s.reducedMotion?.85:1;
+    const swell=t*.94+1.13;
+    const heave=.63*Math.tanh((bow+stern+port+star)*1.24+.66*Math.sin(swell));
+    const pitch=.034*Math.tanh((stern-bow)*2.25+.70*Math.cos(swell));
+    const roll=.049*Math.tanh((star-port)*2.1+.76*Math.sin(.83*swell));
+    ship.position.y+=gain*(amp*heave-ship.position.y);
+    ship.rotation.x+=gain*(amp*pitch-ship.rotation.x);
+    ship.rotation.z+=gain*(amp*roll-ship.rotation.z);
     ship.userData.lights=s.night?1:Math.max(0,.56-1.6*shared.dawnProgress.value);
   }
   let alive=true;
@@ -663,20 +675,20 @@ function fieldPacks(scene,dressing,slots){
     let dirty=false;
     for(let i=0;i<packs.length;i++){
       const p=packs[i];
-      if(rewind||s.reducedMotion){
+      if(rewind){
         p.at=-Infinity;p.move=0;
         if(kick.getW(i)){kick.setXYZW(i,0,0,0,0);dirty=true;}
-        if(s.reducedMotion)continue;
+
       }
       for(let j=0;j<live.length+(s.blasts?.length??0);j++){
         const b=j<live.length?live[j]:s.blasts[j-live.length];
-        if(t<b.at||t-b.at>.5||b.at-p.at<1.35)continue;
-        const d=Math.hypot(p.x-b.x,p.z-b.z),radius=b.heavy?6:4.6;
+        if(t<b.at||t-b.at>1.65||b.at-p.at<1.65)continue;
+        const d=Math.hypot(p.x-b.x,p.z-b.z),radius=b.heavy?10:7;
         if(d>radius)continue;
-        p.at=b.at;p.from=p.move;p.amplitude=.75+.35*(1-d/radius);
+        p.at=b.at;p.from=p.move;p.amplitude=(s.reducedMotion?.74:1)*(.92+.43*(1-d/radius));
       }
-      if(!Number.isFinite(p.at)||last>=p.at+1.12)continue;
-      const u=Math.min(1,Math.max(0,(t-p.at)/1.12));
+      if(!Number.isFinite(p.at)||last>=p.at+1.65)continue;
+      const u=Math.min(1,Math.max(0,(t-p.at)/1.65));
       const f=Math.min(1,u/.78),bounce=Math.max(0,(u-.78)/.22);
       const rise=p.amplitude*(2.24*f*(1-f)+.32*bounce*(1-bounce));
       p.move=p.from+(.43-2*p.from)*(f*f*(3-2*f));

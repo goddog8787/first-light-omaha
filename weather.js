@@ -124,49 +124,51 @@ export function createWeather(scene,cloud){
         puff(p.x,p.y,p.z,.27,.27,0,1,.91,.64,k,2);
         puff(p.x,p.y,p.z,.86,.86,0,1,.67,.28,k*.34,2);
       }
-      const count=thin?4:6;
+      const count=thin?7:10;
       for(let j=0;j<2;j++){
         const p=motorPool.pipes[j];
         for(let i=0;i<count;i++){
-          const u=frac(t*.64+i/count+.28*j),size=.28+.9*u;
-          puff(p.x+.70*u,p.y+.38*u+.70*u*u,p.z-1.85*u,size,size*1.16,
-            t*.18+i,.145,.15,.16,(1-u)*.78,i%2?0:3.84+i*.019);
+          // Keep the exhaust above wet sand long enough to read from the ramp.
+          const u=frac(t*.42+i/count+.28*j),size=.38+1.30*u;
+          const pulse=.85+.15*Math.sin(7*t-16*u+j);
+          puff(p.x-.93*u+.09*Math.sin(i+t*2)*u,p.y+.53*u+1.38*u*u,p.z-2.58*u,
+            size,size*1.16,t*.18+i,.087,.097,.102,pulse*(1-u*u)*.67,3.84+i*.019);
         }
       }
     }
     if(ruin&&(s.x-22.25)**2+(s.z-48)**2<68*68){
-      const age=(t+5)%17,p=ruin.window,q=ruin.roof;
-      for(let i=0;i<(thin?4:7);i++){
-        const u=(age-i*.48)/4.4;
+      const age=(t+5)%11,p=ruin.window,q=ruin.roof;
+      for(let i=0;i<(thin?6:9);i++){
+        const u=(age-i*(thin?.58:.38))/4.8;
         if(u<=0||u>=1)continue;
-        const size=.48+u*1.72;
-        puff(p.x+u*u*1.67,p.y+3.1*u,p.z-.98*u,size,size*1.2,u+i,
-          .24,.22,.20,.40*Math.sin(Math.PI*u),3.57+i*.023);
+        const size=.76+u*1.80;
+        puff(p.x+u*u*1.76,p.y+3.5*u,p.z-1.64*u,size,size*1.2,u+i,
+          .095,.091,.085,.74*Math.sin(Math.PI*Math.pow(u,.72)),3.57+i*.023);
       }
-      if(!calm&&age>2&&age<4.9){
-        for(let j=0;j<(thin?3:6);j++){
+      if(age>2&&age<4.9){
+        for(let j=0;j<(thin||calm?4:7);j++){
           const a=age-2-j*.127;
           if(a<0||a>1.8)continue;
           const dx=(hash(j+8)-.5)*.64;
           if(a<.795)puff(q.x+dx+.21*a,q.y-.14*a-4.9*a*a,q.z-.44*a,
-            .126,.085,8*a+j,.35,.24,.14,.96,-1);
-          const u=a/1.8,w=.26+.8*u;
+            .21,.124,8*a+j,.25,.14,.068,.98,-1);
+          const u=a/1.8,w=.44+1.04*u;
           puff(q.x+dx+.54*u,q.y-2.65*u,q.z-.38*u,w,w*1.4,u+j,
-            .64,.55,.43,.32*Math.sin(Math.PI*u),3.36+j*.023);
+            .78,.69,.55,.51*Math.sin(Math.PI*u),3.36+j*.023);
         }
       }
     }
-    if(packs&&!calm)for(const p of packs){
+    if(packs)for(const p of packs){
       const age=t-p.at;
-      if(age<0||age>2.35)continue;
-      for(let j=0;j<(thin?4:8);j++){
-        const a=age-.024*j;
+      if(age<0||age>3.2)continue;
+      for(let j=0;j<(thin||calm?6:9);j++){
+        const a=age-.038*j;
         if(a<0)continue;
-        const u=a/(1.35+.83*hash(j+1));
+        const u=a/(1.92+.91*hash(j+1));
         if(u>=1)continue;
-        const angle=j*2.4,k=u*(2+hash(j+3)),spin=6*a+j;
+        const angle=j*2.4,k=u*(2.6+hash(j+3)),spin=6*a+j;
         puff(p.x+k*Math.cos(angle)+u*u,p.y+.34*(1-u)+u*(1-u)*(4+3*hash(j+11)),
-          p.z+k*Math.sin(angle),.156,.036+.09*Math.abs(Math.sin(spin)),spin,
+          p.z+k*Math.sin(angle),.214,.047+.131*Math.abs(Math.sin(spin)),spin,
           .92,.85,.68,Math.min(.94,5*(1-u)),-1);
       }
     }
@@ -206,9 +208,15 @@ export function createWeather(scene,cloud){
       }
       const flicker=calm?.4:.68+.25*Math.sin(14*t)+.07*Math.cos(23*t);
       puff(x,y+.09,z,.64,.64*flicker+.24,-.3,1,.37,.04,flicker,1);
-      if(!calm)for(let i=0;i<(thin?2:5);i++){
-        const u=frac(t*.39+.037*i);
-        if(u<.38)puff(x+u*(1.7+i*.29),y+u*(3.3-.3*i),z+.075*i,.043,.098,-.55,1,.57,.14,1-u/.38,2);
+      // A short, warm burst with a two-pixel floor at normal beach distances.
+      const ember=Math.min(.17,Math.max(.085,.005*Math.hypot(s.x-x,s.z-z)));
+      for(let i=0;i<(thin||calm?4:7);i++){
+        const u=((t+1.53-.066*i)%2.42)/1.05;
+        if(u>=1)continue;
+        const px=x+u*(.65+.94*hash(i+5)),py=y+.12+u*(2.65+.86*hash(i))-1.4*u*u;
+        const pz=z+u*(hash(i+13)-.5)*1.55,alpha=(1-u*u)*(calm?.8:1);
+        puff(px,py,pz,ember*2.7,ember*2.7,0,1,.20,.016,alpha*.44,2);
+        puff(px,py,pz,ember,ember*1.7,-.42,1,.72,.17,alpha,2);
       }
     }
     const count=lite?9:ultra?21:15;

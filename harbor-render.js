@@ -490,7 +490,7 @@ export function createHarbor(scene) {
   }
   const house={x:22.25,z:48,y:houseY,width:8.2,height:6.5,depth:6.6,yaw:2.79};
   dressing.place('house',[house],null,scene,()=>{
-    scene.userData.ruin={window:anchor(house,-.24,3.48,2.18),roof:anchor(house,1.53,3.46,2.42)};
+    scene.userData.ruin={window:anchor(house,-.24,3.43,2.42),roof:anchor(house,1.53,3.46,2.62)};
   });
   const motor={x:30,z:24,y:beachSurface(30,24)-.085,width:6.4,height:3.1,depth:6,yaw:.5};
   const idle={value:0};
@@ -571,8 +571,8 @@ export function createHarbor(scene) {
     return slot+1;
   }
   return {detail(ultra){masonry.value=ultra?1:0;},update(s){
-    idle.value=s.reducedMotion||Math.hypot(s.x-30,s.z-24)>32?0:
-      .0012*Math.sin(s.time*41)+.00045*Math.sin(s.time*29);
+    idle.value=Math.hypot(s.x-30,s.z-24)>42?0:
+      (s.reducedMotion?.65:1)*(.0030*Math.sin(s.time*33)+.0012*Math.sin(s.time*21));
     canvasWind.value.set(s.time,s.reducedMotion?0:1,s.night?2.1:1.62);
     gust(s);updateMarks(s.marks);
     const raised=ease((s.time-s.gateAt)/1.5);

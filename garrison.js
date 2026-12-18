@@ -429,6 +429,7 @@ function frame(s){
     const step=steer(map,s,{...wanted,pace:p.pace},prev,dt,a);
     const pos=prev&&dt?glide(map,s,prev,step,dt):step;
     p.x=pos.x;p.z=pos.z;p.via=pos.via;p.y=beachSurface(p.x,p.z);
+    p.stanceX=prev?.displayX??0;p.stanceZ=prev?.displayZ??0;
     if(prev&&dt){
       const distance=Math.sqrt(sq(pos,prev));
       p.vx=(pos.x-prev.x)/dt;p.vz=(pos.z-prev.z)/dt;
@@ -457,6 +458,29 @@ function frame(s){
     }
     if(a.active){const code=cell(p.x,p.z);p.next=map.get(code);map.set(code,p);}
     f.out[a.k]=p;
+  }
+  // Space the visible resting poses separately from the exact navigation
+  // and ballistic anchors. Reserve the original and shifted footprints
+  // so a neighbour can always return to its anchor when firing.
+  for(const p of f.out){
+    if(!p||p.fall!=null||!staging(p))continue;
+    const rest=1-ease((p.pace-.06)/.30);
+    let ox=0,oz=0,nearest=1.68;
+    for(const q of f.out){
+      if(!q||p===q)continue;
+      const dx=p.x-q.x,dz=p.z-q.z,d2=dx*dx+dz*dz;
+      if(d2<.001||d2>=nearest*nearest)continue;
+      nearest=Math.sqrt(d2);
+      const k=Math.min(.23,(1.68-nearest)*.5)*rest/nearest;
+      ox=dx*k;oz=dz*k;
+    }
+    const gain=dt?1-Math.exp(-dt*6):1;
+    p.stanceX=mix(p.stanceX,ox,gain);p.stanceZ=mix(p.stanceZ,oz,gain);
+    if(Math.abs(p.stanceX)+Math.abs(p.stanceZ)<.001)continue;
+    const v={x:p.x+p.stanceX,z:p.z+p.stanceZ};
+    if(!clear(p,v)||sq(v,s)<1.44||f.out.some(q=>q&&q!==p&&
+      (sq(v,q)<1.14**2||(v.x-q.x-(q.displayX??0))**2+(v.z-q.z-(q.displayZ??0))**2<1.14**2)))continue;
+    p.displayX=p.stanceX;p.displayZ=p.stanceZ;
   }
   // Choose a present companion who is actually moving, even if a
   // different member is missing. No new animation or timer per pair.
@@ -514,7 +538,9 @@ export function advanceSquad(s){
 export function squadAdvance(s,id,i){
   if(s.time<21||id>=shoreBoats)return null;
   const k=id*seats+i,p=frame(s)[k];
-  if(s.losses[k])return p;
+  // Damage can land after the live pose has already been cached.
+  if(s.losses[k])return p&&p.fall==null?
+    {...s.losses[k],pace:0,low:0,fall:0,roll:0,aim:0,firing:0}:p;
   return p?poseFor(s,k,p):null;
 }
 function poseFor(s,k,p){

@@ -1018,7 +1018,15 @@ function quickKeys(s){
   entries.splice(1,0,key('V','cursorKey'),s.phase==='boat'?key('Enter','skipBoat'):key('W + Ctrl','sprintKey'));
   ui.tips.replaceChildren(...entries);
 }
+function shieldHud(s){
+  const left=s.protectedUntil-s.time;
+  if(left>0&&!s.recover&&s.phase!=='won'&&s.phase!=='done'){
+    const text=(options.language==='zh'?'保護 ':'Safe ')+(Math.max(1,Math.ceil(left*10-1e-8))/10).toFixed(1)+'s';
+    if(ui.vitals.dataset.shield!==text)ui.vitals.dataset.shield=text;
+  }else if(ui.vitals.hasAttribute('data-shield'))delete ui.vitals.dataset.shield;
+}
 function updateHud(){
+  shieldHud(state);
   const s=state,p=s.skirmish?null:objective(s),phase=s.phase==='done'?'won':s.phase;
   ui.hud.dataset.stage=s.phase;
   if(!mobile)quickKeys(s);
@@ -1630,6 +1638,7 @@ function frame(now){
   }
   if(options.sound)soundscape?.update(state.time,boat,state,beats,camera.yaw);
   if(state.time>statsAt){statsAt=state.time+.09;updateHud();}
+  else shieldHud(state);
   ui.arrival.hidden=true;
   const low=state.health>0&&state.health<40;
   if(low&&state.time>=heartbeatAt){

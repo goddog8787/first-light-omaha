@@ -10,6 +10,10 @@ import {crossingSeconds,fleet,passengerEye,boatPose,seats,squadSize} from './cro
 import {sectors,deckHeight,gateZ,pier,structures,extent,wire,wirePanels,constrainWire} from './harbor-layout.js';
 
 export const boatSeconds = crossingSeconds;
+// Start when control returns. The hit test and HUD both read the simulation clock.
+export function protectSpawn(s){
+  s.protectedUntil=s.time+3.5;
+}
 export {extent};
 const clamp = (x,a,b)=>Math.min(b,Math.max(a,x));
 export function walkingSurface(x,z) { return deckHeight(x,z)??beachSurface(x,z); }
@@ -515,7 +519,7 @@ export function step(s,dt,input) {
       s.jumpHeight=s.jumpSpeed=s.reloadUntil=s.aim=s.moveSpread=s.shotBloom=s.spread=s.crouch=0;s.ammo=s.kit.capacity;s.grounded=true;
       s.barrage=null;
       if(s.grenades)s.grenades.length=0;
-      s.physics?.regroup(s);s.health=90;s.protectedUntil=s.time+2.5;s.nextVolley=s.time+5;s.hits.length=0;
+      s.physics?.regroup(s);s.health=100;protectSpawn(s);s.nextVolley=s.time+5;s.hits.length=0;
       s.nextBurst=s.time+4;
       events.push('backIn');
     }
@@ -536,7 +540,7 @@ export function step(s,dt,input) {
       if(s.leadLock>=1){s.leadReplied=true;s.flareCharge=true;events.push('leadReply');}
     }
     if(s.time>=boatSeconds){
-      s.phase='wall';s.protectedUntil=s.time+2.5;s.checkpoint={x:s.x,z:s.z};s.nextVolley=s.time+3.2;s.nextBurst=s.time+1.2;events.push('landing');
+      s.phase='wall';protectSpawn(s);s.checkpoint={x:s.x,z:s.z};s.nextVolley=s.time+3.2;s.nextBurst=s.time+1.2;events.push('landing');
     }
     return events;
   }

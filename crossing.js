@@ -204,9 +204,12 @@ export function passengerPose(id,index,t){
   // passenger's berth separate and the rear and forward rails clear.
   if(id===3||id===5){
     const row=index>>1;
-    return {x:side*(.96+.045*Math.sin(2.4*index)),z:-1.67+row*1.145+.09*side,
+    // Half a step of stagger breaks the paired sightline across the deck.
+    // Alternate lateral offsets to open a lane beyond each rifle.
+    const lane=(row%2===0?1:-1)*side;
+    return {x:side*(.91+.18*lane),z:-1.77+row*1.16+.245*side,
       height:actor.height*(1-bend*.57),lean:fall*.96+.035*Math.sin(phase),
-      gait,pace,crouch,brace,turn:turn*.72,head,phase,sway,waiting,lift:0,off:0,walk,fall,bend};
+      gait,pace,crouch,brace,turn:turn*.48+side*(.22+.14*lane),head,phase,sway,waiting,lift:0,off:0,walk,fall,bend};
   }
   return {x:seat.x+shift+side*(.15*fall-.54*bypass)+ease((z-rampEnd)/3.6)*(seat.x*1.4+Math.sin(index*2.2)*1.5),
     z,height:actor.height*(1-bend*.57),lean:fall*.96+Math.sin(phase)*.035+walk*.04,

@@ -282,7 +282,12 @@ export function createLaunches(scene,ready,onFailure){
         if(infantry.ready){
           const base=deckPoint(p,clampedX,passengerFoot(p,local,beachSurface),lz);
           const rawMarch=Number.isFinite(collapseTime(id,i))?null:squadAdvance(state,id,i,base);
-          const a=rawMarch??base;
+          let a=rawMarch??base;
+          if(rawMarch&&(a.displayX||a.displayZ)){
+            const shift=(1-(a.aim??0))*(1-(a.low??0));
+            const x=a.x+a.displayX*shift,z=a.z+a.displayZ*shift;
+            a={...a,x,z,y:beachSurface(x,z)};
+          }
           let mYaw,mRoll,mPitch,mHeight,mPhase,mPace,mStoop,mHead,mCrouch;
           const heightScale=.94+.13*chaos(seed+53);
           if(rawMarch){
@@ -298,6 +303,12 @@ export function createLaunches(scene,ready,onFailure){
             mStoop=(rawMarch.brace??0)+ashore*mw*(.09+.21*r5+.10*rawMarch.pace);
             mHead=Math.max(-.95,Math.min(.95,rawMarch.head+ashore*mw*(chaos(seed+61)-.5)*.32));
             mCrouch=Math.max(0,Math.min(.95,(rawMarch.crouch??0)+ashore*mw*(r4-.32)*.28));
+            // Angle an idle rifle away from its nearest companion. An
+            // aiming or walking actor retains the existing firing pose.
+            if(a.displayX||a.displayZ){
+              const side=Math.cos(mYaw)*a.displayX-Math.sin(mYaw)*a.displayZ;
+              mYaw+=side*1.35*mw*(1-(a.aim??0));
+            }
           }else{
             const yawJit=w*(r2<.38?-side*(.38+.52*r3):r2<.72?side*(.24+.44*r3):(r3-.5)*1.15);
             const crouchShift=w*(r4<.42?.32+.34*r5:r4<.75?-.05+.24*r5:-.22)+w*.06*Math.sin(time*(.7+r5*.7)+seed);

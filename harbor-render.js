@@ -568,9 +568,9 @@ export function createHarbor(scene) {
       grainGeo.attributes.position.needsUpdate=true;grainGeo.attributes.radius.needsUpdate=true;
     }
     opening.position.y=-1.6*ease((s.time-s.gateAt)/.35);
-    const recent=s.projectiles.concat(s.coverFire).filter(p=>s.time-p.at<.48);
+    const recent=s.projectiles.concat(s.coverFire).filter(p=>s.time-p.at<Math.max(.48,p.duration));
     bursts.forEach((draw,i)=>{
-      const p=recent[i],o=p?.origin;
+      const p=recent[i],o=scene.userData.rifleTips?.get(p)??p?.origin;
       draw(p?s.time-p.at:1,-(o?.x??0),o?.y,o?.z,p?.burst?1.34:.84,p?.at,s.reducedMotion,
         p?.k!=null?0xffce78:0xff994d);
     });
@@ -580,8 +580,9 @@ export function createHarbor(scene) {
     for(let i=0;i<flying.length&&tCount<12;i++){
       const p=flying[i],u=Math.min(1,(s.time-p.at)/p.duration);
       const u0=Math.max(0,u-(p.k==null?.14:.26));
-      const ax=p.origin.x+(p.end.x-p.origin.x)*u0,ay=p.origin.y+(p.end.y-p.origin.y)*u0,az=p.origin.z+(p.end.z-p.origin.z)*u0;
-      const bx=p.origin.x+(p.end.x-p.origin.x)*u,by=p.origin.y+(p.end.y-p.origin.y)*u,bz=p.origin.z+(p.end.z-p.origin.z)*u;
+      const o=scene.userData.rifleTips?.get(p)??p.origin;
+      const ax=o.x+(p.end.x-o.x)*u0,ay=o.y+(p.end.y-o.y)*u0,az=o.z+(p.end.z-o.z)*u0;
+      const bx=o.x+(p.end.x-o.x)*u,by=o.y+(p.end.y-o.y)*u,bz=o.z+(p.end.z-o.z)*u;
       const color=p.k!=null?0xffd888:p.burst?0xff7a42:0xffb866;
       tCount=emitTracer(tCount,ax,ay,az,bx,by,bz,color,p.burst?1.45:1.05,2.1);
     }

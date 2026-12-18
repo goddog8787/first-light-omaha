@@ -468,6 +468,7 @@ function frame(s){
     if(!p)continue;
     if(p.fall!=null)continue;
     let target=p.prone??0;
+    if(target&&s.allyCues.some(c=>f.out[c.k]===p))target=0;
     const prior=p.lastDrop??0;
     if(target>.002||prior>.002){
       const sx=Math.sin(p.yaw),sz=Math.cos(p.yaw);
@@ -503,8 +504,8 @@ export function squadAdvance(s,id,i){
 }
 function poseFor(s,k,p){
   const shot=s.coverFire.find(f=>f.k===k);
-  const cue=s.allyCue?.k===k?s.allyCue:null;
-  const abort=s.aborted?.k===k&&s.time-s.aborted.at<.36?s.aborted:null;
+  const cue=s.allyCues.find(c=>c.k===k);
+  const abort=s.time-s.cancelled[k]?.at<.36?s.cancelled[k]:null;
   const action=shot??cue??abort;
   if(!action&&p.lastYaw==null&&!p.glance)return p;
   if(!action)return settle(p,p.yaw,p.head+(p.glance??0));
@@ -513,7 +514,7 @@ function poseFor(s,k,p){
   // Preserve the direction of the initial turn as the walking pose
   // crosses the +/- pi seam. The head leads the shoulders.
   const desired=Math.atan2(action.end.x-p.x,action.end.z-p.z);
-  const yaw=turn(action.heading??p.yaw,desired,1);
+  const yaw=turn(p.yaw,desired,1);
   const focus=Math.max(-.73,Math.min(.73,yaw-p.yaw));
   const head=p.head*(1-aim)+(cue?focus*Math.sin(aim*Math.PI):0);
   return {...settle(p,mix(p.yaw,yaw,aim),head),aim,firing:shot?1-ease(age/.24):0};

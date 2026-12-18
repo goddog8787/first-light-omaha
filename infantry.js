@@ -98,7 +98,7 @@ vec3 poseInfantry(vec3 v, bool normalOnly){
   if(sleeve<0.){
     float reach=smoothstep(.022,.108,position.z)*smoothstep(.49,.66,position.y)*(1.-smoothstep(.784,.826,position.y));
     vec2 anchor=normalOnly?vec2(0.):vec2(.738,-.005);
-    v.yz=anchor+bend(kit.y*.33*reach+.08*reach)*(v.yz-anchor);
+    v.yz=anchor+bend((kit.y*.33+.08)*reach*(1.-aimingPose))*(v.yz-anchor);
   }
   vec2 shoulder=normalOnly?vec2(0.):vec2(.76,0.);
   float swing=sleeve<0.?arm*(-stride*.09*(1.-aimingPose)-.16*firingPose-.47*aimingPose):hand*actionPose.z;
@@ -113,7 +113,7 @@ vec3 poseInfantry(vec3 v, bool normalOnly){
   float nod=(sleeve<0.?-.18:-.065)+.027*sin(movement.x*.38)
     -.061*movement.z+.020*movement.y*cos(movement.x*2.);
   v.yz=collar+bend(nod*neck)*(v.yz-collar);
-  v.xz=bend(neck*(movement.w-.30*aimingPose))*v.xz;
+  v.xz=bend(neck*(movement.w+1.0*aimingPose))*v.xz;
   if(!normalOnly)v.y+=(.017*abs(cos(movement.x))*movement.y-.045*movement.z)*smoothstep(.09,.45,position.y);
   // Keep the sole level on the supporting side. Both original meshes have
   // off-centre ankles, so rotating at the model origin alone lifts the boots.
@@ -421,7 +421,9 @@ export function createInfantry(scene,ready,onFailure) {
       // pelvis comes down. Compute once for each instance, including its shadow.
       const flex=.98*crouch*(1-.82*pace);
       const sink=.48*(Math.cos(flex)-1);
-      const twist=(.145*pace*Math.sin(phase-.24)+.32*head+.032*breath)*(1-.87*aim);
+      // The ally scan holds its weapon across the chest. Turn the shoulders
+      // until both palms line up downrange, counter-turning the neck above.
+      const twist=(.145*pace*Math.sin(phase-.24)+.32*head+.032*breath)*(1-.87*aim)-(german?0:aim);
       const rise=.005*breath;
       m.geometry.attributes.posture.setXYZW(i,flex,sink,twist,rise);
       // Fit the prop between two hand landmarks on this faction's actual mesh.
@@ -432,7 +434,7 @@ export function createInfantry(scene,ready,onFailure) {
         const swing=german?angle:arm*(-Math.sin(phase)*pace*Math.sign(hand.x)*.09*(1-aim)-.16*firing-.47*aim);
         const top=german?1:T.MathUtils.smoothstep(hand.y,.47,.71);
         if(!german){
-          const dip=(.33*dye+.08)*T.MathUtils.smoothstep(hand.z,.022,.108);
+          const dip=(.33*dye+.08)*(1-aim)*T.MathUtils.smoothstep(hand.z,.022,.108);
           const dy=hand.y-.738,dz=hand.z+.005;
           hand.y=.738+Math.cos(dip)*dy-Math.sin(dip)*dz;
           hand.z=-.005+Math.sin(dip)*dy+Math.cos(dip)*dz;
@@ -463,6 +465,7 @@ export function createInfantry(scene,ready,onFailure) {
       if(hitFlash>0){color.r=Math.min(1.38,color.r+hitFlash*.38);color.g=Math.min(1.25,color.g+hitFlash*.20);}
       m.setColorAt(i,color);
       m.geometry.attributes.movement.setXYZW(i,phase,pace,brace,head);
+      return propMatrix; // Scratch matrix, consumed before the next instance.
     },
     end(){
       // Append the portrait transforms to the medium LOD's unused tail.

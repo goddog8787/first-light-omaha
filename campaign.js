@@ -960,7 +960,7 @@ function compass(angle){
     const dots=ui.compassThreats.children,now=state.time,threats=[];
     for(let i=(state.projectiles?.length??0)-1;i>=0&&threats.length<dots.length;i--){
       const p=state.projectiles[i],age=now-p.at;
-      if(age>=0&&age<2.1&&p.origin)threats.push({origin:p.origin,fade:1-age/2.1});
+      if(!(p.casualty>=0)&&age>=0&&age<2.1&&p.origin)threats.push({origin:p.origin,fade:1-age/2.1});
     }
     for(let i=(state.hits?.length??0)-1;i>=0&&threats.length<dots.length;i--){
       const h=state.hits[i],age=now-h.at;
@@ -1410,9 +1410,9 @@ function frame(now){
       continue;
     }
     if(event==='allyKill'){pushKill('ally',t('kfAlly'));if(!state.skirmish)speak(event,1.8);continue;}
-    if(event==='enemyFire'||event==='bunkerFire'||event==='bunkerEcho'){
-      const mg=event!=='enemyFire';
-      const cue=state.projectiles.findLast(p=>!!p.burst===mg);
+    if(event==='enemyFire'||event==='squadUnderFire'||event==='bunkerFire'||event==='bunkerEcho'){
+      const mg=event==='bunkerFire'||event==='bunkerEcho';
+      const cue=state.projectiles.findLast(p=>mg?p.burst:!p.burst&&(p.casualty>=0)===(event==='squadUnderFire'));
       if(cue&&options.sound)soundscape?.volley(Math.sin(hitAngle(cue.origin,state.x,state.z,camera.yaw)),mg,Math.hypot(cue.origin.x-state.x,cue.origin.z-state.z));
       continue;
     }

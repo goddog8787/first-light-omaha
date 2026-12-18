@@ -8,6 +8,7 @@ assert.equal(bunkers.length,3);
 const idle={x:0,z:0};
 function landing(veteran,disable=false){
   const s=createMission(veteran),guns=new Set();
+  s.nextCrossfire=Infinity; // Isolate machine-gun casualties from infantry fire.
   if(disable)s.defeated.fill(0,bunkerStart);
   for(let i=0;i<70*60;i++){
     const events=step(s,1/60,idle);

@@ -16,7 +16,7 @@ for(const fps of [30,60,120]){
       const s=init(hard,x,z);
       const cast=new Set();
       run(s,12,fps,events=>{
-        if(events.includes('enemyFire'))cast.add(s.projectiles.at(-1).id);
+        if(events.includes('enemyFire'))cast.add(s.projectiles.findLast(p=>!p.burst&&!(p.casualty>=0)).id);
         if(events.includes('incoming')){
           const hit=s.hits.at(-1);
           assert.ok(s.projectiles.some(p=>p.processed&&p.id===hit.source&&p.origin===hit.origin));
@@ -45,6 +45,7 @@ for(const cancel of ['defeated','quietUntil','blocked','phase']){
   assert.equal(s.health,100);
 }
 const single=init(false);
+single.nextSupport=Infinity; // Keep the lone guard alive for the full pressure test.
 run(single,.1);
 const first=single.windup.id;
 single.defeated.fill(0);single.defeated[first]=Infinity;

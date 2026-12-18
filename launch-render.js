@@ -194,6 +194,15 @@ function wakeBatch(scene){
 export function createLaunches(scene,ready,onFailure){
   const wakes=wakeBatch(scene);
   const infantry=createInfantry(scene,ready,onFailure);
+  // Record the visible barrel tip once. Never move a shot with a running
+  // actor or feed a camera-dependent transform back into the simulation.
+  const tips=scene.userData.rifleTips=new WeakMap();
+  function recordTip(shot,matrix){
+    if(!shot||tips.has(shot))return;
+    const tip=new T.Vector3(0,.018,.445).applyMatrix4(matrix);
+    tip.x=-tip.x;
+    tips.set(shot,tip);
+  }
   const hull=hullModel(),atlas=painted('crew-views.webp');
   atlas.wrapS=atlas.wrapT=T.ClampToEdgeWrapping;
   const cloud=vignetteTexture(),weather=createWeather(scene,cloud);
@@ -280,7 +289,7 @@ export function createLaunches(scene,ready,onFailure){
             const low=rawMarch.low??0,mw=(1-(rawMarch.fall??0))*(1-low);
             const ashore=ease((time-(rawMarch.offRampAt??0))/.54);
             // The mesh, foot spray and sound must share the simulation's stride and position.
-            mYaw=rawMarch.yaw+actor.turn*(1-rawMarch.pace)+ashore*mw*(r2-.5)*.22*(1-(rawMarch.firing??0));
+            mYaw=rawMarch.yaw+(actor.turn*(1-rawMarch.pace)+ashore*mw*(r2-.5)*.22)*(1-(rawMarch.aim??0));
             mRoll=(rawMarch.roll??0)+ashore*mw*((r6-.5)*.16+.055*Math.sin(rawMarch.phase*.5+seed));
             mPitch=p.pitch*(1-local.off)+local.fall*.18+ashore*mw*(.035+.085*r4*rawMarch.pace);
             mHeight=actor.height*heightScale;
@@ -308,9 +317,10 @@ export function createLaunches(scene,ready,onFailure){
           const awake=1-(rawMarch?.fall??local.fall);
           const breath=Math.sin(local.phase)*awake;
           mRoll+=.027*Math.sin(mPhase)*mPace*(1-(rawMarch?.low??0))*awake;
-          infantry.add(camera,a.x,a.y+.18*(rawMarch?.fall??0),a.z,mYaw,mRoll,mPitch,mHeight,mPhase,mPace,
+          const gun=infantry.add(camera,a.x,a.y+.18*(rawMarch?.fall??0),a.z,mYaw,mRoll,mPitch,mHeight,mPhase,mPace,
             mStoop,mHead,seed,false,rawMarch?.firing??0,rawMarch?0:1-local.off,mCrouch,breath,rawMarch?.low??0,
             rawMarch?.aim??0);
+          if(gun&&rawMarch?.firing)recordTip(state.coverFire.find(f=>f.k===seed),gun);
           continue;
         }
         const angle=Math.atan2(camera.position.x-root.position.x+clampedX,camera.position.z-root.position.z-lz)+p.yaw;
@@ -346,9 +356,10 @@ export function createLaunches(scene,ready,onFailure){
       const gBrace=a.brace*(1-a.fall)+gChaos*(.06+.18*chaos(i+223));
       const gHead=(1-a.fall)*a.head+gChaos*.15*Math.sin(time*(.9+chaos(i+251))+i*2.1);
       const hitFlash=state.lastImpact?.id===i&&time-state.lastImpact.at>=0&&time-state.lastImpact.at<.22?1-(time-state.lastImpact.at)/.22:0;
-      infantry.add(camera,a.x,y+.165*a.fall,a.drawZ,gYaw,roll,
+      const gun=infantry.add(camera,a.x,y+.165*a.fall,a.drawZ,gYaw,roll,
         (.08-.09*a.raised-.12*a.firing)*(1-a.fall)-.29*a.recoil,1.67+.065*Math.sin(i*7.7),feet?.phase??(time*(6.4+.7*Math.sin(i*1.4))+i),a.pace,gBrace,
         gHead,170+i,true,a.firing,0,.47*a.recoil+(1-a.fall)*a.crouch,(1-a.fall)*a.breath,0,a.raised,feet,a.fall,hitFlash);
+      if(gun&&a.firing&&!a.bunker)recordTip(state.projectiles.findLast(f=>f.id===i),gun);
     });
     if(silhouettes.visible){silhouettes.instanceMatrix.needsUpdate=true;silhouettes.geometry.attributes.portrait.needsUpdate=true;}
     infantry.end();wakes.end();

@@ -77,7 +77,9 @@ export function updateLookouts(s,dt,height,canSee,target){
     const m=s.lookouts[i]??={yaw:sector(i),head:0,seen:-Infinity,next:0,visible:false,
       clock:s.time-dt,shock:0,hiding:false,duck:0,alertAt:-Infinity,attention:0,raised:0};
     const hiding=s.quietUntil[i]>s.time;
-    const focused=s.windup?.id===i||s.time-s.firedAt[i]<.52;
+    const aim=s.guardAim?.id===i?s.guardAim:s.windup?.id===i?s.windup:null;
+    const squadTarget=aim?.end??(m.follow?.until>s.time?m.follow:null);
+    const focused=!!aim||s.time-s.firedAt[i]<.52;
     const p=patrol(s,i,m.clock);
     // No awareness of the player during the crossing or regroup animation.
     if(!target||hiding){m.visible=false;m.next=0;}
@@ -111,7 +113,7 @@ export function updateLookouts(s,dt,height,canSee,target){
     // Slow through the current stride. Hold only on a double support pose.
     const pause=hiding||focused||shock>.23;
     if(!pause||p.gait>0)m.clock+=dt*(pause?.73:1);
-    const ready=s.windup?.id===i&&!hiding?ease((s.time-s.windup.start)/.22):0;
+    const ready=aim&&!hiding?ease((s.time-aim.start)/.22):0;
     const follow=hiding?0:1-ease((s.time-s.firedAt[i]-.36)/.34);
     m.poseAt=s.time;
     m.raised=Math.max(ready,follow,m.raised-dt*4.2);
@@ -120,8 +122,8 @@ export function updateLookouts(s,dt,height,canSee,target){
     const age=s.time-m.seen;
     const scan=watch(i,s.time),idle=sector(i)+.54*scan;
     const memory=1-ease((age-.58)/1.68);
-    const look=memory?Math.atan2(m.x-p.x,m.z-p.z):idle;
-    const searching=(!m.visible&&memory>0)?.39*Math.sin(age*4.1+i)*ease(age/.63):0;
+    const look=squadTarget?Math.atan2(squadTarget.x-p.x,squadTarget.z-p.z):memory?Math.atan2(m.x-p.x,m.z-p.z):idle;
+    const searching=(!squadTarget&&!m.visible&&memory>0)?.39*Math.sin(age*4.1+i)*ease(age/.63):0;
     // Eyes and neck lead the shoulders. Keep the previous direction for a
     // moment after contact breaks, then check the nearby space in stages.
     const noticed=focused?1:memory*ease((s.time-m.alertAt+.07)/.18);
@@ -153,7 +155,8 @@ export function soldier(s,i,height){
   const y=bunker?height(bunker.x,bunker.z)+bunker.h*.745-1.17:height(x,z);
   const firing=Math.max(0,1-(s.time-s.firedAt[i])/.42);
   const hiding=s.quietUntil[i]>s.time;
-  const ready=s.windup?.id===i&&!hiding&&!Number.isFinite(down)?smooth(Math.min(1,(s.time-s.windup.start)/.22)):0;
+  const aim=s.guardAim?.id===i?s.guardAim:s.windup?.id===i?s.windup:null;
+  const ready=aim&&!hiding&&!Number.isFinite(down)?smooth(Math.min(1,(s.time-aim.start)/.22)):0;
   // The windup is cleared in the same tick as the event. Hold the raised
   // pose across that transition, then ease back into the carrying pose.
   const elapsed=s.time-s.firedAt[i];

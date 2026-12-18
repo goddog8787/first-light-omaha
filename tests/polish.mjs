@@ -261,7 +261,7 @@ function aimAt(s,id,head){
   flanker.lost=20;
   assert.equal(inBunkerArc(east,{x:flanker.x,y:1.5,z:flanker.z}),false,'Side-flank position must be outside casemate arc');
   for(let i=0;i<30;i++)step(flanker,1/60,idle);
-  assert.equal(flanker.projectiles.length,0,'Casemate must not fire sideways through concrete walls');
+  assert.equal(flanker.projectiles.filter(p=>p.burst).length,0,'Casemate must not fire sideways through concrete walls');
 }
 
 // 7. Mk II frag grenade physics, ground bounce, AoE kills, bunker clearance, and restock

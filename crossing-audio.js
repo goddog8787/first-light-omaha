@@ -363,6 +363,11 @@ export function crossingAudio(ctx,noise){
           texture(now+d,.17,length,900,441,.057,1.6);
           ring(now+d,.17,[[538,length,.026],[804,length*.64,.011]]);
         }
+      }else if(event==='onCourse'){
+        // A short rising pair confirms steady contact, distinct from the
+        // three lamp pulses and the lower whistle when a boat ties up.
+        ring(now,0,[[660,.16,.052]]);
+        ring(now+.13,0,[[880,.25,.048]]);
       }else if(event==='harborSafe'||event==='boatSecured'){
         const home=event==='harborSafe';
         // A pair of distant ferry whistles. The receiver clicks on after the last one.

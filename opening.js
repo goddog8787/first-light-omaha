@@ -20,7 +20,10 @@ function prime(path,priority,after){
   if(started.has(path))return started.get(path);
   const job=after?after.then(()=>read(path,priority)):read(path,priority);
   pending.set(path,job);
-  const done=job.then(()=>{},()=>{});
+  const done=job.then(()=>{},()=>{
+    // Allow a later play gesture to retry failed speculative requests.
+    if(pending.get(path)===job){pending.delete(path);started.delete(path);}
+  });
   started.set(path,done);
   return done;
 }
@@ -37,9 +40,12 @@ export function primeOpening(q,playing=false){
   // Avoid filling every HTTP/1.1 slot with large textures before the
   // basic crew can appear. On HTTP/2 this also protects shared bandwidth.
   const base=Promise.all(['ally','craft','guard'].map(key=>prime(modelPath(key),'high')));
-  // Start the opening wreck with the first play gesture, including Fast.
-  // Keep speculative title traffic unchanged and reuse take() on scene load.
+  // The caller excludes hidden tabs, Data Saver and 2G during warm-up.
+  // Do not fetch the wreck speculatively on slower connections.
+  const network=globalThis.navigator?.connection;
   if(playing)prime(modelPath('fighter'),'high');
+  else if(typeof document!=='undefined'&&(!network?.effectiveType||network.effectiveType==='4g'))
+    prime(modelPath('fighter'),'auto');
   if(q==='fast')return;
   const rich=q==='high'||q==='ultra';
   const variant=rich?'-detail':'-portrait';

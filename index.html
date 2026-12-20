@@ -2,17 +2,17 @@
 <html lang="en" translate="no" class="notranslate">
 <head>
 <meta charset="utf-8"><meta name="google" content="notranslate"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#172321"><meta name="description" content="First Light: Omaha, a first-person, fictional advance from the Normandy surf to a fictional ridge strongpoint.">
+<meta name="theme-color" content="#172321"><meta name="description" content="Fight your way from Omaha Beach to the ridge, then guide three landing craft to the pier in this first-person game.">
 <title>FIRST LIGHT | Omaha, 1944</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23172321'/%3E%3Cpath d='M8 26V10l8 10V8l8 14v-4' stroke='%23e8d9b5' stroke-width='2.4' fill='none'/%3E%3C/svg%3E">
 <meta property="og:title" content="FIRST LIGHT | Omaha, 1944">
-<meta property="og:description" content="A first-person, fictional advance from the Normandy surf to a ridge strongpoint. Built for the Tripo Game Jam 2027.">
+<meta property="og:description" content="Land at Omaha Beach, take the ridge and guide three boats into port. A first-person game for Tripothon S1.5.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="./assets/cover-keyart-landscape.webp">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" media="(max-aspect-ratio: 1/1)" href="./assets/cover-keyart-portrait.webp" as="image" type="image/webp" fetchpriority="high">
 <link rel="preload" media="(aspect-ratio > 1/1)" href="./assets/cover-keyart-landscape.webp" as="image" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="./omaha.css?v=vanguard65">
+<link rel="stylesheet" href="./omaha.css?v=vanguard66">
 <link rel="stylesheet" href="./desktop.css?v=coast56">
 <link rel="stylesheet" href="./cover.css?v=coast56">
 <style>[hidden]{display:none!important}</style>
@@ -51,9 +51,9 @@
   </footer>
   <dialog id="briefPanel" aria-labelledby="briefTitle">
     <div class="briefHeader"><h3 id="briefTitle" data-t="briefTitle">Mission brief</h3><button type="button" data-close aria-label="Close">×</button></div>
-    <p data-t="intro">Take the ridge with the 29th, signal the boats in — the cable crew is your only link inland.</p>
-      <div class="squad"><span class="squadLabel" data-t="squadLabel">29th Squad</span><div class="avatars"><span class="avatar" style="--i:0" tabindex="0"><b>柯</b><em data-t="sq1">Sgt. Cole</em></span><span class="avatar" style="--i:1" tabindex="0"><b>艾</b><em data-t="sq2">Ellis</em></span><span class="avatar" style="--i:2" tabindex="0"><b>線</b><em data-t="sq3">Cable crew</em></span><span class="avatar" style="--i:3" tabindex="0"><b>工</b><em data-t="sq4">Engineers</em></span></div></div>
-      <ol class="objList"><li style="--i:0"><span>01</span><div><h4 data-t="obj1">Take the ridge</h4><p data-t="obj1d">Break through to the strongpoint.</p></div></li><li style="--i:1"><span>02</span><div><h4 data-t="obj2">Signal the boats</h4><p data-t="obj2d">Guide three landing craft in.</p></div></li><li style="--i:2"><span>03</span><div><h4 data-t="obj3">Lay the cable</h4><p data-t="obj3d">Open the only link inland.</p></div></li></ol>
+    <p data-t="intro">Take the ridge with the 29th, then guide three boats to the pier. The cable crew is your only link inland.</p>
+      <div class="squad"><span class="squadLabel" data-t="squadLabel">Your squad</span><div class="avatars"><span class="avatar" style="--i:0" tabindex="0"><b>柯</b><em data-t="sq1">Sgt. Cole</em></span><span class="avatar" style="--i:1" tabindex="0"><b>艾</b><em data-t="sq2">Ellis</em></span><span class="avatar" style="--i:2" tabindex="0"><b>線</b><em data-t="sq3">Cable crew</em></span><span class="avatar" style="--i:3" tabindex="0"><b>工</b><em data-t="sq4">Engineers</em></span></div></div>
+      <ol class="objList"><li style="--i:0"><span>01</span><div><h4 data-t="obj1">Take the ridge</h4><p data-t="obj1d">Break through to the strongpoint.</p></div></li><li style="--i:1"><span>02</span><div><h4 data-t="obj2">Signal the boats</h4><p data-t="obj2d">Guide three landing craft to the pier.</p></div></li><li style="--i:2"><span>03</span><div><h4 data-t="obj3">Lay the cable</h4><p data-t="obj3d">Restore the phone line inland.</p></div></li></ol>
       <ul class="briefStats"><li><b data-count="3">0</b><span data-t="statBoats">boats to signal</span></li><li><b data-count="5">0</b><span data-t="statMins">min run</span></li><li><b data-count="29">0</b><span data-t="statDiv">Infantry Division</span></li></ul>
       <label class="callsign"><span data-t="callsign">Callsign</span><span class="inputWrap"><input id="callsignInput" maxlength="12" autocomplete="off" placeholder="e.g. Dog-1"><button id="callsignClear" type="button" aria-label="Clear">×</button></span></label>
       <button id="callsignSave" type="button" class="outline" data-t="callsignSave">Save callsign</button>
@@ -61,7 +61,7 @@
   </dialog>
   <div id="toast" role="status" aria-live="polite" hidden><span class="toastCheck"><svg viewBox="0 0 14 12" aria-hidden="true"><path d="M1.5 6.5 5 10 12.5 2"/></svg></span><span id="toastText"></span></div>
   <section id="hud" hidden aria-label="Game HUD">
-    <div id="scopeOverlay" aria-hidden="true"><div id="scopeSheen"></div><svg viewBox="0 0 400 400" fill="none"><circle cx="200" cy="200" r="186" stroke="#182220" stroke-width="10"/><circle cx="200" cy="200" r="182" stroke="#f2dec040" stroke-width="1"/><path d="M200 18v156M200 226v156M18 200h156M226 200h156" stroke="#121819" stroke-width="1.4"/><path d="M18 200h108M274 200h108M200 274v108" stroke="#0c1011" stroke-width="4.6"/><path d="M144 196v8M164 196v8M236 196v8M256 196v8M196 144h8M196 164h8M196 236h8M196 256h8" stroke="#121819" stroke-width="1.3"/><path d="M200 226h10m-10 24h14m-14 24h18" stroke="#e8dec688" stroke-width="1"/><text x="216" y="229" fill="#e8dec699" font-size="7" font-family="monospace">100</text><text x="220" y="253" fill="#e8dec699" font-size="7" font-family="monospace">200</text><text x="224" y="277" fill="#e8dec699" font-size="7" font-family="monospace">300</text><path d="M192 200h16M200 192v16" stroke="#fff2cf88" stroke-width=".9"/><circle cx="200" cy="200" r="1.5" fill="#fff2cf"/></svg><div id="scopeBreath" data-t="scopeBreathHint">SHIFT STEADY</div></div>
+    <div id="scopeOverlay" aria-hidden="true"><div id="scopeSheen"></div><svg viewBox="0 0 400 400" fill="none"><circle cx="200" cy="200" r="186" stroke="#182220" stroke-width="10"/><circle cx="200" cy="200" r="182" stroke="#f2dec040" stroke-width="1"/><path d="M200 18v156M200 226v156M18 200h156M226 200h156" stroke="#121819" stroke-width="1.4"/><path d="M18 200h108M274 200h108M200 274v108" stroke="#0c1011" stroke-width="4.6"/><path d="M144 196v8M164 196v8M236 196v8M256 196v8M196 144h8M196 164h8M196 236h8M196 256h8" stroke="#121819" stroke-width="1.3"/><path d="M200 226h10m-10 24h14m-14 24h18" stroke="#e8dec688" stroke-width="1"/><text x="216" y="229" fill="#e8dec699" font-size="7" font-family="monospace">100</text><text x="220" y="253" fill="#e8dec699" font-size="7" font-family="monospace">200</text><text x="224" y="277" fill="#e8dec699" font-size="7" font-family="monospace">300</text><path d="M192 200h16M200 192v16" stroke="#fff2cf88" stroke-width=".9"/><circle cx="200" cy="200" r="1.5" fill="#fff2cf"/></svg><div id="scopeBreath" data-t="scopeBreathHint">STEADY YOUR AIM</div></div>
     <div id="cinemaTop" aria-hidden="true"></div>
     <div id="cinemaBottom" aria-hidden="true"></div>
     <div class="pc" id="compass" aria-hidden="true"><div id="bearing"></div><div id="compassThreats"><i></i><i></i><i></i><i></i></div><i id="heading"></i></div>
@@ -108,7 +108,7 @@
         </div>
         <button id="crouch" class="touch-control" type="button" data-t="crouch" aria-pressed="false" hidden>Crouch</button>
         <button id="barrage" class="touch-control" type="button" data-t="barrage" hidden>Barrage</button>
-        <button id="assist" class="touch-control assist" type="button" data-t="actButton">Use</button>
+        <button id="assist" class="touch-control assist" type="button" data-t="actButton">Signal</button>
         <button id="fire" class="touch-control fire" type="button" data-t="fire" hidden>Fire</button>
         <button id="aim" class="touch-control" type="button" data-t="aim" aria-pressed="false" hidden>Aim</button>
         <button id="jump" class="touch-control" type="button" data-t="jump" hidden>Jump</button>
@@ -119,13 +119,13 @@
     </div>
   </section>
   <dialog id="tripoDialog" aria-labelledby="tripoLabTitle">
-    <div class="tripoHead"><div><h2 id="tripoLabTitle" data-t="tripoLabTitle">Tripo 3D Studio Showcase</h2><p id="tripoLabLead" data-t="tripoLabLead"></p></div><button class="outline tripoClose" type="button" data-close data-t="back">Back</button></div>
+    <div class="tripoHead"><div><h2 id="tripoLabTitle" data-t="tripoLabTitle">Tripo 3D Showcase</h2><p id="tripoLabLead" data-t="tripoLabLead">Explore 10 Tripo models in real time. Rotate each model, change the lighting or inspect its wireframe.</p></div><button class="outline tripoClose" type="button" data-close data-t="back">Back</button></div>
     <div id="tripoModels" role="tablist" aria-label="Tripo 3D Models"></div>
-    <div id="tripoStage"><span id="tripoOrbitHint" data-t="tripoOrbitHint">Drag to orbit · Scroll to zoom</span><span id="tripoFallbackMsg" data-t="tripoFallback">WebGL2 preview unavailable.</span></div>
+    <div id="tripoStage"><span id="tripoOrbitHint" data-t="tripoOrbitHint">Drag to orbit · Scroll to zoom</span><span id="tripoFallbackMsg" data-t="tripoFallback">This browser can’t display the WebGL 2 preview.</span></div>
     <div id="tripoTools"><button id="tripoLightDawn" class="chipBtn" type="button" data-t="tripoLightDawn" aria-pressed="true">Dawn</button><button id="tripoLightMoon" class="chipBtn" type="button" data-t="tripoLightMoon" aria-pressed="false">Moon</button><button id="tripoLightStudio" class="chipBtn" type="button" data-t="tripoLightStudio" aria-pressed="false">Studio</button><button id="tripoWire" class="chipBtn" type="button" data-t="tripoWireframe" aria-pressed="false">Wireframe</button><button id="tripoAuto" class="chipBtn" type="button" data-t="tripoAutoSpin" aria-pressed="true">Auto-rotate</button><button id="tripoZoomIn" class="chipBtn" type="button" aria-label="Zoom in">+</button><button id="tripoZoomOut" class="chipBtn" type="button" aria-label="Zoom out">−</button></div>
     <p id="tripoStats"></p>
     <p id="tripoDesc"></p>
-    <div class="actions"><button id="tripoOpenArmory" type="button" class="accent" data-t="tripoOpenArmory">Import Custom Weapon GLB</button><button type="button" class="outline" data-close data-t="done">Done</button></div>
+    <div class="actions"><button id="tripoOpenArmory" type="button" class="accent" data-t="tripoOpenArmory">Import a weapon model (.glb)</button><button type="button" class="outline" data-close data-t="done">Done</button></div>
   </dialog>
   <dialog id="kitDialog" aria-labelledby="kitTitle">
     <h2 id="kitTitle"></h2><p id="kitRule"></p>
@@ -142,7 +142,7 @@
   </dialog>
   <dialog id="rotate" aria-labelledby="rotateTitle">
     <div class="phone" aria-hidden="true"></div><h2 id="rotateTitle" data-t="rotate">Turn your phone sideways</h2>
-    <p data-t="rotateHelp">The chapter starts when your screen is in landscape. Turn on auto-rotate if it stays upright.</p>
+    <p data-t="rotateHelp">Rotate your phone to start. If the screen stays upright, turn on auto-rotate.</p>
     <button class="outline" data-close type="button" data-t="back">Back</button>
   </dialog>
   <dialog id="settings" aria-labelledby="settingsTitle">
@@ -153,17 +153,17 @@
       <label class="displayField" for="quality" data-t="quality">Graphics</label><select class="displayField" id="quality"><option value="auto" data-t="auto">Auto</option><option value="high" data-t="high">High</option><option value="ultra" data-t="ultra">Ultra</option><option value="fast" data-t="fast">High FPS</option></select>
       <label class="displayField" for="crosshair" data-t="crosshair">Crosshair style</label><select class="displayField" id="crosshair"><option value="cross" data-t="chCross">Classic Cross</option><option value="tcross" data-t="chTCross">Open T-Sight</option><option value="circle" data-t="chCircle">Tactical Ring</option><option value="dot" data-t="chDot">Precision Dot</option><option value="open" data-t="chOpen">Hollow Cross</option></select>
       <label class="displayField" for="crosshairColor" data-t="crosshairColor">Crosshair color</label><select class="displayField" id="crosshairColor"><option value="ivory" data-t="chIvory">Ivory</option><option value="gold" data-t="chGold">Amber Gold</option><option value="green" data-t="chGreen">Tactical Green</option><option value="cyan" data-t="chCyan">Ice Cyan</option><option value="red" data-t="chRed">Crimson Red</option></select>
-      <div class="displayField" id="crosshairPreview" aria-hidden="true"><div id="chPreviewBox"><div id="chPreviewReticle" class="chPreviewReticle" data-style="cross" data-color="ivory"><i class="ch-dot"></i><i class="ch-bar ch-t"></i><i class="ch-bar ch-r"></i><i class="ch-bar ch-b"></i><i class="ch-bar ch-l"></i><i class="ch-ring"></i></div></div><span data-t="chPreviewNote">Expands while moving · Tightens when stopped</span></div>
+      <div class="displayField" id="crosshairPreview" aria-hidden="true"><div id="chPreviewBox"><div id="chPreviewReticle" class="chPreviewReticle" data-style="cross" data-color="ivory"><i class="ch-dot"></i><i class="ch-bar ch-t"></i><i class="ch-bar ch-r"></i><i class="ch-bar ch-b"></i><i class="ch-bar ch-l"></i><i class="ch-ring"></i></div></div><span data-t="chPreviewNote">Widens as you move and narrows when you stop</span></div>
       <label class="displayField" for="sound" data-t="sound">Audio</label><input class="displayField" id="sound" type="checkbox" checked>
       <label class="displayField" for="music" data-t="music">Music</label><input class="displayField" id="music" type="checkbox" checked>
       <label class="displayField touchField" for="sensitivity"><span data-t="sensitivity">Look sensitivity</span><output class="pc" id="senseRead" for="sensitivity"></output></label><input class="displayField touchField" id="sensitivity" type="range" min="35" max="225" step="5" value="100">
       <label class="touchField" for="gyro" data-t="gyro">Gyroscope</label><select class="touchField" id="gyro"><option value="off" data-t="off">Off</option><option value="on" data-t="on">On</option></select>
       <label class="touchField" for="padding" data-t="padding">Extra joystick range</label><input class="touchField" id="padding" type="range" min="0" max="64" step="2" value="18">
       <label class="touchField" for="stickSize" data-t="stickSize">Joystick diameter</label><input class="touchField" id="stickSize" type="range" min="88" max="145" value="106">
-      <label class="touchField" for="stickInset" data-t="stickInset">Joystick horizontal offset</label><input class="touchField" id="stickInset" type="range" min="0" max="16" value="7">
+      <label class="touchField" for="stickInset" data-t="stickInset">Joystick distance from edge</label><input class="touchField" id="stickInset" type="range" min="0" max="16" value="7">
       <label class="displayField" for="meter" data-t="meter">Show FPS and resolution</label><input class="displayField" id="meter" type="checkbox">
-      <label class="displayField" for="veteran" data-t="veteran">Veteran · next run</label><input class="displayField" id="veteran" type="checkbox">
-      <label class="displayField" for="night" data-t="night">Moonlit lighting</label><input class="displayField" id="night" type="checkbox">
+      <label class="displayField" for="veteran" data-t="veteran">Veteran difficulty · next run</label><input class="displayField" id="veteran" type="checkbox">
+      <label class="displayField" for="night" data-t="night">Moonlight</label><input class="displayField" id="night" type="checkbox">
       <label class="displayField" for="motion" data-t="motion">Reduce camera shake</label><input class="displayField" id="motion" type="checkbox">
     </div>
     <p id="presetHelp" class="pc"></p>
@@ -181,8 +181,8 @@
   </dialog>
   <dialog id="controls" aria-labelledby="controlsTitle">
     <h2 id="controlsTitle" data-t="controls">Controls</h2>
-    <dl><dt>W A S D</dt><dd data-t="move">Move</dd><dt data-t="mouse">Mouse / swipe</dt><dd data-t="look">Look around</dd><dt>E</dt><dd data-t="useWinch">Hold to signal the engineers</dd><dt>W + Ctrl</dt><dd data-t="sprintControl">Hold W then Ctrl to sprint, or double-tap W</dd><dt>V</dt><dd data-t="cursorKey">Toggle cursor</dd><dt>Enter</dt><dd data-t="skipBoat">Skip →</dd><dt>Space</dt><dd data-t="jump">Jump</dd><dt>C</dt><dd data-t="crouchControl">Toggle tactical crouch</dd><dt>R</dt><dd data-t="reload">Reload</dd><dt>RMB / Q</dt><dd data-t="aim">Aim</dd><dt>G</dt><dd data-t="fragControl">Throw Mk II frag grenade</dd><dt>B</dt><dd data-t="barrageControl">Call naval barrage</dd><dt>X</dt><dd data-t="flare">Flare</dd><dt>1 – 3</dt><dd data-t="swapWeapon">Switch weapon</dd><dt>Shift</dt><dd data-t="holdSteady">Brace against incoming fire</dd><dt>P</dt><dd data-t="photoControl">Quick HUD-free screenshot</dd><dt data-t="mousePrimary">Left click / F</dt><dd data-t="fireControl">Fire once ashore</dd><dt class="pc">Esc / Tab</dt><dd class="pc" data-t="orders">Pause &amp; mission log</dd></dl>
-    <p class="pc" data-t="desktopHelp">Watch the gold diamond on your compass. To answer a flashing boat, face its light and hold E. You can check your route with Tab.</p><p class="oldName" data-t="controlHelp">Take the ridge, then reach the pier to guide three landing craft. Face the flashing boat and hold E or Signal to reply. Light the buoys, reconnect the cable and defend the pier. Earn stars by answering the lead boat, guiding each craft for 70% of its guidance time and finishing without regrouping. On touchscreens, drag on Fire to turn.</p>
+    <dl><dt>W A S D</dt><dd data-t="move">Move</dd><dt data-t="mouse">Mouse / swipe</dt><dd data-t="look">Look around</dd><dt>E</dt><dd data-t="useWinch">Hold to signal boats or engineers</dd><dt>W + Ctrl</dt><dd data-t="sprintControl">Hold W and press Ctrl, or double-tap and hold W</dd><dt>V</dt><dd data-t="cursorKey">Toggle cursor</dd><dt>Enter</dt><dd data-t="skipBoat">Skip →</dd><dt>Space</dt><dd data-t="jump">Jump</dd><dt>C</dt><dd data-t="crouchControl">Toggle crouch</dd><dt>R</dt><dd data-t="reload">Reload</dd><dt>RMB / Q</dt><dd data-t="aim">Aim</dd><dt>G</dt><dd data-t="fragControl">Throw a Mk II frag grenade</dd><dt>B</dt><dd data-t="barrageControl">Call a naval barrage at 100% charge</dd><dt>X</dt><dd data-t="flare">Flare</dd><dt>1 – 3</dt><dd data-t="swapWeapon">Switch weapons</dd><dt>Shift</dt><dd data-t="holdSteady">Brace to halve incoming damage</dd><dt>P</dt><dd data-t="photoControl">Take a screenshot without the HUD</dd><dt data-t="mousePrimary">Left click / F</dt><dd data-t="fireControl">Fire after landing</dd><dt class="pc">Esc / Tab</dt><dd class="pc" data-t="orders">Pause &amp; mission log</dd></dl>
+    <p class="pc" data-t="desktopHelp">Follow the gold diamond. Aim at the flashing boat and hold E until the ring fills. Press Tab to check your route.</p><p class="oldName" data-t="controlHelp">Aim at the flashing boat and hold E or Signal until the ring fills. Take cover by the tank, clear the beach and signal the engineers. Capture the ridge, then return through the gap to the pier. Guide three boats in, light the buoys and reconnect the cable. Earn one star for answering the lead boat, one for keeping the beam on each boat for at least 70% of its guidance time and one for finishing without regrouping. On touchscreens, drag on Fire to turn.</p>
     <button class="accent" data-close type="button" data-t="back">Back</button>
   </dialog>
   <dialog id="paused" aria-labelledby="pauseTitle">
@@ -198,14 +198,14 @@
     </section>
     <p class="pc eyebrow" id="missionStamp"></p>
     <h2 id="pauseTitle" data-t="paused">Chapter paused</h2>
-    <div class="actions"><button id="resume" type="button" class="accent" data-t="resume">Resume</button><button id="restart" class="outline" type="button" data-t="restart">Restart</button><button id="saveStill" class="outline" type="button" data-t="saveStill">Save HUD-free photo</button><button id="pauseControls" type="button" class="pc outline" data-t="controls">Controls</button><button id="pauseSettings" type="button" class="outline" data-t="settings">Settings</button><button id="leave" type="button" class="outline" data-t="menu">Main menu</button></div>
+    <div class="actions"><button id="resume" type="button" class="accent" data-t="resume">Resume</button><button id="restart" class="outline" type="button" data-t="restart">Restart</button><button id="saveStill" class="outline" type="button" data-t="saveStill">Save a photo without the HUD</button><button id="pauseControls" type="button" class="pc outline" data-t="controls">Controls</button><button id="pauseSettings" type="button" class="outline" data-t="settings">Settings</button><button id="leave" type="button" class="outline" data-t="menu">Main menu</button></div>
     <p id="photoStatus" role="status" hidden></p>
   </dialog>
   <dialog id="history" aria-labelledby="historyTitle">
     <h2 id="historyTitle" data-t="history">Historical notes</h2>
     <p data-t="historyFact">On 6 June 1944, Allied troops landed on five Normandy beaches. Omaha saw the heaviest Allied losses of the five.</p>
-    <p data-t="historyFiction">You play a fictional engineer attached to the 29th Infantry Division. The ridge, defenders and events in this chapter were created for the game.</p>
-    <p data-t="historyMemory">Built for Tripothon S1.5: Chapter Zero as a non-gory tribute to courage, coordination, and coastal signaling.</p>
+    <p data-t="historyFiction">You play a fictional engineer attached to the 29th Infantry Division. The ridge, defenders and events in this chapter are fictional.</p>
+    <p data-t="historyMemory">Created for Tripothon S1.5, Chapter Zero pays tribute to the courage and teamwork of those who landed at Omaha Beach and guided others ashore.</p>
     <ul class="source-list">
       <li><a target="_blank" rel="noopener" href="https://www.nationalww2museum.org/d-day-timeline">The National WWII Museum · D-Day Timeline</a></li>
       <li><a target="_blank" rel="noopener" href="https://www.nationalww2museum.org/media/press-releases/d-day-fact-sheet-0">The National WWII Museum · D-Day Fact Sheet</a></li>
@@ -221,8 +221,8 @@
     <div id="record" hidden></div>
     <div id="honours" hidden></div>
     <div id="gradeRow" hidden><span id="gradeLabel" data-t="gradeLabel">COMMENDATION</span><strong id="gradeValue"></strong></div>
-    <div class="results"><div><b id="resultTime"></b><span data-t="elapsed">ELAPSED</span></div><div><b id="resultShots"></b><span data-t="shotsFired">SHOTS FIRED</span></div><div><b id="resultRegroups"></b><span data-t="regroups">REGROUPS</span></div></div>
-    <div id="combatStats" hidden class="results"><div><b id="resultHeadshots"></b><span data-t="headshotsLabel">HEADSHOTS</span></div><div><b id="resultAccuracy"></b><span data-t="accuracyLabel">ACCURACY</span></div><div><b id="resultBunkers"></b><span data-t="bunkersLabel">CASEMATE</span></div></div>
+    <div class="results"><div><b id="resultTime"></b><span data-t="elapsed">TIME</span></div><div><b id="resultShots"></b><span data-t="shotsFired">SHOTS FIRED</span></div><div><b id="resultRegroups"></b><span data-t="regroups">REGROUPS</span></div></div>
+    <div id="combatStats" hidden class="results"><div><b id="resultHeadshots"></b><span data-t="headshotsLabel">HEADSHOTS</span></div><div><b id="resultAccuracy"></b><span data-t="accuracyLabel">ACCURACY</span></div><div><b id="resultBunkers"></b><span data-t="bunkersLabel">BUNKERS SILENCED</span></div></div>
     <div id="chapterOneTeaser" hidden><span id="c1Eyebrow"></span><strong id="c1Title"></strong><p id="c1Body"></p></div>
     <div class="actions"><button id="replay" type="button" class="accent" data-t="replay">Replay</button><button id="saveCard" type="button" class="outline" data-t="saveCard">Save share card</button><button id="resultHistory" type="button" class="outline" data-t="history">Historical notes</button><button id="resultMenu" class="outline" type="button" data-t="menu">Main menu</button></div>
     <p id="cardStatus" role="status" hidden></p>
@@ -231,66 +231,82 @@
 <script type="importmap">
 {
   "imports": {
-    "./tripo-lab.js": "./tripo-lab.js?v=vanguard65",
-    "./sprint.js": "./sprint.js?v=vanguard65",
-    "./feedback.js": "./feedback.js?v=vanguard65",
-    "./kits.js": "./kits.js?v=vanguard65",
-    "./armory.js": "./armory.js?v=vanguard65",
-    "./custom-skin.js": "./custom-skin.js?v=vanguard65",
-    "./glints.js": "./glints.js?v=vanguard65",
-    "./squadron.js": "./squadron.js?v=vanguard65",
-    "./airspace.js": "./airspace.js?v=vanguard65",
-    "./skirmish.js": "./skirmish.js?v=vanguard65",
+    "./tripo-lab.js": "./tripo-lab.js?v=vanguard66",
+    "./sprint.js": "./sprint.js?v=vanguard66",
+    "./feedback.js": "./feedback.js?v=vanguard66",
+    "./kits.js": "./kits.js?v=vanguard66",
+    "./armory.js": "./armory.js?v=vanguard66",
+    "./custom-skin.js": "./custom-skin.js?v=vanguard66",
+    "./glints.js": "./glints.js?v=vanguard66",
+    "./squadron.js": "./squadron.js?v=vanguard66",
+    "./airspace.js": "./airspace.js?v=vanguard66",
+    "./skirmish.js": "./skirmish.js?v=vanguard66",
 
-    "./supply.js": "./supply.js?v=vanguard65",
-    "./strand-beats.js": "./strand-beats.js?v=vanguard65",
-    "./film.js": "./film.js?v=vanguard65",
-    "./gpu-film.js": "./gpu-film.js?v=vanguard65",
-    "./weather.js": "./weather.js?v=vanguard65",
-    "./cases.js": "./cases.js?v=vanguard65",
-    "./footpaths.js": "./footpaths.js?v=vanguard65",
-    "./visibility.js": "./visibility.js?v=vanguard65",
-    "./opening.js": "./opening.js?v=vanguard65",
-    "./surface.js": "./surface.js?v=vanguard65",
-    "./jobs.js": "./jobs.js?v=vanguard65",
-    "./spray.js": "./spray.js?v=vanguard65",
-    "./swell.js": "./swell.js?v=vanguard65",
-    "./pacing.js": "./pacing.js?v=vanguard65",
-    "./touch-layout.js": "./touch-layout.js?v=vanguard65",
-    "./beach-fallback.js": "./beach-fallback.js?v=vanguard65",
-    "./beach-props.js": "./beach-props.js?v=vanguard65",
-    "./tripo-models.js": "./tripo-models.js?v=vanguard65",
-    "./terrain.js": "./terrain.js?v=vanguard65",
-    "./footing.js": "./footing.js?v=vanguard65",
-    "./battlefield.js": "./battlefield.js?v=vanguard65",
-    "./beach.js": "./beach.js?v=vanguard65",
-    "./convoy.js": "./convoy.js?v=vanguard65",
-    "./harbor-lights.js": "./harbor-lights.js?v=vanguard65",
+    "./supply.js": "./supply.js?v=vanguard66",
+    "./strand-beats.js": "./strand-beats.js?v=vanguard66",
+    "./film.js": "./film.js?v=vanguard66",
+    "./gpu-film.js": "./gpu-film.js?v=vanguard66",
+    "./weather.js": "./weather.js?v=vanguard66",
+    "./cases.js": "./cases.js?v=vanguard66",
+    "./footpaths.js": "./footpaths.js?v=vanguard66",
+    "./visibility.js": "./visibility.js?v=vanguard66",
+    "./opening.js": "./opening.js?v=vanguard66",
+    "./surface.js": "./surface.js?v=vanguard66",
+    "./jobs.js": "./jobs.js?v=vanguard66",
+    "./spray.js": "./spray.js?v=vanguard66",
+    "./swell.js": "./swell.js?v=vanguard66",
+    "./pacing.js": "./pacing.js?v=vanguard66",
+    "./touch-layout.js": "./touch-layout.js?v=vanguard66",
+    "./beach-fallback.js": "./beach-fallback.js?v=vanguard66",
+    "./beach-props.js": "./beach-props.js?v=vanguard66",
+    "./tripo-models.js": "./tripo-models.js?v=vanguard66",
+    "./terrain.js": "./terrain.js?v=vanguard66",
+    "./footing.js": "./footing.js?v=vanguard66",
+    "./battlefield.js": "./battlefield.js?v=vanguard66",
+    "./beach.js": "./beach.js?v=vanguard66",
+    "./convoy.js": "./convoy.js?v=vanguard66",
+    "./harbor-lights.js": "./harbor-lights.js?v=vanguard66",
     "./title-scene.js": "./title-scene.js?v=coast56",
-    "./campaign.js": "./campaign.js?v=vanguard65",
-    "./carried-prop.js": "./carried-prop.js?v=vanguard65",
-    "./crossing-audio.js": "./crossing-audio.js?v=vanguard65",
-    "./crossing.js": "./crossing.js?v=vanguard65",
-    "./flotation.js": "./flotation.js?v=vanguard65",
-    "./garrison.js": "./garrison.js?v=vanguard65",
-    "./aftermath.js": "./aftermath.js?v=vanguard65",
-    "./gyro.js": "./gyro.js?v=vanguard65",
-    "./harbor-canvas.js": "./harbor-canvas.js?v=vanguard65",
-    "./harbor-layout.js": "./harbor-layout.js?v=vanguard65",
-    "./harbor-render.js": "./harbor-render.js?v=vanguard65",
-    "./infantry.js": "./infantry.js?v=vanguard65",
-    "./launch-canvas.js": "./launch-canvas.js?v=vanguard65",
-    "./launch-render.js": "./launch-render.js?v=vanguard65",
-    "./littoral.js": "./littoral.js?v=vanguard65",
-    "./mission.js": "./mission.js?v=vanguard65",
-    "./omaha-text.js": "./omaha-text.js?v=vanguard65",
-    "./physics.js": "./physics.js?v=vanguard65",
-    "./strand-canvas.js": "./strand-canvas.js?v=vanguard65",
-    "./strand-render.js": "./strand-render.js?v=vanguard65"
+    "./campaign.js": "./campaign.js?v=vanguard66",
+    "./carried-prop.js": "./carried-prop.js?v=vanguard66",
+    "./crossing-audio.js": "./crossing-audio.js?v=vanguard66",
+    "./crossing.js": "./crossing.js?v=vanguard66",
+    "./flotation.js": "./flotation.js?v=vanguard66",
+    "./garrison.js": "./garrison.js?v=vanguard66",
+    "./aftermath.js": "./aftermath.js?v=vanguard66",
+    "./gyro.js": "./gyro.js?v=vanguard66",
+    "./harbor-canvas.js": "./harbor-canvas.js?v=vanguard66",
+    "./harbor-layout.js": "./harbor-layout.js?v=vanguard66",
+    "./harbor-render.js": "./harbor-render.js?v=vanguard66",
+    "./infantry.js": "./infantry.js?v=vanguard66",
+    "./launch-canvas.js": "./launch-canvas.js?v=vanguard66",
+    "./launch-render.js": "./launch-render.js?v=vanguard66",
+    "./littoral.js": "./littoral.js?v=vanguard66",
+    "./mission.js": "./mission.js?v=vanguard66",
+    "./omaha-text.js": "./omaha-text.js?v=vanguard66",
+    "./physics.js": "./physics.js?v=vanguard66",
+    "./strand-canvas.js": "./strand-canvas.js?v=vanguard66",
+    "./strand-render.js": "./strand-render.js?v=vanguard66"
   }
 }
 </script>
-<script type="module" src="./campaign.js?v=vanguard65"></script>
+<link rel="modulepreload" href="./campaign.js?v=vanguard66">
+<link rel="modulepreload" href="./opening.js?v=vanguard66">
+<link rel="modulepreload" href="./mission.js?v=vanguard66">
+<link rel="modulepreload" href="./beach-fallback.js?v=vanguard66">
+<link rel="modulepreload" href="./swell.js?v=vanguard66">
+<link rel="modulepreload" href="./kits.js?v=vanguard66">
+<link rel="modulepreload" href="./beach-props.js?v=vanguard66">
+<link rel="modulepreload" href="./footing.js?v=vanguard66">
+<link rel="modulepreload" href="./harbor-canvas.js?v=vanguard66">
+<link rel="modulepreload" href="./strand-canvas.js?v=vanguard66">
+<link rel="modulepreload" href="./launch-canvas.js?v=vanguard66">
+<link rel="modulepreload" href="./airspace.js?v=vanguard66">
+<link rel="modulepreload" href="./aftermath.js?v=vanguard66">
+<link rel="modulepreload" href="./footpaths.js?v=vanguard66">
+<link rel="modulepreload" href="./terrain.js?v=vanguard66">
+<link rel="modulepreload" href="./littoral.js?v=vanguard66">
+<script type="module" src="./campaign.js?v=vanguard66"></script>
 <script defer src="./cover-fx.js?v=coast56"></script>
 <noscript><style>#skeleton{display:none}#home>*{animation:none!important;opacity:1!important}</style></noscript>
 </body>

@@ -126,7 +126,7 @@ function renderTacticalMap(s){
     });
   }
   // Current objective diamond
-  const p=objective(s);
+  const p=navigationTarget(s);
   if(p){
     const [ox,oy]=pt(p.x,p.z);
     svg.append(svgEl('polygon',{points:`${ox},${oy-2.8} ${ox+2.8},${oy} ${ox},${oy+2.8} ${ox-2.8},${oy}`,fill:'none',stroke:'#ffc171','stroke-width':1}));
@@ -139,6 +139,13 @@ function renderTacticalMap(s){
     fill:'#fff7dc',stroke:'#10191b','stroke-width':.5,
     transform:`translate(${px.toFixed(2)},${py.toFixed(2)}) rotate(${deg})`
   }));
+}
+// Route only the HUD through the breach. The playable objectives, capture
+// radii and saved checkpoints still come from the mission.
+const breachExit={x:(wire.left+wire.right)/2,z:wire.z-1.5,label:'actSub_gate'};
+function navigationTarget(s){
+  if(s.phase==='quay'&&s.z>wire.z-wire.depth/2-.29&&Number.isFinite(s.gateAt))return breachExit;
+  return objective(s);
 }
 function refreshOrders(){
   if(!state)return;
@@ -367,7 +374,9 @@ function warmTitle(){
   warmAssets(false);
   import('./physics.js').then(m=>m.warmPhysics()).catch(()=>{});
 }
-if(window.requestIdleCallback)requestIdleCallback(warmTitle,{timeout:500});else setTimeout(warmTitle,120);
+// Start the network work as soon as controls are bound. Import promises
+// stay asynchronous and use the same caches as the first play gesture.
+warmTitle();
 function enableGpu(){
   if(gpuDisabled||gpuPromise||renderer?.hardware)return;
   gpuPromise=import('./beach.js').then(({createBeach})=>{
@@ -598,7 +607,8 @@ function introBeat(){
   const next=state.time<4?0:state.time<8.6?1:state.time<15?2:3;
   if(next===openingBeat)return;
   openingBeat=next;
-  if(next===1&&state.leadReplied)return;
+  // Do not contradict or cut off the acknowledgement with a lost-lamp cue.
+  if(next>0&&state.leadReplied)return;
   speak(['early','boatControls','boatLoss','boatLine'][next],[2.8,3.0,3.2,3.2][next]);
   wash(next===2?.23:.13,.84,next===2?465:760);
 }
@@ -1000,7 +1010,7 @@ function quickKeys(s){
   const entries=[key('Tab','quickPause')];
   if(s.phase==='boat'){
     entries.push(look);
-    if(!s.leadReplied)entries.push(key('E','quickSignal'));
+    if(!s.skirmish&&!s.leadReplied)entries.push(key('E','quickSignal'));
     entries.push(key('Shift','braceDeck'));
   }else if(s.skirmish){
     entries.push(key('RMB','aim'),key('LMB','quickFire'),key('R','reload'),key('C','crouch'),key('1-3','swapWeapon'));
@@ -1008,7 +1018,8 @@ function quickKeys(s){
     if(bReadyHud)entries.push(key('B','barrage'));
     if(s.flareCharge)entries.push(key('X','flare'));
   }else if(s.phase==='gate'||s.phase==='convoy'&&s.convoy?.task!=='guard'){
-    entries.push(key('WASD','quickMove'),key('E','actButton'));
+    const task=s.convoy?.task;
+    entries.push(key('WASD','quickMove'),key('E',task==='pickup'?'carryKey':task==='connect'?'joinKey':'actButton'));
   }else if(index>=0){
     entries.push(key('RMB','aim'),key('LMB','quickFire'),key('R','reload'),key('C','crouch'),key('1-3','swapWeapon'));
     if((s.frags??0)>0)entries.push(key('G','frag'));
@@ -1027,7 +1038,7 @@ function shieldHud(s){
 }
 function updateHud(){
   shieldHud(state);
-  const s=state,p=s.skirmish?null:objective(s),phase=s.phase==='done'?'won':s.phase;
+  const s=state,p=s.skirmish?null:navigationTarget(s),phase=s.phase==='done'?'won':s.phase;
   ui.hud.dataset.stage=s.phase;
   if(!mobile)quickKeys(s);
   ui.hud.dataset.kit=s.kit.id;
@@ -1043,7 +1054,12 @@ function updateHud(){
   }else{
     ui.act.textContent=t(phase+'Act');
     ui.objective.textContent=t(phase+'Objective',{goal:shoreGoal(s)});
-    if(phase==='wall'&&shoreCount(s)>=shoreGoal(s)){
+    if(options.language==='en'){
+      if(phase==='boat'&&!s.leadReplied)ui.objective.textContent=t('leadLaunch');
+      if(p===breachExit)ui.objective.textContent=t('waypoint');
+      if(phase==='gate'&&Number.isFinite(s.breachAt))ui.objective.textContent=t('countdown');
+    }
+    if(phase==='wall'&&(shoreCount(s)>=shoreGoal(s)||s.waypoint<2)){
       ui.objective.textContent=t(s.waypoint===1&&ui.viewport.dataset.renderer!=='webgl2'?'wreckName':['reachTide','reachWreck','reachWall'][Math.min(s.waypoint,2)]);
     }
     if(s.veteran)ui.act.textContent+=' · '+t('expert');
@@ -1138,9 +1154,10 @@ function updateHud(){
     if(inside)ui.actionText.textContent=ui.tracking.textContent;
   }
   if(!s.skirmish&&phase==='gate'&&Number.isFinite(s.breachAt)){ui.actionPrompt.hidden=false;ui.actionText.textContent=t('breachClock',{n:Math.max(0,Math.ceil(s.breachAt-s.time))});}
-  if(phase==='boat'&&s.time>=2.5&&!s.leadReplied){
+  if(!s.skirmish&&phase==='boat'&&s.time>=2.5&&!s.leadReplied){
     ui.objective.textContent=t('boatLampTask',{key:mobile?t('lampButton'):'E'});
     ui.assist.hidden=false;ui.assist.dataset.flare='false';ui.assist.textContent=t('lampButton');
+    if(s.leadLock>0)ui.tracking.textContent=t('signalHold')+' '+Math.floor(100*s.leadLock)+'%';
   }
   if(s.phase==='convoy'){
     const c=s.convoy,ship=passages[c.index],lantern=activeLamp(c);
@@ -1150,8 +1167,8 @@ function updateHud(){
     ui.assist.dataset.flare=String(c.task==='guard');
     ui.assist.textContent=t(c.task==='guard'?'flare':action);
     ui.act.textContent=t('convoyAct')+' · '+t(ship.name);
-    ui.objective.textContent=t('order_'+c.task,{key,n:guardsLeft(s),lamp:t(lantern.name+'Lamp'),mark:t(p.label),done:c.buoy});
-    ui.tracking.textContent=t(c.boost?'beamBoost':c.guiding?'beamOn':'boatRange',{n:Math.round(c.progress*100)});
+    ui.objective.textContent=t('order_'+c.task,{key,n:guardsLeft(s),lamp:t(lantern.name+'Lamp'),mark:options.language==='en'?t(p.label).toLowerCase():t(p.label),done:c.buoy});
+    ui.tracking.textContent=t(c.boost?'beamBoost':c.guiding&&c.task==='guide'?'beamOn':'boatRange',{n:Math.round(c.progress*100)});
     if(c.task==='connect')ui.tracking.textContent=t('cableLaid',{n:Math.round(c.cable*100)});
     if(p.radius&&!inside)ui.tracking.textContent+=' · '+t('distance',{n:Math.ceil(Math.hypot(s.x-p.x,s.z-p.z))});
     ui.actionPrompt.hidden=!c.lock;ui.actionText.textContent=t('signalHold');ui.actionBar.style.width=(100*c.lock)+'%';
@@ -1191,7 +1208,7 @@ function updateHud(){
   }
 }
 function marker(){
-  let p=state.skirmish?null:state.phase==='boat'&&state.time>=2.5&&!state.leadReplied?leadLaunch(state):objective(state),guard=false;
+  let p=state.skirmish?null:state.phase==='boat'&&state.time>=2.5&&!state.leadReplied?leadLaunch(state):navigationTarget(state),guard=false;
   const shoreFight=!state.skirmish&&state.phase==='wall'&&state.waypoint>=2&&shoreCount(state)<shoreGoal(state);
   const quayFight=state.phase==='convoy'&&state.convoy.task==='guard';
   if(state.skirmish||quayFight||shoreFight||(state.phase==='head'&&state.waypoint>0&&ridgeCount(state)<ridgeGoal(state))){
@@ -1559,7 +1576,23 @@ function frame(now){
       if(state.skirmish)showToast('assaultWave','gold',2.0,{w:1});
       if(!options.motion&&Math.abs(camera.yaw)>.55)landingAlignUntil=state.time+.6;
     }
-    if(event==='onCourse'){wash(.065,.29,960);showToast('toastBoost','gold',2.0);continue;}
+    if(event==='leadReply'){
+      statsAt=0;
+      showToast('earlyStar','gold',4.2);
+      haptic([22,55,22]);
+    }
+    if(event==='boatSecured'){
+      statsAt=0;
+      showToast('berthed','gold',3);
+      ui.tacticalToast.append('  '+state.delivered+' / '+passages.length+'  ✓');
+      haptic([35,55,65]);
+    }
+    if(event==='onCourse'){
+      wash(.065,.29,960);
+      showToast('toastBoost','gold',2.4);
+      if(state.delivered===0&&state.convoy?.buoy===0)speak('onCourse',2.4);
+      continue;
+    }
     if(event==='lineReady'||event==='channelClear')wash(.12,.82,740);
     if(event==='lineReady'&&state.leadReplied){speak('ellisLine');continue;}
     speak(event);

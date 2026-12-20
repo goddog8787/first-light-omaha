@@ -409,9 +409,9 @@ export function buildCoast(scene,ready){
     // so even the high side of the anchored hull keeps its draft.
     const gain=reset?1:1-Math.exp(-dt*1.45),amp=s.reducedMotion?.85:1;
     const swell=t*.94+1.13;
-    const heave=.63*Math.tanh((bow+stern+port+star)*1.24+.66*Math.sin(swell));
+    const heave=.80*Math.tanh((bow+stern+port+star)*1.45+.82*Math.sin(swell));
     const pitch=.034*Math.tanh((stern-bow)*2.25+.70*Math.cos(swell));
-    const roll=.049*Math.tanh((star-port)*2.1+.76*Math.sin(.83*swell));
+    const roll=(3.5*Math.PI/180)*Math.tanh((star-port)*2.45+.91*Math.sin(.83*swell));
     ship.position.y+=gain*(amp*heave-ship.position.y);
     ship.rotation.x+=gain*(amp*pitch-ship.rotation.x);
     ship.rotation.z+=gain*(amp*roll-ship.rotation.z);
@@ -631,6 +631,7 @@ function makeFragments(scene,texture,shared){
 function fieldPacks(scene,dressing,slots){
   const kick=new T.InstancedBufferAttribute(new Float32Array(slots.length*4),4);
   kick.setUsage(T.DynamicDrawUsage);
+  const travel=1.12; // metres on the reference pile, scaled per instance
   const packs=slots.map(p=>({...p,y:p.y??beachSurface(p.x,p.z)-.035,at:-Infinity,move:0,from:0,amplitude:0}));
   let last=-1;
   dressing.place('gear',slots,null,scene,(mesh,size)=>{
@@ -685,14 +686,16 @@ function fieldPacks(scene,dressing,slots){
         if(t<b.at||t-b.at>1.65||b.at-p.at<1.65)continue;
         const d=Math.hypot(p.x-b.x,p.z-b.z),radius=b.heavy?10:7;
         if(d>radius)continue;
-        p.at=b.at;p.from=p.move;p.amplitude=(s.reducedMotion?.74:1)*(.92+.43*(1-d/radius));
+        p.at=b.at;p.from=p.move<travel*.5?0:travel;p.amplitude=(s.reducedMotion?.74:1)*(1.45+.54*(1-d/radius));
       }
       if(!Number.isFinite(p.at)||last>=p.at+1.65)continue;
       const u=Math.min(1,Math.max(0,(t-p.at)/1.65));
       const f=Math.min(1,u/.78),bounce=Math.max(0,(u-.78)/.22);
       const rise=p.amplitude*(2.24*f*(1-f)+.32*bounce*(1-bounce));
-      p.move=p.from+(.43-2*p.from)*(f*f*(3-2*f));
-      kick.setXYZW(i,-Math.sign(.215-p.from)*Math.PI*2*f,rise,p.move,1);dirty=true;
+      // Three half turns leave a different face up, even after the dust
+      // settles. Reverse on the next impact without drifting off the pile.
+      p.move=p.from+(travel-2*p.from)*(f*f*(3-2*f));
+      kick.setXYZW(i,-3*Math.PI*p.move/travel,rise,p.move,1);dirty=true;
     }
     if(dirty)kick.needsUpdate=true;
     last=t;

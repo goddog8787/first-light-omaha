@@ -271,9 +271,10 @@ export function createLaunches(scene,ready,onFailure){
       const gate=rampPose(id,time);
       ramp.rotation.x=gate.angle;ramp.scale.y=gate.stretch;
       crew.visible=!infantry.ready;
+      const pierCrew=id===3||id===5;
       for(let i=0;i<passengers.length;i++){
         const actor=crewIdentity(id,i),local=passengerPose(id,i,time),seed=i+id*12;
-        const w=(id===3||id===5)?0:local.waiting*(1-local.fall);
+        const w=pierCrew?0:local.waiting*(1-local.fall);
         const r0=chaos(seed+1),r1=chaos(seed+7),r2=chaos(seed+13),r3=chaos(seed+19),r4=chaos(seed+29),r5=chaos(seed+37),r6=chaos(seed+43);
         const side=Math.sign(local.x)||1;
         // Fade the deck offset continuously, even while stepping around a seat.
@@ -314,7 +315,10 @@ export function createLaunches(scene,ready,onFailure){
             const crouchShift=w*(r4<.42?.32+.34*r5:r4<.75?-.05+.24*r5:-.22)+w*.06*Math.sin(time*(.7+r5*.7)+seed);
             const flinchWave=w*.055*Math.sin(time*(1.2+r1)+seed*2.1);
             mYaw=p.yaw+local.turn+yawJit;
-            mRoll=-p.roll*(1-local.off)+local.fall*.13+local.waiting*(.028*local.sway+.026*Math.sin(local.phase))+w*((r6-.5)*.26)+flinchWave;
+            // Limit independent shoulder sway in the pier files, keeping the
+            // common hull roll intact so boots stay planted on the deck.
+            const sway=local.waiting*(pierCrew?.42:1)*(.028*local.sway+.026*Math.sin(local.phase));
+            mRoll=-p.roll*(1-local.off)+local.fall*.13+sway+w*((r6-.5)*.26)+flinchWave;
             mPitch=p.pitch*(1-local.off)+local.fall*.18+w*(.04+.18*r4);
             mHeight=actor.height*heightScale*(1-local.fall*.33);
             mPhase=local.gait+w*r2*1.9;

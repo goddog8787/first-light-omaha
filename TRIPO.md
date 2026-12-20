@@ -1,6 +1,6 @@
 # First Light · Neptune Vanguard
 
-The playable WebGL campaign uses 17 artist-supplied Tripo models in v63 (asset tag `vanguard63`). The original ten are listed below. Each GLB contains quantized geometry and a base-color WebP. The mid-distance uniforms load normal maps separately. The close-up models include material maps.
+The playable WebGL campaign uses 17 artist-supplied Tripo models in v64 (asset tag `vanguard64`). The original ten are listed below. Each GLB contains quantized geometry and a base-color WebP. The mid-distance uniforms load normal maps separately. The close-up models include material maps.
 
 | Model | Use |
 | --- | --- |
@@ -24,6 +24,12 @@ These GLBs in `assets/tripo/` add nine scenery instances to the WebGL campaign. 
 | Vehicle convoy | `convoy.glb` | Parked vehicles east of the pier ramp, separate from the mission boats. | 82,048 |
 | Field gear | `gear.glb` | Three scattered equipment piles sharing one instanced mesh. | 49,850 |
 | Medical tent | `tent.glb` | Aid station inland of the western seawall, with the entrance facing the beach. | 60,290 |
+
+## v64 · Pier crews, swell and equipment
+
+The fourth and sixth LCVPs retain their twelve passengers. The file facing the pier crouches while the other file keeps watch. Staggered berths and reduced independent sway separate the helmet silhouettes without changing shore movement or combat.
+
+Four wave samples drive the anchored LST. Its smoothed heave and roll targets are bounded at ±0.80 m and ±3.5°. Each equipment pile reacts to nearby blasts within 7 m (10 m for heavy shells), with 1.65 seconds between reactions. The upright pack flips through 540° and rests on its opposite face. A second impact returns it to its starting berth. Paper fragments use the existing particle batch. All models and texture downloads are unchanged.
 
 ## v63 · Visible motion across quality presets
 

@@ -200,16 +200,18 @@ export function passengerPose(id,index,t){
       bypass=Math.max(bypass,near*ease(distance/.49));
     }
   }
-  // Two staggered files on the stationary pier launch. Keep the fallen
-  // passenger's berth separate and the rear and forward rails clear.
+  // Pier launches only. The quay faces opposite rails on these two hulls.
+  // Put the near file low, the lookouts high and offset along the deck.
+  // Preserve the original identities, hit reactions and scripted casualty.
   if(id===3||id===5){
-    const row=index>>1;
-    // Half a step of stagger breaks the paired sightline across the deck.
-    // Alternate lateral offsets to open a lane beyond each rifle.
+    const row=index>>1,near=side===(id===5?-1:1);
     const lane=(row%2===0?1:-1)*side;
-    return {x:side*(.91+.18*lane),z:-1.77+row*1.16+.245*side,
+    const restPose=near?.84+.06*sway:.14+.07*sway;
+    const cover=waiting*(restPose+(.94-restPose)*flinch);
+    return {x:side*(.805+.28*lane),z:-1.77+row*1.11+(near?.27:0),
       height:actor.height*(1-bend*.57),lean:fall*.96+.035*Math.sin(phase),
-      gait,pace,crouch,brace,turn:turn*.48+side*(.22+.14*lane),head,phase,sway,waiting,lift:0,off:0,walk,fall,bend};
+      gait,pace,crouch:cover,brace:waiting*(.12+.24*cover+.16*flinch+.02*Math.sin(phase)),
+      turn:turn*.22+side*(.10+.21*lane),head:head*.78,phase,sway,waiting,lift:0,off:0,walk,fall,bend};
   }
   return {x:seat.x+shift+side*(.15*fall-.54*bypass)+ease((z-rampEnd)/3.6)*(seat.x*1.4+Math.sin(index*2.2)*1.5),
     z,height:actor.height*(1-bend*.57),lean:fall*.96+Math.sin(phase)*.035+walk*.04,

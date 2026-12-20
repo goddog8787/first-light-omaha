@@ -160,16 +160,16 @@ export function createWeather(scene,cloud){
     }
     if(packs)for(const p of packs){
       const age=t-p.at;
-      if(age<0||age>3.2)continue;
-      for(let j=0;j<(thin||calm?6:9);j++){
-        const a=age-.038*j;
+      if(age<0||age>4.1)continue;
+      for(let j=0;j<(thin||calm?12:18);j++){
+        const a=age-.026*j;
         if(a<0)continue;
-        const u=a/(1.92+.91*hash(j+1));
+        const u=a/(2.64+.98*hash(j+1));
         if(u>=1)continue;
-        const angle=j*2.4,k=u*(2.6+hash(j+3)),spin=6*a+j;
-        puff(p.x+k*Math.cos(angle)+u*u,p.y+.34*(1-u)+u*(1-u)*(4+3*hash(j+11)),
-          p.z+k*Math.sin(angle),.214,.047+.131*Math.abs(Math.sin(spin)),spin,
-          .92,.85,.68,Math.min(.94,5*(1-u)),-1);
+        const angle=j*2.4,k=u*(4.1+1.9*hash(j+3)),spin=5*a+j;
+        puff(p.x+k*Math.cos(angle)+u*u,p.y+.34*(1-u)+u*(1-u)*(7+4*hash(j+11)),
+          p.z+k*Math.sin(angle),.30+.08*hash(j+5),.072+.18*Math.abs(Math.sin(spin)),spin,
+          1.,.93,.78,Math.min(.96,5*(1-u)),-1);
       }
     }
   }

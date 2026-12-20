@@ -1,3 +1,4 @@
+import {wreckFaces} from './opening.js';
 import {handMotion} from './feedback.js';
 import {vessel,passages,activeLamp,buoys,reel} from './convoy.js';
 import {appendLaunches} from './launch-canvas.js';
@@ -69,6 +70,16 @@ export function createCanvas(container){
         ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore();
       }});
     };
+    if(state.phase==='boat'){
+      for(const {color,points} of wreckFaces){
+        const p=points.map(v=>to(v.x,v.y,v.z));
+        if(p.every(Boolean))draw.push({p,color,light:1,d:p.reduce((sum,v)=>sum+v.depth,0)/p.length});
+      }
+      for(let i=0;i<8;i++){
+        const u=(state.time*.18+i/8)%1;
+        cloud(-27.4+u*u*2.8,2.2+u*4.6,-1.7,.64+u,1+u,'23,25,27',.88*(1-u*u));
+      }
+    }
     for(let i=0;i<10;i++){
       const u=(state.time*.11+i*.1)%1;
       cloud(-15.35+u*u*5,1.6+9*u,10,1+u*3,1.4+u*3,'32,37,42',.85*(1-u*u));

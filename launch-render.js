@@ -1,4 +1,5 @@
 import {createWeather} from './weather.js';
+import {supplyTeam} from './supply.js';
 import {steps} from './footing.js';
 import * as T from './vendor/three.module.min.js';
 import {mergeGeometries} from './vendor/addons/utils/BufferGeometryUtils.js';
@@ -193,7 +194,7 @@ function wakeBatch(scene){
 
 export function createLaunches(scene,ready,onFailure){
   const wakes=wakeBatch(scene);
-  const infantry=createInfantry(scene,ready,onFailure);
+  const infantry=createInfantry(scene,ready,onFailure),people=[];
   // Record the visible barrel tip once. Never move a shot with a running
   // actor or feed a camera-dependent transform back into the simulation.
   const tips=scene.userData.rifleTips=new WeakMap();
@@ -263,6 +264,7 @@ export function createLaunches(scene,ready,onFailure){
       beacon.material.opacity=.12+.85*k;
       leadBulb.material.color.setRGB(.44+1.45*k,.27+.83*k,.08+.38*k);
     }
+    people.length=0;
     infantry.begin(camera,pressure);wakes.begin(state);
     boats.forEach(({root,crew,ramp},id)=>{
       const p=boatPose(fleet[id],time,state);
@@ -331,6 +333,7 @@ export function createLaunches(scene,ready,onFailure){
           if(id===0&&side<0&&time<14)mCrouch=Math.max(mCrouch,(.91+.06*r3)*(1-ease((time-10)/4)));
           if(local.off>.9||rawMarch)wakes.add(a,seed,camera);
           if(rawMarch)weather.stepSpray(a,seed,camera);
+          if(rawMarch)people.push(a);
           const awake=1-(rawMarch?.fall??local.fall);
           const breath=Math.sin(local.phase)*awake;
           mRoll+=.027*Math.sin(mPhase)*mPace*(1-(rawMarch?.low??0))*awake;
@@ -379,6 +382,9 @@ export function createLaunches(scene,ready,onFailure){
       if(gun&&a.firing&&!a.bunker)recordTip(state.projectiles.findLast(f=>f.id===i),gun);
     });
     if(silhouettes.visible){silhouettes.instanceMatrix.needsUpdate=true;silhouettes.geometry.attributes.portrait.needsUpdate=true;}
+    if(infantry.ready){
+      for(const courier of supplyTeam(state,people))infantry.carry(camera,courier);
+    }
     infantry.end();wakes.end();
     weather.update(state,camera,pressure);
   }

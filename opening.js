@@ -37,6 +37,9 @@ export function primeOpening(q,playing=false){
   // Avoid filling every HTTP/1.1 slot with large textures before the
   // basic crew can appear. On HTTP/2 this also protects shared bandwidth.
   const base=Promise.all(['ally','craft','guard'].map(key=>prime(modelPath(key),'high')));
+  // Start the opening wreck with the first play gesture, including Fast.
+  // Keep speculative title traffic unchanged and reuse take() on scene load.
+  if(playing)prime(modelPath('fighter'),'high');
   if(q==='fast')return;
   const rich=q==='high'||q==='ultra';
   const variant=rich?'-detail':'-portrait';
@@ -47,4 +50,33 @@ export function primeOpening(q,playing=false){
   }
   // Opposite-shore portraits are not visible until after the landing.
   if(playing)prime(modelPath('guard'+variant),'low',near);
+}
+
+// The Canvas handoff and the first WebGL frames can precede the GLB.
+// A shared, short-lived silhouette keeps the nose and smoke registered
+// without delaying input or downloading another model.
+export const wreckFaces=[];
+{
+  const point=(u,y,v)=>({x:-24+.9*u-.436*v,y,z:.436*u+.9*v});
+  function panel(color,...corners){
+    wreckFaces.push({color,points:corners.map(p=>point(...p))});
+  }
+  const skin='#575849',trim='#353931';
+  const sections=[[-4,1.47,.53],[-3.6,1.47,.75],[-.5,1.25,.78],[1.4,1,.64],[4.85,.62,.20]];
+  const ring=([u,y,r],i)=>[u,y+r*Math.sin(i*Math.PI/4),r*Math.cos(i*Math.PI/4)];
+  for(let i=0;i<8;i++){
+    for(let j=1;j<sections.length;j++){
+      const a=sections[j-1],b=sections[j];
+      panel(i<4?skin:trim,ring(a,i),ring(a,i+1),ring(b,i+1),ring(b,i));
+    }
+    panel(trim,[-4,1.47,0],ring(sections[0],i),ring(sections[0],i+1));
+  }
+  for(const side of [-1,1]){
+    panel(skin,[-1.9,1,0],[-1.1,1.38,side*5.6],[.26,1.32,side*5.6],[1,1,0]);
+    panel(trim,[-1.1,1.38,side*5.6],[.26,1.32,side*5.6],[1,.8,0],[-1.9,.8,0]);
+    panel(skin,[3.18,.74,0],[4.1,.75,side*2.4],[4.85,.72,side*2.4],[4.9,.69,0]);
+    panel('#343f40',[-1.4,1.65,side*.34],[-.76,2.36,side*.25],[.06,2.33,side*.25],[1.1,1.36,side*.34]);
+    panel(trim,[-4.04,1.47,-.08],[-4.04,1.47,.08],[-4.04,1.47+side*1.4,.1*side]);
+  }
+  panel(skin,[2.9,.7,0],[4.27,2.6,0],[4.78,2.58,0],[4.95,.62,0]);
 }

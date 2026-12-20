@@ -70,7 +70,7 @@ export function loadModel(key){
   return job?job.catch(()=>decodeModel(key)):decodeModel(key);
 }
 async function decodeModel(key){
-  const priority=({ally:0,guard:0,craft:0,'ally-detail':1,'guard-detail':2,'ally-portrait':1,steel:1,'guard-portrait':3})[key]??2;
+  const priority=({ally:0,guard:0,craft:0,fighter:1,'ally-detail':1,'guard-detail':2,'ally-portrait':1,steel:1,'guard-portrait':3})[key]??2;
   const path=modelPath(key);
   // Network waits don't occupy any of the three decode slots. Share bytes
   // for concurrent requests (e.g. two wire groups), never mutable scenes.

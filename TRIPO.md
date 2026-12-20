@@ -1,6 +1,6 @@
 # First Light · Neptune Vanguard
 
-The playable WebGL campaign uses 17 artist-supplied Tripo models in v64 (asset tag `vanguard64`). The original ten are listed below. Each GLB contains quantized geometry and a base-color WebP. The mid-distance uniforms load normal maps separately. The close-up models include material maps.
+The playable WebGL campaign uses 17 artist-supplied Tripo models in v65 (asset tag `vanguard65`). The original ten are listed below. Each GLB contains quantized geometry and a base-color WebP. The mid-distance uniforms load normal maps separately. The close-up models include material maps.
 
 | Model | Use |
 | --- | --- |
@@ -24,6 +24,13 @@ These GLBs in `assets/tripo/` add nine scenery instances to the WebGL campaign. 
 | Vehicle convoy | `convoy.glb` | Parked vehicles east of the pier ramp, separate from the mission boats. | 82,048 |
 | Field gear | `gear.glb` | Three scattered equipment piles sharing one instanced mesh. | 49,850 |
 | Medical tent | `tent.glb` | Aid station inland of the western seawall, with the entrance facing the beach. | 60,290 |
+
+## v65 · Beach resupply and opening visibility
+
+- Two unarmed porters reuse the U.S. infantry batches and follow separate footpaths from the second landing craft to the eastern sea wall. One instanced draw renders the procedural cases. A blast within 9 m makes them lower the cases and shield their heads for one second.
+- A blast within 15 m makes the two medics lean in and lower the stretcher for one second. The original gait clock continues through the reaction.
+- The opening prioritizes the fighter download during play. A temporary aircraft silhouette and smoke identify the wreck until the textured model is ready. The convoy exhaust is broader and denser at the ramp.
+- The model count stays at 17. This update adds no GLB, texture or external dependency.
 
 ## v64 · Pier crews, swell and equipment
 

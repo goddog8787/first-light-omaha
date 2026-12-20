@@ -129,10 +129,10 @@ export function createWeather(scene,cloud){
         const p=motorPool.pipes[j];
         for(let i=0;i<count;i++){
           // Keep the exhaust above wet sand long enough to read from the ramp.
-          const u=frac(t*.42+i/count+.28*j),size=.38+1.30*u;
+          const u=frac(t*.42+i/count+.28*j),size=.46+1.47*u;
           const pulse=.85+.15*Math.sin(7*t-16*u+j);
-          puff(p.x-.93*u+.09*Math.sin(i+t*2)*u,p.y+.53*u+1.38*u*u,p.z-2.58*u,
-            size,size*1.16,t*.18+i,.087,.097,.102,pulse*(1-u*u)*.67,3.84+i*.019);
+          puff(p.x-.93*u+.09*Math.sin(i+t*2)*u,p.y+.68*u+1.52*u*u,p.z-2.58*u,
+            size,size*1.16,t*.18+i,.087,.097,.102,pulse*(1-u*u)*.79,3.84+i*.019);
         }
       }
     }

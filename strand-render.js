@@ -1,3 +1,5 @@
+import {wreckFaces} from './opening.js';
+import {shelter} from './supply.js';
 import {sceneBeats} from './strand-beats.js';
 import {schedule} from './jobs.js';
 import {createSpray} from './spray.js';
@@ -342,7 +344,7 @@ export function buildCoast(scene,ready){
   dressing.place('steel',obstacleSlots('iron',2.1,1.62,1.42),beams);
   // Visual dressing in shore coordinates. The stretcher faces the aid tent.
   const gait={value:new T.Vector4()},engine=new T.Vector3(-27.40,2.20,-1.70);
-  let lastTime=-1,stepTime=0,holdUntil=-1,medics;
+  let lastTime=-1,medics;
   dressing.place('medics',[{x:-22,z:15,width:2.7,height:1.82,depth:.75,yaw:Math.atan2(9.9,-5)}],null,scene,(mesh,size)=>{
     medics=mesh;
     // A single unrigged scan. Separate the two pairs of boots by their
@@ -358,16 +360,32 @@ export function buildCoast(scene,ready){
         p.x+=foot*leg*.073;
         p.y+=foot*.058*max(0.,leg);
         float carried=smoothstep(.08,.43,p.y);
-        p.y+=carried*(gait.y+.026*gait.z*p.x-.031*gait.w);
+        // Lower both grips and the litter together. The bearers tuck
+        // their heads inward while their boots retain the walking cycle.
+        float tuck=smoothstep(.68,.96,p.y)*smoothstep(.18,.31,abs(p.x))*gait.w;
+        p.y+=carried*(gait.y+.026*gait.z*p.x-.158*gait.w)-.059*tuck;
         p.z+=carried*.032*gait.z;
-        p.x-=smoothstep(.70,.98,p.y)*.029*gait.w;
+        p.x-=sign(p.x)*.056*tuck;
         vec3 transformed=p*bounds;
       `);
     };
   });
   // Pitch the wreck about its local axle so the tail wheel reaches the sand.
-  dressing.place('fighter',[{x:-24,z:0,y:beachSurface(-24,0)-.34,width:10.4,height:3.2,depth:10.4,yaw:2.02,pitch:-.028}],null,scene,()=>{
-    scene.userData.fighterEngine=engine;
+  const positions=[],tints=[];
+  for(const {points,color} of wreckFaces){
+    const tint=new T.Color(color);
+    for(let i=2;i<points.length;i++)for(const p of [points[0],points[i-1],points[i]]){
+      positions.push(-p.x,p.y,p.z);tints.push(tint.r,tint.g,tint.b);
+    }
+  }
+  const proxyGeometry=new T.BufferGeometry();
+  proxyGeometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  proxyGeometry.setAttribute('color',new T.Float32BufferAttribute(tints,3));
+  const airframe=new T.Mesh(proxyGeometry,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
+  airframe.name='Approach wreck';scene.add(airframe);
+  scene.userData.fighterEngine=engine;
+  dressing.place('fighter',[{x:-24,z:0,y:beachSurface(-24,0)-.34,width:10.4,height:3.2,depth:10.4,yaw:2.02,pitch:-.028}],airframe,scene,()=>{
+    scene.remove(airframe);proxyGeometry.dispose();airframe.material.dispose();
   });
   const gearSlots=[
     {x:-19,z:3.5,width:1.7,height:.45,depth:1.44,yaw:.4},
@@ -389,20 +407,13 @@ export function buildCoast(scene,ready){
   function fieldMotion(s){
     const t=s.time,reset=lastTime<0||t<lastTime||t-lastTime>.5;
     const dt=reset?0:t-lastTime;
-    if(reset){stepTime=t;holdUntil=-1;}
     lastTime=t;
     gearMotion(s);
     if(medics){
-      const check=b=>{
-        if(b.at<=t&&t-b.at<1&&(b.x+22)**2+(b.z-15)**2<49)holdUntil=Math.max(holdUntil,b.at+1);
-      };
-      s.blasts?.forEach(check);sceneBeats(s).live.forEach(check);
-      const remain=holdUntil-t;
-      if(remain<=0)stepTime+=dt;
-      // Camera shake preferences damp environmental movement, not the stride clock.
-      const a=stepTime*5.7,m=s.reducedMotion?.83:1;
+      // Absolute game time keeps the stride phase continuous through a blast.
+      const a=t*5.7,m=s.reducedMotion?.83:1;
       gait.value.set(m*Math.sin(a),m*.044*(.5-.5*Math.cos(2*a)),m*Math.cos(a),
-        m*Math.min(1,Math.max(0,remain*4),Math.max(0,(1-remain)*7)));
+        shelter(s,-22,15,15));
     }
     const bow=seaAt(0,21,t),stern=seaAt(0,-21,t),port=seaAt(-6,0,t),star=seaAt(6,0,t);
     // Smooth a six-second swell under the short waves. Bound displacement

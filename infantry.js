@@ -1,3 +1,4 @@
+import {mergeGeometries} from './vendor/addons/utils/BufferGeometryUtils.js';
 import {plant} from './footing.js';
 import * as T from './vendor/three.module.min.js';
 import {beachSurface} from './terrain.js';
@@ -64,7 +65,10 @@ attribute vec4 bootPlant;
 attribute vec4 posture;
 mat2 bend(float a) { float c=cos(a),s=sin(a);return mat2(c,s,-s,c); }
 vec3 poseInfantry(vec3 v, bool normalOnly){
-  float lowPose=actionPose.x,firingPose=actionPose.y,aimingPose=sleeve<0.?actionPose.z:0.;
+  // Negative ally aim encodes a supply pose without another vertex attribute.
+  bool carrying=sleeve<0. && actionPose.z<0.;
+  float coverWeight=carrying?-actionPose.z-1.:0.;
+  float lowPose=actionPose.x,firingPose=actionPose.y,aimingPose=sleeve<0.?max(0.,actionPose.z):0.;
   if(!normalOnly){
     kitTone=kit;
     localVertex=position;
@@ -95,13 +99,30 @@ vec3 poseInfantry(vec3 v, bool normalOnly){
   v.yz=knee+bend((2.*posture.x+push*.58)*shin)*(v.yz-knee);
   vec2 hip=normalOnly?vec2(0.):vec2(.48,0.);
   v.yz=hip+bend((legStride*.535-posture.x-push*.245)*leg)*(v.yz-hip);
-  if(sleeve<0.){
+  if(carrying){
+    // Use the scanned palms as anchors. Blend into the sleeves, keeping
+    // the upper arms attached. Both hands rise to the helmet under fire.
+    float right=smoothstep(-.070,-.022,position.x);
+    vec3 palm=mix(vec3(-.114,.764,.147),vec3(.023,.766,.060),right);
+    vec3 target=mix(vec3(-.143,.73,.227),vec3(.059,.751,.137),right);
+    target=mix(target,vec3(mix(-.107,.056,right),.929,.052),coverWeight);
+    float front=smoothstep(.019,.059,position.z);
+    float sleeveEdge=smoothstep(.11,.16,abs(position.x));
+    float high=mix(.812,.825,smoothstep(.109,.15,position.z));
+    float grip=max(front,sleeveEdge*.36)*smoothstep(.56,.736,position.y)
+      *(1.-smoothstep(.777,high,position.y));
+    if(!normalOnly){
+      vec3 local=v-palm;
+      local.xz=bend(mix(-.14,.23,right))*local.xz;
+      v=mix(v,target+local,grip);
+    }
+  }else if(sleeve<0.){
     float reach=smoothstep(.022,.108,position.z)*smoothstep(.49,.66,position.y)*(1.-smoothstep(.784,.826,position.y));
     vec2 anchor=normalOnly?vec2(0.):vec2(.738,-.005);
     v.yz=anchor+bend((kit.y*.33+.08)*reach*(1.-aimingPose))*(v.yz-anchor);
   }
   vec2 shoulder=normalOnly?vec2(0.):vec2(.76,0.);
-  float swing=sleeve<0.?arm*(-stride*.09*(1.-aimingPose)-.16*firingPose-.47*aimingPose):hand*actionPose.z;
+  float swing=carrying?0.:sleeve<0.?arm*(-stride*.09*(1.-aimingPose)-.16*firingPose-.47*aimingPose):hand*actionPose.z;
   v.yz=shoulder+bend(swing)*(v.yz-shoulder);
   float top=max(hand,smoothstep(.47,.71,position.y));
   vec2 waist=normalOnly?vec2(0.):vec2(.49,0.);
@@ -237,6 +258,32 @@ function upload(attribute,count){
   attribute.needsUpdate=true;
 }
 
+// Painted boards, straps, catches and a small stencil. Both couriers
+// share one instanced draw, and the same screen-door fade as their bodies.
+function supplyCases(){
+  const pieces=[];
+  function board(x,y,z,w,h,d,tint){
+    const g=new T.BoxGeometry(w,h,d).translate(x,y,z);
+    const rgb=new T.Color(tint),colors=new Float32Array(g.attributes.position.count*3);
+    for(let i=0;i<colors.length;i+=3)rgb.toArray(colors,i);
+    g.setAttribute('color',new T.BufferAttribute(colors,3));
+    pieces.push(g);
+  }
+  board(0,0,0,.302,.154,.188,0x777049);
+  board(0,.073,0,.31,.021,.195,0xa08c57);
+  for(const side of [-1,1]){
+    board(.111*side,0,0,.022,.176,.202,0x373b2e);
+    board(.155*side,-.007,0,.018,.027,.113,0x46432f);
+    board(.065*side,.04,.098,.028,.043,.012,0x403e2d);
+  }
+  for(let i=-3;i<=3;i++)board(.011*i,-.012,.095,.007,.022,.003,0xd1b77c);
+  const geometry=mergeGeometries(pieces);
+  for(const part of pieces)part.dispose();
+  const mesh=new T.InstancedMesh(geometry,new T.MeshStandardMaterial({vertexColors:true,roughness:.86}),2);
+  mesh.name='Ammunition cases';
+  return mesh;
+}
+
 export function createInfantry(scene,ready,onFailure) {
   const max=160,pose=new T.Object3D(),color=new T.Color();
   const mats=[],batches=[],frustum=new T.Frustum(),projection=new T.Matrix4(),bounds=new T.Sphere(new T.Vector3(),1.3);
@@ -254,7 +301,8 @@ export function createInfantry(scene,ready,onFailure) {
   const tube=new T.CylinderGeometry(.014,.018,.35,8);tube.rotateX(Math.PI/2);tube.translate(0,.018,.27);
   const equipment=[new T.InstancedMesh(furniture,new T.MeshStandardMaterial({color:0x644734,roughness:.79}),max),
     new T.InstancedMesh(tube,new T.MeshStandardMaterial({color:0x414647,roughness:.54,metalness:.42}),max)];
-  for(const m of equipment){
+  const cases=supplyCases(),props=[...equipment,cases];
+  for(const m of props){
     m.material.onBeforeCompile=softenCamera;
     m.geometry.setAttribute('proximity',new T.InstancedBufferAttribute(new Float32Array(max),1).setUsage(T.DynamicDrawUsage));
     m.count=0;m.frustumCulled=false;m.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(m);}
@@ -350,13 +398,24 @@ export function createInfantry(scene,ready,onFailure) {
       camera.updateMatrixWorld();
       frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
       shade.count=0;for(const m of batches)m.count=0;
-      for(const m of equipment)m.count=0;
+      for(const m of props)m.count=0;
     },
-    add(camera,x,y,z,yaw,roll,pitch,height,phase,pace,brace,head,seed,german=false,firing=0,aboard=0,crouch=0,breath=0,low=0,aim=0,feet=null,fall=0,hitFlash=0){
+    carry(camera,p){
+      const range=quality==='fast'||pressure>1?34:quality==='auto'?48:62;
+      const dist=Math.hypot(camera.position.x+p.x,camera.position.z-p.z);
+      if(dist>=range)return;
+      const crouch=p.cover*1.06+.35*p.handle*(1-p.cover);
+      const brace=.15+.72*p.cover+.20*p.handle*(1-p.cover);
+      const roll=.026*Math.sin(p.phase)*p.pace;
+      const fade=1-T.MathUtils.smoothstep(dist,range-5,range);
+      this.add(camera,p.x,p.y,p.z,p.yaw,roll,0,p.height,p.phase,p.pace,brace,
+        .09*Math.sin(p.phase*.3),p.seed,false,0,0,crouch,0,0,0,null,0,0,{...p,fade});
+    },
+    add(camera,x,y,z,yaw,roll,pitch,height,phase,pace,brace,head,seed,german=false,firing=0,aboard=0,crouch=0,breath=0,low=0,aim=0,feet=null,fall=0,hitFlash=0,courier=null){
       if(!readyForFrames)return;
       const distance=(camera.position.x+x)**2+(camera.position.z-z)**2;
       // Fade the entire instance, including props, when the camera enters a body.
-      const visibility=distance>=.79*.79||camera.position.y>=y+height+.15?1:T.MathUtils.smoothstep(Math.sqrt(distance),.45,.79);
+      const visibility=(courier?.fade??1)*(distance>=.79*.79||camera.position.y>=y+height+.15?1:T.MathUtils.smoothstep(Math.sqrt(distance),.45,.79));
       if(visibility<=0)return;
       bounds.center.set(-x,y+height*.55,z);
       if(!frustum.intersectsSphere(bounds))return;
@@ -411,7 +470,7 @@ export function createInfantry(scene,ready,onFailure) {
       pose.position.set(-x,y,z);pose.rotation.set(pitch,-yaw,roll,'YXZ');
       const dye=.5+.49*Math.sin(seed*9.89-1.44);
       // Counter the torso bend so the prop stays level through the action.
-      const angle=german?.56*(1-aim)-.38*brace-.055*firing:aim;
+      const angle=courier?-1-courier.cover:german?.56*(1-aim)-.38*brace-.055*firing:aim;
       m.geometry.attributes.actionPose.setXYZ(i,german?-fall:low,firing,angle);
       m.geometry.attributes.kit.setXYZW(i,german?0:.21*Math.sin(1.63*seed+.7),
         german?.78:dye,german?1:(seed+Math.floor(seed/5))%3,.104*Math.cos(seed*12.95));
@@ -423,42 +482,60 @@ export function createInfantry(scene,ready,onFailure) {
       const sink=.48*(Math.cos(flex)-1);
       // The ally scan holds its weapon across the chest. Turn the shoulders
       // until both palms line up downrange, counter-turning the neck above.
-      const twist=(.145*pace*Math.sin(phase-.24)+.32*head+.032*breath)*(1-.87*aim)-(german?0:aim);
+      const twist=courier?0:(.145*pace*Math.sin(phase-.24)+.32*head+.032*breath)*(1-.87*aim)-(german?0:aim);
       const rise=.005*breath;
       m.geometry.attributes.posture.setXYZW(i,flex,sink,twist,rise);
-      // Fit the prop between two hand landmarks on this faction's actual mesh.
-      if(german){handA.fromArray(palmA);handB.fromArray(palmB);}
-      else{handA.set(.023,.766,.060);handB.set(-.114,.764,.147);}
-      for(const hand of [handA,handB]){
-        const arm=german?1:T.MathUtils.smoothstep(Math.abs(hand.x),.09,.18)*T.MathUtils.smoothstep(hand.y,.4,.58)*(1-T.MathUtils.smoothstep(hand.y,.74,.84));
-        const swing=german?angle:arm*(-Math.sin(phase)*pace*Math.sign(hand.x)*.09*(1-aim)-.16*firing-.47*aim);
-        const top=german?1:T.MathUtils.smoothstep(hand.y,.47,.71);
-        if(!german){
-          const dip=(.33*dye+.08)*(1-aim)*T.MathUtils.smoothstep(hand.z,.022,.108);
-          const dy=hand.y-.738,dz=hand.z+.005;
-          hand.y=.738+Math.cos(dip)*dy-Math.sin(dip)*dz;
-          hand.z=-.005+Math.sin(dip)*dy+Math.cos(dip)*dz;
+      if(courier){
+        const lift=.017*Math.abs(Math.cos(phase))*pace;
+        const bend=.38*brace,dy=.653-.49,dz=.196;
+        const heldY=.49+Math.cos(bend)*dy-Math.sin(bend)*dz+sink-.045*brace+lift;
+        const heldZ=Math.sin(bend)*dy+Math.cos(bend)*dz;
+        // Put the box on the sand while both hands cover the helmet.
+        const down=courier.cover;
+        const reach=.415*height;
+        const floor=down?beachSurface(x+Math.sin(yaw)*reach,z+Math.cos(yaw)*reach):y;
+        grip.position.set(0,heldY*(1-down)+(.086+(floor-y)/height)*down,heldZ*(1-down)+.415*down);
+        grip.rotation.set(.045*Math.cos(phase*2)*pace,0,.028*Math.sin(phase)*pace);
+        grip.scale.setScalar(1);grip.updateMatrix();
+        propMatrix.multiplyMatrices(pose.matrix,grip.matrix);
+        cases.geometry.attributes.proximity.setX(cases.count,visibility);
+        cases.setMatrixAt(cases.count,propMatrix);
+        cases.setColorAt(cases.count++,color.setHex(courier.back?0xb2b7b1:0xffffff));
+      }else{
+        // Fit the prop between two hand landmarks on this faction's actual mesh.
+        if(german){handA.fromArray(palmA);handB.fromArray(palmB);}
+        else{handA.set(.023,.766,.060);handB.set(-.114,.764,.147);}
+        for(const hand of [handA,handB]){
+          const arm=german?1:T.MathUtils.smoothstep(Math.abs(hand.x),.09,.18)*T.MathUtils.smoothstep(hand.y,.4,.58)*(1-T.MathUtils.smoothstep(hand.y,.74,.84));
+          const swing=german?angle:arm*(-Math.sin(phase)*pace*Math.sign(hand.x)*.09*(1-aim)-.16*firing-.47*aim);
+          const top=german?1:T.MathUtils.smoothstep(hand.y,.47,.71);
+          if(!german){
+            const dip=(.33*dye+.08)*(1-aim)*T.MathUtils.smoothstep(hand.z,.022,.108);
+            const dy=hand.y-.738,dz=hand.z+.005;
+            hand.y=.738+Math.cos(dip)*dy-Math.sin(dip)*dz;
+            hand.z=-.005+Math.sin(dip)*dy+Math.cos(dip)*dz;
+          }
+          const y=hand.y-.76,z=hand.z;
+          hand.y=.76+Math.cos(swing)*y-Math.sin(swing)*z;hand.z=Math.sin(swing)*y+Math.cos(swing)*z;
+          const tilt=.38*brace*top,wy=hand.y-.49,wz=hand.z;
+          hand.y=.49+Math.cos(tilt)*wy-Math.sin(tilt)*wz-.045*brace+.017*Math.abs(Math.cos(phase))*pace;
+          const hx=hand.x,hz=Math.sin(tilt)*wy+Math.cos(tilt)*wz;
+          const turn=twist*top;
+          hand.x=Math.cos(turn)*hx-Math.sin(turn)*hz;
+          hand.z=Math.sin(turn)*hx+Math.cos(turn)*hz;
+          hand.y+=sink+rise*top;
         }
-        const y=hand.y-.76,z=hand.z;
-        hand.y=.76+Math.cos(swing)*y-Math.sin(swing)*z;hand.z=Math.sin(swing)*y+Math.cos(swing)*z;
-        const tilt=.38*brace*top,wy=hand.y-.49,wz=hand.z;
-        hand.y=.49+Math.cos(tilt)*wy-Math.sin(tilt)*wz-.045*brace+.017*Math.abs(Math.cos(phase))*pace;
-        const hx=hand.x,hz=Math.sin(tilt)*wy+Math.cos(tilt)*wz;
-        const turn=twist*top;
-        hand.x=Math.cos(turn)*hx-Math.sin(turn)*hz;
-        hand.z=Math.sin(turn)*hx+Math.cos(turn)*hz;
-        hand.y+=sink+rise*top;
+        grip.position.copy(handA).lerp(handB,german?.46:.58);grip.position.y+=german?0:.009;
+        grip.quaternion.setFromUnitVectors(forward,handB.sub(handA).normalize());
+        // Keep the outside silhouettes out of the passenger camera in the narrow aisle.
+        grip.scale.setScalar(german?1:1-.39*aboard);
+        grip.updateMatrix();propMatrix.multiplyMatrices(pose.matrix,grip.matrix);
+        for(const prop of equipment){
+          prop.geometry.attributes.proximity.setX(prop.count,visibility);
+          prop.setMatrixAt(prop.count++,propMatrix);
+        }
       }
-      grip.position.copy(handA).lerp(handB,german?.46:.58);grip.position.y+=german?0:.009;
-      grip.quaternion.setFromUnitVectors(forward,handB.sub(handA).normalize());
-      // Keep the outside silhouettes out of the passenger camera in the narrow aisle.
-      grip.scale.setScalar(german?1:1-.39*aboard);
-      grip.updateMatrix();propMatrix.multiplyMatrices(pose.matrix,grip.matrix);
       m.geometry.attributes.proximity.setX(i,visibility);
-      for(const prop of equipment){
-        prop.geometry.attributes.proximity.setX(prop.count,visibility);
-        prop.setMatrixAt(prop.count++,propMatrix);
-      }
       const value=.78+.28*(.5+.5*Math.cos(seed*3.4));
       if(german)color.setRGB(value*.95,value*.98,value);
       else color.setRGB(value,value*(.978+.018*Math.sin(seed)),value*.96);
@@ -476,7 +553,8 @@ export function createInfantry(scene,ready,onFailure) {
         if(close)appendShadows(close,portraits[key]);
       }
       upload(shade.instanceMatrix,shade.count);
-      for(const m of equipment){
+      if(cases.instanceColor)upload(cases.instanceColor,cases.count);
+      for(const m of props){
         upload(m.instanceMatrix,m.count);
         upload(m.geometry.attributes.proximity,m.count);
       }
@@ -495,7 +573,7 @@ export function createInfantry(scene,ready,onFailure) {
       for(const tex of Object.values(maps))tex.dispose();
       for(const hero of Object.values(variants))hero.userData.atlas.dispose();
       for(const m of new Set(mats)){m.map?.dispose();m.normalMap?.dispose();m.roughnessMap?.dispose();m.dispose();}
-      for(const m of equipment){scene.remove(m);m.geometry.dispose();m.material.dispose();m.dispose();}
+      for(const m of props){scene.remove(m);m.geometry.dispose();m.material.dispose();m.dispose();}
       for(const m of batches){scene.remove(m);m.geometry.dispose();m.dispose();}
     }
   };

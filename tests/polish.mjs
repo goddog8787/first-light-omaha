@@ -258,7 +258,11 @@ function aimAt(s,id,head){
     phase:'wall',time:45,x:3.5,z:37.5,nextSupport:Infinity,nextVolley:Infinity,nextBurst:45,burstIndex:2
   });
   flanker.defeated[bunkerStart]=flanker.defeated[bunkerStart+1]=0;
-  flanker.lost=20;
+  // High losses no longer force fire onto the player. Isolate this one
+  // gun and remove all other eligible targets for this arc test.
+  flanker.defeated.fill(0,6,12);
+  flanker.losses=flanker.squadHP.map(()=>({at:40,x:-10,y:0,z:1,yaw:0,phase:0}));
+  flanker.lost=flanker.losses.length;
   assert.equal(inBunkerArc(east,{x:flanker.x,y:1.5,z:flanker.z}),false,'Side-flank position must be outside casemate arc');
   for(let i=0;i<30;i++)step(flanker,1/60,idle);
   assert.equal(flanker.projectiles.filter(p=>p.burst).length,0,'Casemate must not fire sideways through concrete walls');

@@ -198,9 +198,9 @@ export function createLaunches(scene,ready,onFailure){
   // Record the visible barrel tip once. Never move a shot with a running
   // actor or feed a camera-dependent transform back into the simulation.
   const tips=scene.userData.rifleTips=new WeakMap();
-  function recordTip(shot,matrix){
+  function recordTip(shot,matrix,gun=false){
     if(!shot||tips.has(shot))return;
-    const tip=new T.Vector3(0,.018,.445).applyMatrix4(matrix);
+    const tip=new T.Vector3(0,.018,gun?.635:.445).applyMatrix4(matrix);
     tip.x=-tip.x;
     tips.set(shot,tip);
   }
@@ -378,8 +378,8 @@ export function createLaunches(scene,ready,onFailure){
       const hitFlash=state.lastImpact?.id===i&&time-state.lastImpact.at>=0&&time-state.lastImpact.at<.22?1-(time-state.lastImpact.at)/.22:0;
       const gun=infantry.add(camera,a.x,y+.165*a.fall,a.drawZ,gYaw,roll,
         (.08-.09*a.raised-.12*a.firing)*(1-a.fall)-.29*a.recoil,1.67+.065*Math.sin(i*7.7),feet?.phase??(time*(6.4+.7*Math.sin(i*1.4))+i),a.pace,gBrace,
-        gHead,170+i,true,a.firing,0,.47*a.recoil+(1-a.fall)*a.crouch,(1-a.fall)*a.breath,0,a.raised,feet,a.fall,hitFlash);
-      if(gun&&a.firing&&!a.bunker)recordTip(state.projectiles.findLast(f=>f.id===i),gun);
+        gHead,170+i,true,a.firing,0,.47*a.recoil+(1-a.fall)*a.crouch,(1-a.fall)*a.breath,0,a.raised,feet,a.fall,hitFlash,null,a.gun);
+      if(gun&&a.firing&&!a.bunker)recordTip(state.projectiles.findLast(f=>f.id===i),gun,a.gun);
     });
     if(silhouettes.visible){silhouettes.instanceMatrix.needsUpdate=true;silhouettes.geometry.attributes.portrait.needsUpdate=true;}
     if(infantry.ready){

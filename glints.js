@@ -282,7 +282,7 @@ export function aimGlint(scene,soldier,beachSurface){
   const orb=new T.Sprite(new T.SpriteMaterial({map:halo,color:0xffe2a0,blending:T.AdditiveBlending,transparent:true,depthWrite:false,toneMapped:false}));
   star.visible=orb.visible=false;scene.add(star,orb);
   const update=s=>{
-    const w=s.windup,age=w?s.time-w.start:-1;
+    const w=s.windup?.k>=0?null:s.windup,age=w?s.time-w.start:-1;
     const a=w&&w.id<24&&age>=.08&&age<.48&&!s.reducedMotion?soldier(s,w.id,beachSurface):null;
     const on=Boolean(a?.active);
     star.visible=orb.visible=on;

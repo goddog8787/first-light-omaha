@@ -151,6 +151,12 @@ function route(s,a,stage){
   const period=3*slot,first=offset+Math.ceil((start+duration+.24-offset)/period)*period;
   return paths[key]={start,path,duration,home,other,slot,period,first};
 }
+// After losing a sixth of the landing party, the surviving sections
+// give the healthy members the first turn and keep wounded men low.
+export function conserve(s,k){
+  return !s.skirmish&&s.lost>=squadSize/6&&s.squadHP[k]===1&&
+    (s.phase==='wall'||s.phase==='gate'||s.phase==='head');
+}
 // Record a local event once. A nearby friend checks the fallen actor,
 // another hesitates, while distant squads continue their own movement.
 export function reactNearby(s,point,who){
@@ -267,8 +273,12 @@ function sample(s,a,stage,time){
   const lower=ease((Math.cos(clock*.79)+.33)*1.28);
   const rest=a.i%3===1?.73+.27*lower:a.i%3===2?.24+.70*lower:.11+.36*lower;
   const pinned=startled*(reaction?.watch ? .63 : 1);
-  const crouch=Math.max(rest,duck,pinned,cover ? .63+.18*lower : 0)*(1-pace);
-  const drop=Math.max(cover&&a.seed>.61?ease((lower-.78)*4):0,
+  // Wounded soldiers stay low between turns. The prone
+  // clearance pass below still vetoes obstructed or crowded positions.
+  const wounded=conserve(s,a.k);
+  const shelter=wounded?.92:0;
+  const crouch=Math.max(rest,duck,pinned,shelter,cover ? .63+.18*lower : 0)*(1-pace);
+  const drop=Math.max(wounded?.95:0,cover&&a.seed>.61?ease((lower-.78)*4):0,
       a.k%4===0?0:ease((duck-.12)*2.22));
   const prone=drop*(1-ease(pace*1.78))*ease((age-duration+.22)/.88);
   if(prone>.01)yaw=turn(yaw,(a.seed-.5)*1.42+.065*breath,prone);
@@ -361,6 +371,8 @@ function glide(map,s,prev,pos,dt){
   const dx=pos.x-prev.x,dz=pos.z-prev.z;
   const vx=mix(prev.vx??dx/dt,dx/dt,blend),vz=mix(prev.vz??dz/dt,dz/dt,blend);
   const coast={x:prev.x+dt*vx,z:prev.z+dt*vz,via:pos.via};
+  if(s.phase==='wall'&&(prev.vx??0)*dx+(prev.vz??0)*dz<-dt&&fits(map,prev,.705)&&sq(prev,s)>1.44)
+    return {x:prev.x,z:prev.z,via:pos.via};
   if(fits(map,coast,.716)&&sq(coast,s)>1.44&&clear(prev,coast))return coast;
   if(fits(map,prev,.716)&&sq(prev,s)>1.44&&dx*vx+dz*vz<0)return {x:prev.x,z:prev.z,via:pos.via};
   return pos;
@@ -507,7 +519,8 @@ function frame(s){
     if(p.fall!=null)continue;
     // Keep the staging lanes clear for other soldiers.
     let target=p.x>14&&p.x<34&&p.z<27?0:p.prone??0;
-    if(target&&s.allyCues.some(c=>f.out[c.k]===p))target=0;
+    if(target&&(s.allyCues.some(c=>f.out[c.k]===p)||
+      s.coverFire.some(c=>f.out[c.k]===p&&s.time-c.at<.55)))target=0;
     const prior=p.lastDrop??0;
     if(target>.002||prior>.002){
       const sx=Math.sin(p.yaw),sz=Math.cos(p.yaw);
@@ -558,7 +571,10 @@ function poseFor(s,k,p){
   const yaw=turn(p.yaw,desired,1);
   const focus=Math.max(-.73,Math.min(.73,yaw-p.yaw));
   const head=p.head*(1-aim)+(cue?focus*Math.sin(aim*Math.PI):0);
-  return {...settle(p,mix(p.yaw,yaw,aim),head),aim,firing:shot?1-ease(age/.24):0};
+  // Lift the firing shoulder above the rest pose, then sink back under cover.
+  const lift=s.phase==='convoy'||s.skirmish?0:aim*(1-(p.startled??0))*(1-p.pace);
+  return {...settle(p,mix(p.yaw,yaw,aim),head),crouch:p.crouch*(1-.68*lift),
+    brace:p.brace*(1-.48*lift),aim,firing:shot?1-ease(age/.24):0};
 }
 // Limit the final, layered pose, including a cancelled turn. Repeated reads
 // of a frame use the same starting pose, even if the cue changed this tick.

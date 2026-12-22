@@ -16,7 +16,12 @@ export const posts=[
 // Each actor has a short, obstacle-checked strip. Restrict the whole strip,
 // not just the end poses, to keep the silhouettes out of the scenery.
 const variation=n=>.5+.5*Math.sin(n*13.717+Math.sin(n*2.41)*3.19);
-const lanes=posts.map(([x,z],i)=>{
+// Keep the wave roster and the objective indices stable. Six beach slots
+// become fixed ridge weapons in the story, with no additional actor budget.
+const positions=[[-15,27],[-11,23],[.75,28],[7.2,21.3],[14,27],[-19,25],
+  [-17,44],[-8,44],[1,45],[10,38],[14,45],[22,41]];
+export const fieldGun=(s,i)=>!s.skirmish&&i>=6&&i<12;
+function makeLane([x,z],i){
   const home=stand(x,z);
   const ends=[-1,1].map(side=>{
     for(const d of [1.42,1.04,.71,.4])for(const dz of [.33,-.26,0]){
@@ -27,10 +32,13 @@ const lanes=posts.map(([x,z],i)=>{
   });
   return {home,ends,period:6.35+2.25*variation(i),lag:.10+.20*variation(i+21),
     breath:1.57+.65*variation(i+37),watch:1.04+1.23*variation(i+53),stance:.10+.21*variation(i+17)};
-});
+}
+const lanes=posts.map(makeLane),story=positions.map(makeLane);
+const lane=(s,i)=>!s.skirmish&&story[i]||lanes[i];
 const smooth=t=>t*t*(3-2*t);
 function patrol(s,i,t){
-  const {home,ends,period}=lanes[i];
+  const {home,ends,period}=lane(s,i);
+  if(fieldGun(s,i))return {...home,gait:0,lean:0,strip:{home,k:0,dx:0,dz:0}};
   // Pick the length and pauses once per outing. Both feet come home
   // before changing direction, including at the landing transition.
   const remaining=Math.max(0,crossingSeconds-t);
@@ -48,7 +56,7 @@ function patrol(s,i,t){
 }
 const delta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const cap=(v,m)=>Math.min(m,Math.max(-m,v));
-const sector=i=>Math.atan2(-lanes[i].home.x,-14-lanes[i].home.z);
+const sector=(s,i)=>Math.atan2(-lane(s,i).home.x,-14-lane(s,i).home.z);
 
 // Shot changes are simulated once, never on a HUD or renderer read.
 function watch(i,t){
@@ -74,12 +82,12 @@ export function updateLookouts(s,dt,height,canSee,target){
   for(let i=0;i<bunkerStart;i++){
     if(Number.isFinite(s.defeated[i])||(i>=18?!quayGuard(s,i):Number.isFinite(s.retreatAt)))continue;
     const style=lanes[i],entering=!s.lookouts[i];
-    const m=s.lookouts[i]??={yaw:sector(i),head:0,seen:-Infinity,next:0,visible:false,
+    const m=s.lookouts[i]??={yaw:sector(s,i),head:0,seen:-Infinity,next:0,visible:false,
       clock:s.time-dt,shock:0,hiding:false,duck:0,alertAt:-Infinity,attention:0,raised:0};
     const hiding=s.quietUntil[i]>s.time;
-    const aim=s.guardAim?.id===i?s.guardAim:s.windup?.id===i?s.windup:null;
-    const squadTarget=aim?.end??(m.follow?.until>s.time?m.follow:null);
-    const focused=!!aim||s.time-s.firedAt[i]<.52;
+    const aim=s.burst?.id===i?s.burst:s.guardAim?.id===i?s.guardAim:s.windup?.id===i?s.windup:null;
+    const squadTarget=aim?aim.end:(m.follow?.until>s.time?m.follow:null);
+    const focused=!!aim||!!squadTarget||s.time-s.firedAt[i]<.52;
     const p=patrol(s,i,m.clock);
     // No awareness of the player during the crossing or regroup animation.
     if(!target||hiding){m.visible=false;m.next=0;}
@@ -120,7 +128,7 @@ export function updateLookouts(s,dt,height,canSee,target){
     m.duck=Math.min(1,Math.max(0,m.duck+dt*(hiding?4.65:-2.35)));
     m.hiding=hiding;
     const age=s.time-m.seen;
-    const scan=watch(i,s.time),idle=sector(i)+.54*scan;
+    const scan=watch(i,s.time),idle=sector(s,i)+.54*scan;
     const memory=1-ease((age-.58)/1.68);
     const look=squadTarget?Math.atan2(squadTarget.x-p.x,squadTarget.z-p.z):memory?Math.atan2(m.x-p.x,m.z-p.z):idle;
     const searching=(!squadTarget&&!m.visible&&memory>0)?.39*Math.sin(age*4.1+i)*ease(age/.63):0;
@@ -140,7 +148,7 @@ export function updateLookouts(s,dt,height,canSee,target){
   }
 }
 export function soldier(s,i,height){
-  const [,pz]=posts[i],down=s.defeated[i];
+  const [,pz]=(!s.skirmish&&positions[i])||posts[i],down=s.defeated[i];
   const bunker=bunkers[i-bunkerStart];
   const reinforcement=i>=18&&!bunker;
   const present=bunker?!Number.isFinite(s.retreatAt)&&!Number.isFinite(down):!reinforcement||quayGuard(s,i);
@@ -155,7 +163,7 @@ export function soldier(s,i,height){
   const y=bunker?height(bunker.x,bunker.z)+bunker.h*.745-1.17:height(x,z);
   const firing=Math.max(0,1-(s.time-s.firedAt[i])/.42);
   const hiding=s.quietUntil[i]>s.time;
-  const aim=s.guardAim?.id===i?s.guardAim:s.windup?.id===i?s.windup:null;
+  const aim=s.burst?.id===i?s.burst:s.guardAim?.id===i?s.guardAim:s.windup?.id===i?s.windup:null;
   const ready=aim&&!hiding&&!Number.isFinite(down)?smooth(Math.min(1,(s.time-aim.start)/.22)):0;
   // The windup is cleared in the same tick as the event. Hold the raised
   // pose across that transition, then ease back into the carrying pose.
@@ -177,11 +185,11 @@ export function soldier(s,i,height){
   // its sill so boots and knees remain occluded from below and the sides.
   const drawZ=bunker?bunker.z-bunker.d*.5+.33:z;
   const drawY=bunker?y-.135:y;
-  let facing=mind?.yaw??(bunker?Math.PI:sector(i));
+  let facing=mind?.yaw??(bunker?Math.PI:sector(s,i));
 
   if(route>0)facing+=delta(facing,pos.yaw??0)*stride;
   return {x,y,z,drawY,drawZ,strip,settling,breath,yaw:Number.isFinite(down)?(s.restYaw?.[i]??i*2.4):facing,
-    bunker:!!bunker,pace:route>0?.93*stride:origin.gait*(1-ease(fall/.52)),ready,crouch,lean:origin.lean,
+    gun:fieldGun(s,i),bunker:!!bunker,pace:route>0?.93*stride:origin.gait*(1-ease(fall/.52)),ready,crouch,lean:origin.lean,
     head:(mind?.head??(bunker?.48*watch(i,s.time):.19*Math.sin(s.time*1.23+i)))*(1-raised),
     firing,raised,brace:.24+.34*raised+Math.max(.61*hide,.49*shock,.12*attention)*(1-raised),fall,recoil,visible:(present||(Number.isFinite(down)&&s.time-down<2.1))&&route<1,active:present&&!Number.isFinite(down)&&!hiding&&age===0};
 }

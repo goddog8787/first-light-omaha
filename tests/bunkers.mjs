@@ -9,14 +9,14 @@ const idle={x:0,z:0};
 function landing(veteran,disable=false){
   const s=createMission(veteran),guns=new Set();
   s.nextCrossfire=Infinity; // Isolate machine-gun casualties from infantry fire.
-  if(disable)s.defeated.fill(0,bunkerStart);
+  if(disable){s.defeated.fill(0,bunkerStart);s.defeated.fill(0,6,12);}
   for(let i=0;i<70*60;i++){
     const events=step(s,1/60,idle);
     if(events.includes('bunkerFire'))guns.add(s.burst.id);
     if(s.phase==='boat')assert.equal(s.lost,0);
     for(const f of s.coverFire)if(s.losses[f.k])assert.ok(f.at<=s.losses[f.k].at);
   }
-  assert.equal(guns.size,disable?0:3);
+  assert.deepEqual(guns,new Set(disable?[]:[6,7,8,9,10,11,24,25,26]));
   assert.equal(s.lost,s.losses.filter(Boolean).length);
   s.losses.forEach((loss,k)=>{
     const p=squadAdvance(s,Math.floor(k/seats),k%seats);

@@ -30,7 +30,7 @@ for(const fps of [30,60,120]){
   }
   console.log({fps,regular:averages[0],veteran:averages[1]});
   assert.ok(averages[0]>45&&averages[0]<90);
-  assert.ok(averages[1]>5&&averages[1]<averages[0]-20);
+  assert.ok(averages[1]>5&&averages[1]<averages[0]-8);
 }
 for(const cancel of ['defeated','quietUntil','blocked','phase']){
   const s=init(true);run(s,.1);

@@ -35,11 +35,14 @@ export function take(path,priority='auto'){
 export function modelPath(key){
   return (packed.has(key)&&typeof WebAssembly==='object'?'packed/':'tripo/')+key+'.glb';
 }
-export function primeOpening(q,playing=false){
+export function primeCast(){
   if(typeof WebAssembly==='object')getDecoder();
   // Avoid filling every HTTP/1.1 slot with large textures before the
   // basic crew can appear. On HTTP/2 this also protects shared bandwidth.
-  const base=Promise.all(['ally','craft','guard'].map(key=>prime(modelPath(key),'high')));
+  return Promise.all(['ally','craft','guard'].map(key=>prime(modelPath(key),'high')));
+}
+export function primeOpening(q,playing=false){
+  const base=primeCast();
   // The caller excludes hidden tabs, Data Saver and 2G during warm-up.
   // Do not fetch the wreck speculatively on slower connections.
   const network=globalThis.navigator?.connection;

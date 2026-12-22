@@ -301,7 +301,17 @@ export function createInfantry(scene,ready,onFailure) {
   const tube=new T.CylinderGeometry(.014,.018,.35,8);tube.rotateX(Math.PI/2);tube.translate(0,.018,.27);
   const equipment=[new T.InstancedMesh(furniture,new T.MeshStandardMaterial({color:0x644734,roughness:.79}),max),
     new T.InstancedMesh(tube,new T.MeshStandardMaterial({color:0x414647,roughness:.54,metalness:.42}),max)];
-  const cases=supplyCases(),props=[...equipment,cases];
+  // The ridge weapon uses the existing hand transform and a single shared batch.
+  const jacket=new T.CylinderGeometry(.024,.028,.47,10).rotateX(Math.PI/2).translate(0,.018,.345);
+  const steel=[jacket,new T.BoxGeometry(.068,.072,.25).translate(0,0,.026),
+    new T.BoxGeometry(.118,.112,.122).translate(.057,-.056,.042),
+    new T.CylinderGeometry(.031,.019,.06,8).rotateX(Math.PI/2).translate(0,.018,.605)];
+  for(const side of [-1,1])steel.push(new T.CylinderGeometry(.009,.012,.19,5)
+    .rotateZ(.49*side).translate(.047*side,-.068,.424));
+  const automatic=new T.InstancedMesh(mergeGeometries(steel),equipment[1].material.clone(),max);
+  for(const g of steel)g.dispose();
+  const gunParts=[equipment[0],automatic];
+  const cases=supplyCases(),props=[...equipment,automatic,cases];
   for(const m of props){
     m.material.onBeforeCompile=softenCamera;
     m.geometry.setAttribute('proximity',new T.InstancedBufferAttribute(new Float32Array(max),1).setUsage(T.DynamicDrawUsage));
@@ -411,7 +421,7 @@ export function createInfantry(scene,ready,onFailure) {
       this.add(camera,p.x,p.y,p.z,p.yaw,roll,0,p.height,p.phase,p.pace,brace,
         .09*Math.sin(p.phase*.3),p.seed,false,0,0,crouch,0,0,0,null,0,0,{...p,fade});
     },
-    add(camera,x,y,z,yaw,roll,pitch,height,phase,pace,brace,head,seed,german=false,firing=0,aboard=0,crouch=0,breath=0,low=0,aim=0,feet=null,fall=0,hitFlash=0,courier=null){
+    add(camera,x,y,z,yaw,roll,pitch,height,phase,pace,brace,head,seed,german=false,firing=0,aboard=0,crouch=0,breath=0,low=0,aim=0,feet=null,fall=0,hitFlash=0,courier=null,gun=false){
       if(!readyForFrames)return;
       const distance=(camera.position.x+x)**2+(camera.position.z-z)**2;
       // Fade the entire instance, including props, when the camera enters a body.
@@ -530,7 +540,7 @@ export function createInfantry(scene,ready,onFailure) {
         // Keep the outside silhouettes out of the passenger camera in the narrow aisle.
         grip.scale.setScalar(german?1:1-.39*aboard);
         grip.updateMatrix();propMatrix.multiplyMatrices(pose.matrix,grip.matrix);
-        for(const prop of equipment){
+        for(const prop of gun?gunParts:equipment){
           prop.geometry.attributes.proximity.setX(prop.count,visibility);
           prop.setMatrixAt(prop.count++,propMatrix);
         }

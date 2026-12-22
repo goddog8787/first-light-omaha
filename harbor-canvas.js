@@ -90,7 +90,10 @@ export function appendHarbor(camera,state,w,h,draw,box){
     box(x,y+q*1.52,z,.32,.27*q,.31,'#555c55');
     const c=Math.cos(a.yaw),sn=Math.sin(a.yaw),carry=1-a.raised;
     const point=(d,h)=>[x+sn*d,y+q*(h-carry*d*.46),z+c*d];
-    if(!a.bunker)line(point(.13,1.27),point(1.04,1.27),.075,'#3e3830');
+    if(a.gun){
+      line(point(.10,1.27),point(1.46,1.27),.095,'#333a39');
+      line(point(.56,1.27),point(.56,1.09),.16,'#404439');
+    }else if(!a.bunker)line(point(.13,1.27),point(1.04,1.27),.075,'#3e3830');
     for(const side of [-1,1]){
       const boot=side<0?feet?.left:feet?.right;
       if(!a.bunker){

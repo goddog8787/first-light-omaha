@@ -54,7 +54,7 @@ assert.equal(interrupted.squadShots,0);assert.equal(interrupted.allyShots,0);
 
 // A blocker appearing during flight prevents even a previously accurate shot.
 const blocked=cache();
-for(let i=0;i<90;i++)step(blocked,1/60,idle);
+for(let i=0;i<90&&!blocked.projectiles.some(p=>!p.processed);i++)step(blocked,1/60,idle);
 assert.ok(blocked.projectiles.some(p=>!p.processed));
 const prior=blocked.squadHits,health=blocked.enemyHP.slice();
 block(blocked);

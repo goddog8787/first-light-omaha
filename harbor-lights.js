@@ -3,6 +3,22 @@ import {passages,vessel,activeLamp,buoys,reel} from './convoy.js';
 import {mergeGeometries} from './vendor/addons/utils/BufferGeometryUtils.js';
 import {waveHeight,deckY,lampPulse,mooredPose} from './crossing.js';
 
+// The final boat flies the same two short marks and long bar as the
+// radio transcript. Reuse the animated cloth and its draw call.
+function recognitionFlag(){
+  const pixels=new Uint8Array(128*64*4);
+  const ink=[21,39,47,255],trim=[168,79,45,255],linen=[250,208,125,255];
+  for(let y=0;y<64;y++)for(let x=0;x<128;x++){
+    const mark=y>=22&&y<42&&(x>=10&&x<29||x>=39&&x<58||x>=68&&x<118);
+    const edge=y<5||y>=59;
+    pixels.set(mark?ink:edge?trim:linen,4*(128*y+x));
+  }
+  const map=new T.DataTexture(pixels,128,64);
+  map.colorSpace=T.SRGBColorSpace;
+  map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;
+  map.needsUpdate=true;
+  return map;
+}
 export function harborLights(scene,template){
   const group=new T.Group();group.name='Second wave';group.visible=false;scene.add(group);
   const steel=new T.MeshStandardMaterial({color:0x4c5859,metalness:.52,roughness:.66});
@@ -85,7 +101,8 @@ export function harborLights(scene,template){
     halo(station,leg.color,0,1.44,0,1.95);batch(station);
     return {body,flag,blink,station,bulb};
   });
-  group.userData.disposeGlow=()=>glow.dispose();
+  let insignia;
+  group.userData.disposeGlow=()=>{glow.dispose();insignia?.dispose();};
   return function update(s){
     group.visible=!!s.convoy;if(!group.visible)return;
     const c=s.convoy;
@@ -105,13 +122,27 @@ export function harborLights(scene,template){
       const pulse=lampPulse(echo?3.5-s.celebrate-i*.31:t);
       const k=echo?.27+.73*pulse:i===c.index?(c.guiding?1:.30+.70*pulse):.31;
       bulb.scale.setScalar(.105+.18*k);blink.material.opacity=k;
+      const relief=i===2&&!s.classicHarbor&&!s.drillStart;
+      if(i===2&&relief!==!!flag.material.map){
+        flag.material.map=relief?(insignia??=recognitionFlag()):null;
+        flag.material.color.set(relief?0xffffff:passages[i].color);
+        flag.material.emissive.set(relief?0x050300:0);
+        flag.material.needsUpdate=true;
+        flag.scale.set(relief?1.95:1,relief?1.55:1,1);
+        flag.position.y=relief?2.62:2.83;
+      }
       const cloth=flag.geometry.attributes.position;
       for(let j=0;j<cloth.count;j++){
         const u=(cloth.getX(j)+.61)/1.22;
         cloth.setZ(j,.17*u*Math.sin(7*u-4.7*t+cloth.getY(j)*1.9+i));
       }
       cloth.needsUpdate=true;
-      flag.rotation.y=.24+.25*Math.sin(t*4.1+i);
+      flag.rotation.y=(relief?-.18:.24)+.25*Math.sin(t*4.1+i);
+      if(i===2){
+        // Anchor the hoist to the pole as the cloth turns in the wind.
+        flag.position.x=relief?.76+.61*flag.scale.x*Math.cos(flag.rotation.y):1.38;
+        flag.position.z=relief?-2.4-.61*flag.scale.x*Math.sin(flag.rotation.y):-2.4;
+      }
 
     });
   };

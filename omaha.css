@@ -539,3 +539,45 @@ dd{margin:0;color:var(--muted)}select{background:#253831;padding:5px 7px;color:v
   #result[data-defense=true][open]{grid-template-columns:minmax(0,1fr)}
   #result[data-defense=true] #afterScores{border:0;padding:0}
 }
+
+/* A field notebook. Nothing covers the fight unless the player opens it. */
+#spoken[data-role=reed] #spokenTag,#radioRows [data-role=reed] b{color:#a5efdc}
+#spoken[data-role=ellis] #spokenTag::before,#radioStamp::before{
+  content:"";display:inline-block;width:28px;height:.38em;margin-right:8px;vertical-align:.14em;
+  background:linear-gradient(90deg,currentColor 17%,transparent 17% 29%,currentColor 29% 46%,transparent 46% 58%,currentColor 58%);
+}
+#mateName{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);padding:1px 5px;background:#0e2222c9;color:#b3ffed;font:700 11px/1.3 system-ui,sans-serif;white-space:nowrap}
+#resultRadio{float:right;padding:5px 10px;min-height:32px;margin-left:5px;background:#223f40;color:#b3f0de;border:1px solid #61948e;font:700 12px/1.2 system-ui,sans-serif}
+#resultRadio::before{content:"";display:inline-block;margin-right:6px;width:10px;height:9px;background:repeating-linear-gradient(180deg,currentColor 0 1px,transparent 1px 4px)}
+#result[data-defense=true] #endingText{white-space:pre-line;overflow-wrap:anywhere}
+#resultRadio:hover{background:#305456}
+#transcript[open]{
+  width:min(92vw,752px);height:min(86dvh,680px);display:flex;flex-direction:column;
+  padding:0;background:linear-gradient(116deg,#172727,#0e191e);border-top:3px solid #dfb87c;
+  box-shadow:0 12px 65px #0009;
+}
+#transcript header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:18px 24px;border-bottom:1px solid #ffffff29}
+#transcript header h2{font:750 clamp(18px,4.1vh,30px)/1.2 system-ui,sans-serif;margin:4px 0 0;letter-spacing:.02em;text-transform:none}
+#radioStamp{font:700 11px/1.2 ui-monospace,monospace;letter-spacing:.09em;color:var(--gold);margin:0;overflow-wrap:anywhere}
+#radioRows{margin:0;list-style:none;overflow-y:auto;overscroll-behavior:contain;scrollbar-color:#587979 transparent;scrollbar-width:thin;padding:0 24px 16px}
+#radioRows .radioStage{position:sticky;top:0;padding:13px 0 7px;background:#152426;color:var(--gold);border-bottom:1px solid #dabc7844;font:700 12px/1.2 ui-monospace,monospace;letter-spacing:.1em}
+#radioRows li:not(.radioStage){display:grid;grid-template-columns:5ch 126px 1fr;align-items:baseline;gap:14px;padding:10px 0;border-bottom:1px solid #ffffff13;font-size:14px;line-height:1.45}
+#radioRows time{color:#9caeab;font:12px ui-monospace,monospace}
+#radioRows b{font:700 11px/1.3 ui-monospace,monospace;color:#c9d5ce;letter-spacing:.04em}
+#radioRows [data-channel=ellis] b{color:#ffd589}
+#radioRows [data-channel=harbor] b{color:#f8b49d}
+#radioRows [data-channel=coxswain] b{color:#98d4e7}
+#radioRows span{overflow-wrap:anywhere;white-space:normal}
+@media(max-height:520px),(max-width:690px){
+  #transcript[open]{height:94dvh}
+  #transcript header{padding:8px 16px}
+  #radioRows{padding:0 16px 12px}
+  #radioRows li:not(.radioStage){grid-template-columns:5ch 100px 1fr;gap:9px;padding:7px 0;font-size:13px}
+  #radioRows .radioStage{padding:8px 0 5px;font-size:11px}
+  #radioRows b,#radioStamp{font-size:10px}
+  #transcript header button{min-height:36px}
+}
+@media(max-width:520px){
+  #radioRows li:not(.radioStage){grid-template-columns:5ch 1fr;row-gap:3px}
+  #radioRows span{grid-column:1/-1}
+}

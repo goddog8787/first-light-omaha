@@ -368,8 +368,8 @@ export function crossingAudio(ctx,noise){
         // three lamp pulses and the lower whistle when a boat ties up.
         ring(now,0,[[660,.16,.052]]);
         ring(now+.13,0,[[880,.25,.048]]);
-      }else if(event==='harborSafe'||event==='boatSecured'){
-        const home=event==='harborSafe';
+      }else if(event==='harborSafe'||event==='boatSecured'||event==='rollCallPhone'){
+        const home=event!=='boatSecured';
         // A pair of distant ferry whistles. The receiver clicks on after the last one.
         for(let i=0;i<(home?2:1);i++){
           const at=now+.12+i*.87;
@@ -385,8 +385,16 @@ export function crossingAudio(ctx,noise){
           }
         }
         if(home){
-          knock(now+2.2,-.16);
-          for(const d of [2.27,2.71])ring(now+d,-.16,[[1008,.58,.062],[1360,.38,.026]]);
+          if(event==='rollCallPhone'){
+            // Echo the lamp code before the 3.5 s victory camera finishes.
+            knock(now+1.83,-.16);
+            for(const [d,length] of [[1.9,.22],[2.3,.22],[2.7,.66]]){
+              ring(now+d,-.16,[[1008,length,.074],[1360,length*.68,.031]]);
+            }
+          }else{
+            knock(now+2.2,-.16);
+            for(const d of [2.27,2.71])ring(now+d,-.16,[[1008,.58,.062],[1360,.38,.026]]);
+          }
         }
       }
     },

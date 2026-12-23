@@ -12,7 +12,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" media="(max-aspect-ratio: 1/1)" href="./assets/cover-keyart-portrait.webp" as="image" type="image/webp" fetchpriority="high">
 <link rel="preload" media="(aspect-ratio > 1/1)" href="./assets/cover-keyart-landscape.webp" as="image" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="./omaha.css?v=vanguard72">
+<link rel="stylesheet" href="./omaha.css?v=vanguard73">
 <link rel="stylesheet" href="./desktop.css?v=coast56">
 <link rel="stylesheet" href="./cover.css?v=coast56">
 <style>[hidden]{display:none!important}</style>
@@ -91,7 +91,7 @@
     <div id="braceBadge" hidden aria-hidden="true"></div>
     <div class="stress" id="vitals" role="meter" aria-labelledby="healthLabel" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100"><b id="health">100</b><span id="healthLabel">Health</span><div><i id="nerve"></i></div></div>
     <div id="sectorStatus"><strong id="count">0 / 3</strong><span id="counterLabel"></span></div>
-    <div id="coverMate" hidden aria-hidden="true"></div>
+    <div id="coverMate" hidden aria-hidden="true"><span id="mateName" hidden></span></div>
     <div id="flareMarks" aria-hidden="true"><i hidden></i><i hidden></i><i hidden></i><i hidden></i></div>
     <div id="hitCompass" aria-hidden="true"><i></i><i></i><i></i></div>
     <div id="hitCaption" hidden></div>
@@ -200,8 +200,15 @@
     </section>
     <p class="pc eyebrow" id="missionStamp"></p>
     <h2 id="pauseTitle" data-t="paused">Chapter paused</h2>
-    <div class="actions"><button id="resume" type="button" class="accent" data-t="resume">Resume</button><button id="restart" class="outline" type="button" data-t="restart">Restart</button><button id="saveStill" class="outline" type="button" data-t="saveStill">Save a photo without the HUD</button><button id="pauseControls" type="button" class="pc outline" data-t="controls">Controls</button><button id="pauseSettings" type="button" class="outline" data-t="settings">Settings</button><button id="leave" type="button" class="outline" data-t="menu">Main menu</button></div>
+    <div class="actions"><button id="resume" type="button" class="accent" data-t="resume">Resume</button><button id="restart" class="outline" type="button" data-t="restart">Restart</button><button id="saveStill" class="outline" type="button" data-t="saveStill">Save a photo without the HUD</button><button id="pauseRadio" class="outline" type="button" hidden data-t="radioLabel">Radio log</button><button id="pauseControls" type="button" class="pc outline" data-t="controls">Controls</button><button id="pauseSettings" type="button" class="outline" data-t="settings">Settings</button><button id="leave" type="button" class="outline" data-t="menu">Main menu</button></div>
     <p id="photoStatus" role="status" hidden></p>
+  </dialog>
+  <dialog id="transcript" aria-labelledby="radioTitle">
+    <header>
+      <div><p id="radioStamp"></p><h2 id="radioTitle" data-t="radioTitle">Two short, one long</h2></div>
+      <button type="button" class="outline" data-close data-t="back">Back</button>
+    </header>
+    <ol id="radioRows" tabindex="0"></ol>
   </dialog>
   <dialog id="history" aria-labelledby="historyTitle">
     <h2 id="historyTitle" data-t="history">Historical notes</h2>
@@ -217,6 +224,7 @@
   </dialog>
   <dialog id="result" aria-labelledby="resultTitle">
     <div id="afterStory">
+    <button id="resultRadio" type="button" hidden data-t="radioLabel">Radio log</button>
     <p class="eyebrow" data-t="endTag">ALLIED VICTORY</p>
     <h2 id="resultTitle" data-t="ending">The ridge is ours.</h2>
     <p id="endingText"></p>
@@ -242,63 +250,64 @@
 <script type="importmap">
 {
   "imports": {
-    "./initiative.js": "./initiative.js?v=vanguard72",
-    "./tripo-lab.js": "./tripo-lab.js?v=vanguard72",
-    "./sprint.js": "./sprint.js?v=vanguard72",
-    "./feedback.js": "./feedback.js?v=vanguard72",
-    "./kits.js": "./kits.js?v=vanguard72",
-    "./armory.js": "./armory.js?v=vanguard72",
-    "./custom-skin.js": "./custom-skin.js?v=vanguard72",
-    "./glints.js": "./glints.js?v=vanguard72",
-    "./squadron.js": "./squadron.js?v=vanguard72",
-    "./airspace.js": "./airspace.js?v=vanguard72",
-    "./skirmish.js": "./skirmish.js?v=vanguard72",
+    "./initiative.js": "./initiative.js?v=vanguard73",
+    "./tripo-lab.js": "./tripo-lab.js?v=vanguard73",
+    "./sprint.js": "./sprint.js?v=vanguard73",
+    "./feedback.js": "./feedback.js?v=vanguard73",
+    "./kits.js": "./kits.js?v=vanguard73",
+    "./armory.js": "./armory.js?v=vanguard73",
+    "./custom-skin.js": "./custom-skin.js?v=vanguard73",
+    "./glints.js": "./glints.js?v=vanguard73",
+    "./squadron.js": "./squadron.js?v=vanguard73",
+    "./airspace.js": "./airspace.js?v=vanguard73",
+    "./skirmish.js": "./skirmish.js?v=vanguard73",
 
-    "./supply.js": "./supply.js?v=vanguard72",
-    "./strand-beats.js": "./strand-beats.js?v=vanguard72",
-    "./film.js": "./film.js?v=vanguard72",
-    "./gpu-film.js": "./gpu-film.js?v=vanguard72",
-    "./weather.js": "./weather.js?v=vanguard72",
-    "./cases.js": "./cases.js?v=vanguard72",
-    "./footpaths.js": "./footpaths.js?v=vanguard72",
-    "./visibility.js": "./visibility.js?v=vanguard72",
-    "./opening.js": "./opening.js?v=vanguard72",
-    "./surface.js": "./surface.js?v=vanguard72",
-    "./jobs.js": "./jobs.js?v=vanguard72",
-    "./spray.js": "./spray.js?v=vanguard72",
-    "./swell.js": "./swell.js?v=vanguard72",
-    "./pacing.js": "./pacing.js?v=vanguard72",
-    "./touch-layout.js": "./touch-layout.js?v=vanguard72",
-    "./beach-fallback.js": "./beach-fallback.js?v=vanguard72",
-    "./beach-props.js": "./beach-props.js?v=vanguard72",
-    "./tripo-models.js": "./tripo-models.js?v=vanguard72",
-    "./terrain.js": "./terrain.js?v=vanguard72",
-    "./footing.js": "./footing.js?v=vanguard72",
-    "./battlefield.js": "./battlefield.js?v=vanguard72",
-    "./beach.js": "./beach.js?v=vanguard72",
-    "./convoy.js": "./convoy.js?v=vanguard72",
-    "./harbor-lights.js": "./harbor-lights.js?v=vanguard72",
+    "./supply.js": "./supply.js?v=vanguard73",
+    "./strand-beats.js": "./strand-beats.js?v=vanguard73",
+    "./film.js": "./film.js?v=vanguard73",
+    "./gpu-film.js": "./gpu-film.js?v=vanguard73",
+    "./weather.js": "./weather.js?v=vanguard73",
+    "./cases.js": "./cases.js?v=vanguard73",
+    "./footpaths.js": "./footpaths.js?v=vanguard73",
+    "./visibility.js": "./visibility.js?v=vanguard73",
+    "./opening.js": "./opening.js?v=vanguard73",
+    "./surface.js": "./surface.js?v=vanguard73",
+    "./jobs.js": "./jobs.js?v=vanguard73",
+    "./spray.js": "./spray.js?v=vanguard73",
+    "./swell.js": "./swell.js?v=vanguard73",
+    "./pacing.js": "./pacing.js?v=vanguard73",
+    "./touch-layout.js": "./touch-layout.js?v=vanguard73",
+    "./beach-fallback.js": "./beach-fallback.js?v=vanguard73",
+    "./beach-props.js": "./beach-props.js?v=vanguard73",
+    "./tripo-models.js": "./tripo-models.js?v=vanguard73",
+    "./terrain.js": "./terrain.js?v=vanguard73",
+    "./footing.js": "./footing.js?v=vanguard73",
+    "./battlefield.js": "./battlefield.js?v=vanguard73",
+    "./beach.js": "./beach.js?v=vanguard73",
+    "./convoy.js": "./convoy.js?v=vanguard73",
+    "./harbor-lights.js": "./harbor-lights.js?v=vanguard73",
     "./title-scene.js": "./title-scene.js?v=coast56",
-    "./campaign.js": "./campaign.js?v=vanguard72",
-    "./carried-prop.js": "./carried-prop.js?v=vanguard72",
-    "./crossing-audio.js": "./crossing-audio.js?v=vanguard72",
-    "./crossing.js": "./crossing.js?v=vanguard72",
-    "./flotation.js": "./flotation.js?v=vanguard72",
-    "./garrison.js": "./garrison.js?v=vanguard72",
-    "./aftermath.js": "./aftermath.js?v=vanguard72",
-    "./gyro.js": "./gyro.js?v=vanguard72",
-    "./harbor-canvas.js": "./harbor-canvas.js?v=vanguard72",
-    "./harbor-layout.js": "./harbor-layout.js?v=vanguard72",
-    "./harbor-render.js": "./harbor-render.js?v=vanguard72",
-    "./infantry.js": "./infantry.js?v=vanguard72",
-    "./launch-canvas.js": "./launch-canvas.js?v=vanguard72",
-    "./launch-render.js": "./launch-render.js?v=vanguard72",
-    "./littoral.js": "./littoral.js?v=vanguard72",
-    "./mission.js": "./mission.js?v=vanguard72",
-    "./omaha-text.js": "./omaha-text.js?v=vanguard72",
-    "./physics.js": "./physics.js?v=vanguard72",
-    "./strand-canvas.js": "./strand-canvas.js?v=vanguard72",
-    "./strand-render.js": "./strand-render.js?v=vanguard72"
+    "./campaign.js": "./campaign.js?v=vanguard73",
+    "./carried-prop.js": "./carried-prop.js?v=vanguard73",
+    "./crossing-audio.js": "./crossing-audio.js?v=vanguard73",
+    "./crossing.js": "./crossing.js?v=vanguard73",
+    "./flotation.js": "./flotation.js?v=vanguard73",
+    "./garrison.js": "./garrison.js?v=vanguard73",
+    "./aftermath.js": "./aftermath.js?v=vanguard73",
+    "./gyro.js": "./gyro.js?v=vanguard73",
+    "./harbor-canvas.js": "./harbor-canvas.js?v=vanguard73",
+    "./harbor-layout.js": "./harbor-layout.js?v=vanguard73",
+    "./harbor-render.js": "./harbor-render.js?v=vanguard73",
+    "./infantry.js": "./infantry.js?v=vanguard73",
+    "./launch-canvas.js": "./launch-canvas.js?v=vanguard73",
+    "./launch-render.js": "./launch-render.js?v=vanguard73",
+    "./littoral.js": "./littoral.js?v=vanguard73",
+    "./mission.js": "./mission.js?v=vanguard73",
+    "./field-radio.js": "./field-radio.js?v=vanguard73",
+    "./omaha-text.js": "./omaha-text.js?v=vanguard73",
+    "./physics.js": "./physics.js?v=vanguard73",
+    "./strand-canvas.js": "./strand-canvas.js?v=vanguard73",
+    "./strand-render.js": "./strand-render.js?v=vanguard73"
   }
 }
 </script>
@@ -315,37 +324,38 @@
     import('./tripo-models.js').catch(()=>{});
   }
 </script>
-<link rel="modulepreload" href="./campaign.js?v=vanguard72">
-<link rel="modulepreload" href="./opening.js?v=vanguard72">
-<link rel="modulepreload" href="./mission.js?v=vanguard72">
-<link rel="modulepreload" href="./beach-fallback.js?v=vanguard72">
-<link rel="modulepreload" href="./swell.js?v=vanguard72">
-<link rel="modulepreload" href="./kits.js?v=vanguard72">
-<link rel="modulepreload" href="./beach-props.js?v=vanguard72">
-<link rel="modulepreload" href="./footing.js?v=vanguard72">
-<link rel="modulepreload" href="./harbor-canvas.js?v=vanguard72">
-<link rel="modulepreload" href="./strand-canvas.js?v=vanguard72">
-<link rel="modulepreload" href="./launch-canvas.js?v=vanguard72">
-<link rel="modulepreload" href="./airspace.js?v=vanguard72">
-<link rel="modulepreload" href="./aftermath.js?v=vanguard72">
-<link rel="modulepreload" href="./footpaths.js?v=vanguard72">
-<link rel="modulepreload" href="./terrain.js?v=vanguard72">
-<link rel="modulepreload" href="./littoral.js?v=vanguard72">
-<link rel="modulepreload" href="./armory.js?v=vanguard72">
-<link rel="modulepreload" href="./battlefield.js?v=vanguard72">
-<link rel="modulepreload" href="./convoy.js?v=vanguard72">
-<link rel="modulepreload" href="./crossing-audio.js?v=vanguard72">
-<link rel="modulepreload" href="./crossing.js?v=vanguard72">
-<link rel="modulepreload" href="./feedback.js?v=vanguard72">
-<link rel="modulepreload" href="./garrison.js?v=vanguard72">
-<link rel="modulepreload" href="./gyro.js?v=vanguard72">
-<link rel="modulepreload" href="./harbor-layout.js?v=vanguard72">
-<link rel="modulepreload" href="./omaha-text.js?v=vanguard72">
-<link rel="modulepreload" href="./skirmish.js?v=vanguard72">
-<link rel="modulepreload" href="./sprint.js?v=vanguard72">
-<link rel="modulepreload" href="./strand-beats.js?v=vanguard72">
-<link rel="modulepreload" href="./touch-layout.js?v=vanguard72">
-<script type="module" src="./campaign.js?v=vanguard72"></script>
+<link rel="modulepreload" href="./campaign.js?v=vanguard73">
+<link rel="modulepreload" href="./opening.js?v=vanguard73">
+<link rel="modulepreload" href="./mission.js?v=vanguard73">
+<link rel="modulepreload" href="./beach-fallback.js?v=vanguard73">
+<link rel="modulepreload" href="./swell.js?v=vanguard73">
+<link rel="modulepreload" href="./kits.js?v=vanguard73">
+<link rel="modulepreload" href="./beach-props.js?v=vanguard73">
+<link rel="modulepreload" href="./footing.js?v=vanguard73">
+<link rel="modulepreload" href="./harbor-canvas.js?v=vanguard73">
+<link rel="modulepreload" href="./strand-canvas.js?v=vanguard73">
+<link rel="modulepreload" href="./launch-canvas.js?v=vanguard73">
+<link rel="modulepreload" href="./airspace.js?v=vanguard73">
+<link rel="modulepreload" href="./aftermath.js?v=vanguard73">
+<link rel="modulepreload" href="./footpaths.js?v=vanguard73">
+<link rel="modulepreload" href="./terrain.js?v=vanguard73">
+<link rel="modulepreload" href="./littoral.js?v=vanguard73">
+<link rel="modulepreload" href="./armory.js?v=vanguard73">
+<link rel="modulepreload" href="./battlefield.js?v=vanguard73">
+<link rel="modulepreload" href="./convoy.js?v=vanguard73">
+<link rel="modulepreload" href="./crossing-audio.js?v=vanguard73">
+<link rel="modulepreload" href="./crossing.js?v=vanguard73">
+<link rel="modulepreload" href="./feedback.js?v=vanguard73">
+<link rel="modulepreload" href="./garrison.js?v=vanguard73">
+<link rel="modulepreload" href="./gyro.js?v=vanguard73">
+<link rel="modulepreload" href="./harbor-layout.js?v=vanguard73">
+<link rel="modulepreload" href="./field-radio.js?v=vanguard73">
+<link rel="modulepreload" href="./omaha-text.js?v=vanguard73">
+<link rel="modulepreload" href="./skirmish.js?v=vanguard73">
+<link rel="modulepreload" href="./sprint.js?v=vanguard73">
+<link rel="modulepreload" href="./strand-beats.js?v=vanguard73">
+<link rel="modulepreload" href="./touch-layout.js?v=vanguard73">
+<script type="module" src="./campaign.js?v=vanguard73"></script>
 <script defer src="./cover-fx.js?v=coast56"></script>
 <noscript><style>#skeleton{display:none}#home>*{animation:none!important;opacity:1!important}</style></noscript>
 </body>

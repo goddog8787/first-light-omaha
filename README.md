@@ -12,15 +12,21 @@ Hold Shift or the on-screen Brace button to steady the camera while approaching 
 - Follow the tide marker to the wreck, repel the shore guard and cross the seawall. Signal the engineers at the wire, then take the flag on the ridge.
 - Follow the marker down the wooden ramp. The story continues at the pier.
 
+## Two short, one long
+
+Cole teaches the recognition signal on the way in. The last supply boat carries the medics the wounded need. Returning Ellis’s light changes the radio exchange and the field phone at roll call. Skipping the crossing still gives you a flare. Only an actual reply earns the signal star.
+
+Reed is a rifleman who fires in the current battle. His later calls and the final roll depend on what happens to that same soldier. Open **Radio log** while paused or after the campaign to review the exchange. Callsigns and the log stay on your device. Restarting clears the log. The drill, quick assault and classic navigation campaign keep their original rules.
+
 ## Hold the pier
 
 Answer the lead boat once from the radio. Ellis guides the boats while you cover the west beach, the eastern hut and then both flanks. When a group goes down quickly, the next attackers close the gap. Call for covering fire with T or the Cover button. The report breaks down each wave by time and kills. Campaign stars reward the opening signal, a personal kill in every wave and no regroups.
 
-[Play the pier drill](https://goddog8787.github.io/first-light-omaha/?v=72&mode=pier) from the campaign button or select **Play the pier** after victory. This starts at the pier and keeps its own records. Earn one star per wave with a personal kill.
+[Play the pier drill](https://goddog8787.github.io/first-light-omaha/?v=73&mode=pier) from the campaign button or select **Play the pier** after victory. This starts at the pier and keeps its own records. Earn one star per wave with a personal kill.
 
 ## Classic navigation
 
-[Play the original signal missions](https://goddog8787.github.io/first-light-omaha/?v=72&classic=1) to use the following route.
+[Play the original signal missions](https://goddog8787.github.io/first-light-omaha/?v=73&classic=1) to use the following route.
 
 1. The dispatch boat needs a channel. Answer its lamp, clear the quay and light the two offshore buoys in order.
 2. The cable crew needs a working shore line. Get the reel from the end of the pier, carry it back and reconnect the signal post.

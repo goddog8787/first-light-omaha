@@ -477,6 +477,15 @@ export const getText=(lang,key,params={})=>((lang==='zh'?zh[key]:null)??en[key]?
 
 // The original navigation story remains available via ?classic=1.
 const defenseText={
+  radioLabel:['Radio log','通聯紀錄'],
+  radioTitle:['Two short, one long','兩短一長'],
+  radioUnit:['29TH DIV.  /  DOG GREEN','第 29 師  /  狗綠灘頭'],
+  reedName:['Reed','里德'],
+  reliefBoat:['Aid boat','醫療補給艇'],
+  medicsObjective:['Cover the medics on both flanks','掩護醫護兵，守住兩翼'],
+  medicsLanded:['Medics ashore','醫護兵已上岸'],
+  rollNow:['Field phone · Roll call','野戰電話 · 正在點名'],
+  onward:['Ellis tears a grid reference from the message pad. Beyond the hedgerows, the radar station is still transmitting.','艾利斯撕下電報紙，把座標塞進你手裡。樹籬另一頭，雷達站還在發報。'],
   drillTag:["PIER DEFENCE  /  PRACTICE","碼頭防守  /  練習"],
   repeatPier:["Retry drill","再次練習"],
   drillStart:["Watch the west beach · {n}s","注意西側灘頭 · {n} 秒後接戰"],

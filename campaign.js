@@ -12,6 +12,7 @@ import {createMission,requestCover,canOrder,step,threatSources,walkingSurface,le
 import {defenders,squadAdvance} from './garrison.js';
 import {bunkers,bunkerStart} from './battlefield.js';
 import {sectorOrder,pier,wire,structures} from './harbor-layout.js';
+import {campaignRadio} from './field-radio.js';
 import {getText,speechMeta,defenseLine} from './omaha-text.js';
 import {createCanvas} from './beach-fallback.js';
 import {createGyro} from './gyro.js';
@@ -51,6 +52,7 @@ let before=0,noticeUntil=0,openingBeat=-1,statsAt=0,heartbeatAt=0,lookDrag=null,
 let aimed=false,mouseAim=false,firePress=false,jumpPress=false,reloadPress=false,flarePress=false,fragPress=false,barragePress=false,crouched=false,pendingPhoto=false;
 let wasAimed=false,wasBreath=false,feedRows=[],tripoLab=null,tripoPromise=null,lastSummary=null;
 let audio=null,noise=null,lastGyro='',soundscape=null;
+let radio=null;
 let pendingSpeech=null,activePriority=0,toastUntil=0,cardUntil=0,lastCardPhase='',shownBoatCard=false;
 let playedBoatSoon=false,playedShermanNear=false,lastBreachSec=99,lastConvoyIndex=0,lastCableTick=0,lastLampPulse=false;
 let landingAlignUntil=0,lastCameraYaw=0,liveFps=0,prevRenderAt=0;
@@ -180,14 +182,15 @@ function refreshOrders(){
   }));
   ui.currentOrder.textContent=state.drillStart?t('drillBrief'):ui.objective.textContent;
   if(ui.commsHistory){
-    const log=state.commsLog?.slice(-4)??[];
+    const log=radio?radio.log.slice(-4):state.commsLog?.slice(-4)??[];
     if(!log.length){
       const li=document.createElement('li');li.textContent=t('noCommsYet');
       ui.commsHistory.replaceChildren(li);
     }else{
       ui.commsHistory.replaceChildren(...log.map(entry=>{
         const li=document.createElement('li'),b=document.createElement('b');
-        b.textContent=t(entry.speaker);li.append(b,entry.line);return li;
+        const msg=radio?radio.text(entry,options.language,t):{speaker:t(entry.speaker),line:entry.line};
+        b.textContent=msg.speaker;li.append(b,msg.line);return li;
       }));
     }
   }
@@ -196,6 +199,7 @@ function refreshOrders(){
 function updateSettings(){
   loadout.render();
   document.documentElement.lang=options.language==='zh'?'zh-Hant':'en';
+  if(radio?.current&&ui.spoken.dataset.live==='true')paintMessage(radio.current);
   document.title=options.language==='zh'?'奧馬哈：天光初現':'FIRST LIGHT | Omaha, 1944';
   for(const [el,key,label] of words){
     const value=t(key);if(el.dataset.t)el.textContent=value===key?label:value;
@@ -469,6 +473,15 @@ function begin(userGesture,assault=false){
     startPierDrill(state);
     state.physicalY=walkingSurface(state.x,state.z);
   }
+  radio=null;
+  if(!assault&&!drillSession&&!classicHarbor){
+    let name;
+    try{name=localStorage.getItem('fl_callsign');}catch{}
+    radio=campaignRadio(name);
+  }
+  ui.pauseRadio.hidden=ui.resultRadio.hidden=!radio;
+  ui.mateName.hidden=true;
+  delete ui.spoken.dataset.role;
   before=performance.now();openingBeat=-1;statsAt=0;
   const mission=state;
   ui.viewport.dataset.physics='loading';
@@ -496,7 +509,7 @@ function begin(userGesture,assault=false){
   }else useCanvas();
   updateHud();
   if(assault)showToast(state.phase==='boat'?'assaultSurfAct':'assaultWave','gold',2.0,{w:1});
-  else if(!drillSession)introBeat();
+  else if(!drillSession){introBeat();if(radio)readRadio();}
   if(!mobile&&userGesture)requestLock();
   if(!reuse)requestAnimationFrame(()=>{if(mode==='play')enableGpu();});
 }
@@ -513,7 +526,7 @@ function resume(){
 }
 function menu(){
   if(ui.paused.open)ui.paused.close();if(ui.result.open)ui.result.close();
-  resetInput();state?.physics?.dispose();state=null;renderer?.dispose();renderer=null;
+  resetInput();state?.physics?.dispose();state=null;radio=null;renderer?.dispose();renderer=null;
   delete ui.app.dataset.cinema;fovKick=sprintFov=0;
   wasAimed=wasBreath=crouched=false;fragPress=barragePress=false;feedRows=[];renderKillFeed();
   delete ui.hud.dataset.scope;delete ui.hud.dataset.breath;
@@ -598,8 +611,9 @@ function finish(){
   ui.resultTitle.textContent=t(state.expired?'lateTitle':'harborTitle');
   ui.result.querySelector('.eyebrow').textContent=t(state.expired?'lateTag':drill?'drillTag':'endTag');
   ui.endingText.textContent=t(state.expired?'lateStory':state.leadReplied?'lampEnding':'harborEnding',{n:state.delivered});
+  if(radio&&!state.expired)ui.endingText.textContent=radio.ending(state,options.language);
   if(drill&&!state.expired)ui.endingText.textContent=t('drillLine',{k:state.playerKills,a:state.allyKills});
-  const awards=drill?state.convoy.log.map((w,i)=>['drillAward',w.kills>0,{n:i+1}]):[['earlyStar',state.leadReplied],['beamStar',state.convoy?.clean===3],['cleanStar',state.regroups===0]];
+  const awards=drill?state.convoy.log.map((w,i)=>['drillAward',w.kills>0,{n:i+1}]):[['earlyStar',radio?radio.answered:state.leadReplied],['beamStar',state.convoy?.clean===3],['cleanStar',state.regroups===0]];
   ui.honours.hidden=ui.record.hidden=ui.gradeRow.hidden=ui.combatStats.hidden=state.expired;
   let gradeLabel='gradeC',earned=0;
   if(!state.expired){
@@ -624,7 +638,7 @@ function finish(){
     if(!state.expired){
       ui.c1Eyebrow.textContent=t('chapterOneEyebrow');
       ui.c1Title.textContent=t('chapterOneTitle');
-      ui.c1Body.textContent=t('chapterOneBody');
+      ui.c1Body.textContent=t(radio?'onward':'chapterOneBody');
     }
   }
   lastSummary={skirmish:false,drill,kills:state.playerKills,expired:state.expired,veteran:state.veteran,time:time(elapsedSec),shots:state.shots,regroups:state.regroups,headshots:state.headshots??0,acc:accStr,bunkers:(state.bunkersCleared??0)+' / '+bunkers.length,barrages:state.barragesCalled??0,grade:t(gradeLabel),stars:earned};
@@ -635,10 +649,57 @@ function finish(){
   wash(.11,.84,370);show(ui.result);
   // Chrome focuses the first action in a modal. Start on the report
   // heading even on screens too short to fit every detail at once.
+  ui.replay.focus({preventScroll:true});
   ui.result.scrollTop=0;
 }
+function paintMessage(entry){
+  const {speaker,line}=radio.text(entry,options.language,t);
+  ui.spokenTag.textContent=speaker;
+  ui.spokenLine.textContent=line;
+  ui.spoken.dataset.channel=entry.channel;
+  ui.spoken.dataset.role=entry.role??'';
+}
+function readRadio(){
+  const entry=radio.next(state);
+  if(entry){
+    paintMessage(entry);
+    ui.spoken.dataset.live='true';ui.spoken.hidden=false;
+    if(options.sound&&entry.channel!=='log')soundscape?.radioClick(entry.channel==='ellis');
+  }else if(state.time>=radio.until&&!ui.spoken.hidden){
+    ui.spoken.dataset.live='false';ui.spoken.hidden=true;
+  }
+}
+function showLog(back){
+  if(!radio)return;
+  ui.radioStamp.textContent=t('radioUnit')+'   /   '+radio.call(options.language);
+  const rows=document.createDocumentFragment();
+  let group;
+  for(const entry of radio.log){
+    const msg=radio.text(entry,options.language,t);
+    const phase=entry.phase==='done'?'won':entry.phase;
+    if(phase!==group){
+      group=phase;
+      const heading=document.createElement('li');
+      heading.className='radioStage';heading.textContent=t(group+'Act');
+      rows.append(heading);
+    }
+    const item=document.createElement('li');
+    item.dataset.channel=entry.channel;
+    item.dataset.role=entry.role??'';
+    const stamp=document.createElement('time'),speaker=document.createElement('b'),line=document.createElement('span');
+    stamp.textContent=time(entry.time);
+    speaker.textContent=msg.speaker;line.textContent=msg.line;
+    item.append(stamp,speaker,line);rows.append(item);
+  }
+  ui.radioRows.replaceChildren(rows);
+  show(ui.transcript,back);
+  ui.radioRows.scrollTop=back===ui.paused?ui.radioRows.scrollHeight:0;
+}
+ui.pauseRadio.addEventListener('click',()=>showLog(ui.paused));
+ui.resultRadio.addEventListener('click',()=>showLog(ui.result));
 function speak(key,seconds=2.8,extra={}){
   if(state?.skirmish)return;
+  if(radio){radio.say(state,key,seconds,key==='resupply'?{touch:mobile}:extra);return;}
   const {speakerKey,channel,priority}=speechMeta(key);
   if(ui.spoken.dataset.live==='true'&&state.time<noticeUntil-.4&&priority<activePriority){
     if(!pendingSpeech||priority>=speechMeta(pendingSpeech.key).priority)pendingSpeech={key,seconds,extra};
@@ -667,6 +728,7 @@ function showToast(key,tone='gold',seconds=1.8,params={}){
   toastUntil=state.time+seconds;
 }
 function introBeat(){
+  if(radio){radio.approach(state);return;}
   const next=state.time<4?0:state.time<8.6?1:state.time<15?2:3;
   if(next===openingBeat)return;
   openingBeat=next;
@@ -890,6 +952,7 @@ ui.pierAgain.addEventListener('click',event=>launch(event,true,false,!drillSessi
 ui.skipBoat?.addEventListener('click',e=>{
   e.stopPropagation();
   if(!state||mode!=='play'||!skipCrossing(state))return;
+  if(radio){speak('landing');}
   state.physics?.regroup(state);
   camera.yaw=0;camera.pitch=-.02;camera.roll=0;camera.deckPitch=0;
   ui.app.dataset.cinema='false';
@@ -1145,6 +1208,10 @@ function updateHud(){
     ui.tracking.textContent=p?t(p.label)+' · '+t('distance',{n:Math.ceil(Math.hypot(s.x-p.x,s.z-p.z))}):
       phase==='boat'?time(Math.ceil(crossingRemaining(s.time))):t('victoryProgress');
   }
+  if(radio&&phase==='won'&&!s.expired){
+    ui.objective.textContent=t('medicsLanded');
+    ui.tracking.textContent=t('rollNow');
+  }
   const inside=!s.skirmish&&onObjective(s);
   ui.actionPrompt.hidden=!inside||!!s.recover;
   if(inside)ui.actionText.textContent=t(phase==='gate'?'turnWinch':'autoCapture',
@@ -1264,10 +1331,10 @@ function updateHud(){
       const next=c.entries.find(([i,at])=>s.time<c.start+at);
       const fighting=c.entries.some(([i,at])=>s.time>=c.start+at&&!Number.isFinite(s.defeated[i]));
       const clear=c.clearAt!=null;
-      const label=s.time<c.start?'drillStart':clear?'pierHeld':next&&!fighting?'nextContact':['defendWest','defendEast','defendBoth'][c.index];
+      const label=s.time<c.start?'drillStart':clear?'pierHeld':next&&!fighting?'nextContact':['defendWest','defendEast',radio?'medicsObjective':'defendBoth'][c.index];
       ui.act.textContent=t(s.drillStart?'drillWave':'waveTitle',{wave:c.index+1});
       ui.objective.textContent=t(label,{n:next?Math.ceil(c.start+next[1]-s.time):0});
-      ui.tracking.textContent=t(clear?'defenseSafe':'defenseStatus',{n:guardsLeft(s),boat:t(ship.name),pct:Math.floor(100*c.progress)});
+      ui.tracking.textContent=t(clear?'defenseSafe':'defenseStatus',{n:guardsLeft(s),boat:t(radio&&c.index===2?'reliefBoat':ship.name),pct:Math.floor(100*c.progress)});
       for(let i=0;i<3;i++){
         const el=ui.berths.children[i];
         el.classList.toggle('docked',i<c.index);
@@ -1370,7 +1437,7 @@ function coverHud(){
   if(canOrder(state)&&state.aim<.65){
     for(let i=state.coverFire.length-1;i>=0;i--){
       const f=state.coverFire[i],age=state.time-f.at;
-      if((!f.escort&&!state.convoy?.defense)||age<0||age>.96||state.losses[f.k])continue;
+      if((!f.escort&&!state.convoy?.defense&&f.k!==radio?.reed)||age<0||age>.96||state.losses[f.k])continue;
       const a=squadAdvance(state,Math.floor(f.k/seats),f.k%seats);
       if(!a||a.low>.45||Math.hypot(a.x-camera.x,a.z-camera.z)>(state.convoy?.defense?24:14))continue;
       const w=ui.viewport.clientWidth,h=ui.viewport.clientHeight;
@@ -1382,6 +1449,8 @@ function coverHud(){
       if(y<70||Math.hypot(m.x-w/2,y-h/2)<36)continue;
       mark.style.transform='translate3d('+Math.round(m.x-10)+'px,'+Math.round(y-7)+'px,0)';
       mark.style.opacity=String(Math.min(1,(.96-age)/.28));
+      ui.mateName.hidden=radio?.reed!==f.k;
+      if(!ui.mateName.hidden)ui.mateName.textContent=t('reedName');
       mark.hidden=false;
       return;
     }
@@ -1556,7 +1625,8 @@ function frame(now){
   }else lastLampPulse=false;
 
   const undertow=state.time>=27.82&&state.time-dt<27.82;
-  if(!state.skirmish&&undertow&&state.phase==='wall'&&state.waypoint===0&&state.time>noticeUntil)speak(state.leadReplied?'ellisCall':'checkLine',2.9);
+  if(!radio&&!state.skirmish&&undertow&&state.phase==='wall'&&state.waypoint===0&&state.time>noticeUntil)speak(state.leadReplied?'ellisCall':'checkLine',2.9);
+  if(radio)radio.observe(state);
   let bunkerKillsThisFrame=0;
   for(const event of events){
     if(event==='complete'){updateHud();finish();return;}
@@ -1587,7 +1657,7 @@ function frame(now){
       if(cue&&options.sound)soundscape?.support(Math.sin(hitAngle(cue.origin,state.x,state.z,camera.yaw)),Math.hypot(cue.origin.x-state.x,cue.origin.z-state.z));
       continue;
     }
-    if(event==='allyKill'){pushKill('ally',t('kfAlly'));if(!state.skirmish&&state.time-(state.lastKillCall??-10)>9){state.lastKillCall=state.time;speak(event,1.8);}continue;}
+    if(event==='allyKill'){pushKill('ally',t('kfAlly'));if(!radio&&!state.skirmish&&state.time-(state.lastKillCall??-10)>9){state.lastKillCall=state.time;speak(event,1.8);}continue;}
     if(event==='enemyFire'||event==='squadUnderFire'||event==='bunkerFire'||event==='bunkerEcho'){
       const mg=event==='bunkerFire'||event==='bunkerEcho';
       const cue=state.projectiles.findLast(p=>mg?p.burst:!p.burst&&(p.casualty>=0)===(event==='squadUnderFire'));
@@ -1715,7 +1785,7 @@ function frame(now){
     }
     if(event==='lightUp'){if(options.sound)soundscape?.flareLaunch();}
     if(event==='resupply'){statsAt=0;showToast('tankSaved','gold',2.2);}
-    if(options.sound)soundscape?.signal(event);
+    if(options.sound)soundscape?.signal(event==='harborSafe'&&radio?.answered?'rollCallPhone':event);
     if(event==='gateTaken')wash(.41,.88,290);
     if(event==='landing'){
       wash(.24,.79,490);statsAt=0;
@@ -1727,7 +1797,7 @@ function frame(now){
       showToast('earlyStar','gold',4.2);
       haptic([22,55,22]);
     }
-    if(event==='pierHeld'){statsAt=0;continue;}
+    if(event==='pierHeld'){statsAt=0;if(radio)speak(event,2.15);continue;}
     if(event==='boatSecured'){
       statsAt=0;
       showToast('berthed','gold',3);
@@ -1755,7 +1825,8 @@ function frame(now){
     showToast('assaultCleared','gold',2.4,{w:cleared});
     statsAt=0;
   }
-  if(state.time>noticeUntil&&ui.spoken.dataset.live==='true'){
+  if(radio)readRadio();
+  else if(state.time>noticeUntil&&ui.spoken.dataset.live==='true'){
     if(pendingSpeech){
       const next=pendingSpeech;pendingSpeech=null;activePriority=0;
       speak(next.key,next.seconds,next.extra);

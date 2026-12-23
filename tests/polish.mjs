@@ -144,6 +144,7 @@ function aimAt(s,id,head){
   audio.countdownTick(2);
   audio.signal('leadReply');
   audio.signal('harborSafe');
+  audio.signal('rollCallPhone');
   audio.fragThrow();
   audio.fragBounce(.2,8);
   audio.fragBoom(-.3,12,false);

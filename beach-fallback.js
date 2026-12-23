@@ -156,7 +156,19 @@ export function createCanvas(container){
       const boat=vessel(state,i),mark='#'+passages[i].color.toString(16);
       item(boat.x,.62,boat.z,3.7,1.3,8.5,'#596764');
       item(boat.x-.7,1.8,boat.z-2,.1,3,.1,'#625440');
-      item(boat.x-1.1,2.9,boat.z-2,.95,.55,.1,mark);
+      if(i===2&&!state.classicHarbor&&!state.drillStart){
+        // Draw the stripes and cloth as one depth-sorted item. Separate
+        // boxes can sort behind the flag when seen obliquely from the pier.
+        const fabric=(left,right,h)=>[
+          to(boat.x-left,2.7+h,boat.z-2),to(boat.x-right,2.7+h,boat.z-2),
+          to(boat.x-right,2.7-h,boat.z-2),to(boat.x-left,2.7-h,boat.z-2)
+        ];
+        const cloth=fabric(.7,3.1,.55);
+        if(cloth.every(Boolean))draw.push({d:cloth[0].depth,paint(){
+          shape(cloth,'#edc274');
+          for(const [a,b] of [[.89,1.24],[1.43,1.79],[1.98,2.91]])shape(fabric(a,b,.18),'#162934');
+        }});
+      }else item(boat.x-1.1,2.9,boat.z-2,.95,.55,.1,mark);
       if(i===state.convoy.index){const l=activeLamp(state.convoy);item(21.85,2.55,l.lightZ,.23,1.8,.23,'#'+l.color.toString(16));}
     }
     draw.sort((a,b)=>b.d-a.d);

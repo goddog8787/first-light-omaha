@@ -74,7 +74,14 @@ function patrol(s,i,t){
 }
 const delta=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
 const cap=(v,m)=>Math.min(m,Math.max(-m,v));
-const sector=(s,i)=>Math.atan2(-lane(s,i).home.x,-14-lane(s,i).home.z);
+const sector=(s,i)=>{
+  if(s.convoy?.defense&&i>=18&&i<24){
+    // Face the point being assaulted, without knowing where the player went.
+    const p=approaches[i-18].start;
+    return Math.atan2(20-p.x,6-p.z);
+  }
+  return Math.atan2(-lane(s,i).home.x,-14-lane(s,i).home.z);
+};
 
 // Shot changes are simulated once, never on a HUD or renderer read.
 function watch(i,t){

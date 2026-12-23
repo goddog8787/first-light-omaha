@@ -5,7 +5,7 @@ import {armory} from './armory.js';
 import {primeOpening} from './opening.js';
 import {sceneBeats} from './strand-beats.js';
 import {enableLayoutEditor} from './touch-layout.js';
-import {guardsLeft,vessel,passages,activeLamp} from './convoy.js';
+import {guardsLeft,vessel,passages,activeLamp,startPierDrill} from './convoy.js';
 import {fleet,seats,passengerEye,lampPulse,crossingRate,crossingRemaining} from './crossing.js';
 import {crossingAudio} from './crossing-audio.js';
 import {createMission,requestCover,canOrder,step,threatSources,walkingSurface,leadLaunch,objective,onObjective,clearPath,shoreCount,ridgeCount,shoreGoal,ridgeGoal,hitAngle,hitLife,project,spreadCone} from './mission.js';
@@ -35,6 +35,8 @@ if(new URLSearchParams(location.search).get('quality')==='ultra')options.quality
 const words=[...document.querySelectorAll('[data-t],[data-t-aria]')].map(el=>[el,el.dataset.t??el.dataset.tAria,el.dataset.t?el.textContent:el.getAttribute('aria-label')]);
 const english=new Map(words.map(([,key,label])=>[key,label]));
 const classicHarbor=new URLSearchParams(location.search).get('classic')==='1';
+const directPier=!classicHarbor&&new URLSearchParams(location.search).get('mode')==='pier';
+const elapsed=s=>Math.max(0,s.time-(s.skirmish?(s.assaultStart??26):(s.drillStart??0)));
 const t=(key,params)=>(classicHarbor?null:defenseLine(options.language,key,params))??
   (options.language==='en'&&english.has(key)?english.get(key):getText(options.language,key,params));
 const loadout=armory(ui,()=>options.language,show);
@@ -170,13 +172,13 @@ function navigationTarget(s){
 function refreshOrders(){
   if(!state)return;
   const stage=phases.indexOf(state.phase);
-  ui.missionStamp.textContent=time(state.time)+'   /   '+t(state.veteran?'expert':'regular')+'   /   '+t(options.night?'clearNight':'clearDay');
+  ui.missionStamp.textContent=time(elapsed(state))+'   /   '+t(state.veteran?'expert':'regular')+'   /   '+t(options.night?'clearNight':'clearDay');
   ui.chapters.replaceChildren(...phases.map((phase,i)=>{
     const li=document.createElement('li');li.textContent=t(phase+'Act');
     li.className=stage<0||i<stage?'done':i===stage?'active':'';
     return li;
   }));
-  ui.currentOrder.textContent=ui.objective.textContent;
+  ui.currentOrder.textContent=state.drillStart?t('drillBrief'):ui.objective.textContent;
   if(ui.commsHistory){
     const log=state.commsLog?.slice(-4)??[];
     if(!log.length){
@@ -308,7 +310,7 @@ function turn(horizontal,vertical){
   const damp=1-(state?.kit?.id==='frost'?.68:.48)*(state?.aim??0);
   camera.yaw+=horizontal*damp;camera.pitch=clamp(camera.pitch-vertical*damp,-1.16,1.12);
 }
-let assaultSession=false,lastPipCap=0,lastPipAmmo=-1,fovKick=0,sprintFov=0;
+let drillSession=false,assaultSession=false,lastPipCap=0,lastPipAmmo=-1,fovKick=0,sprintFov=0;
 function moveLook(dx,dy){
   let gain=(mobile?.0038:.0022)*options.sensitivity/100;
   if(mobile&&state&&state.phase!=='boat'){
@@ -350,9 +352,10 @@ for(const dialog of document.querySelectorAll('dialog')){
     if(dialog!==ui.result)close(dialog);
   });
 }
-function launch(event,replay=false,assault=assaultSession){
+function launch(event,replay=false,assault=assaultSession,drill=replay?drillSession:directPier){
   if(pending)return;
   assaultSession=Boolean(assault);
+  drillSession=Boolean(drill&&!assault&&!classicHarbor);
   if(!replay)mobile=event?.pointerType==='touch'||(event?.pointerType!=='mouse'&&coarse);
   readyAudio();if(mobile&&options.gyro==='on')gyro.enable({gesture:true});
   if(mobile&&!orientation.matches){
@@ -455,17 +458,24 @@ function begin(userGesture,assault=false){
   if(ui.barrage)ui.barrage.hidden=true;
   ui.spoken.hidden=true;ui.spoken.dataset.live='false';ui.spokenTag.textContent='';ui.spokenLine.textContent='';
   // Start transfers before physics initialization, Canvas setup and the first WebGL frame.
-  if(!gpuDisabled)warmAssets(true);
+  // A replay keeps the live GPU scene, not the previous simulation.
+  // A lost context or a return to the menu still takes the cold path.
+  const reuse=renderer?.hardware&&!gpuDisabled;
+  if(!reuse&&!gpuDisabled)warmAssets(true);
   const selected=loadout.select();
   gesture=userGesture;state=createMission(options.veteran,selected.id);state.skin=selected.skin;state.classicHarbor=classicHarbor;
   if(assault)configureAssault(state,true);
+  else if(drillSession){
+    startPierDrill(state);
+    state.physicalY=walkingSurface(state.x,state.z);
+  }
   before=performance.now();openingBeat=-1;statsAt=0;
   const mission=state;
   ui.viewport.dataset.physics='loading';
   import('./physics.js').then(m=>m.createPhysics()).then(physics=>{
     if(state!==mission){physics.dispose();return;}
     mission.physics=physics;
-    if(mission.skirmish&&mission.phase!=='boat')physics.regroup(mission);
+    if((mission.skirmish||mission.drillStart)&&mission.phase!=='boat')physics.regroup(mission);
     ui.viewport.dataset.physics='rapier';
   }).catch(()=>{if(state===mission)ui.viewport.dataset.physics='fallback';});
   if(state.phase==='boat'){
@@ -473,16 +483,22 @@ function begin(userGesture,assault=false){
     Object.assign(camera,{x:eye.x,y:eye.y,z:eye.z,yaw:assault?.05:-.10,fov:63,pitch:assault?-.03:-.050,roll:eye.roll,deckPitch:eye.pitch});
     ui.app.dataset.cinema=String(!options.motion);
   }else{
-    Object.assign(camera,{x:state.x,y:walkingSurface(state.x,state.z)+1.66,z:state.z,yaw:0,fov:63,pitch:-.02,roll:0,deckPitch:0});
+    Object.assign(camera,{x:state.x,y:walkingSurface(state.x,state.z)+1.66,z:state.z,yaw:drillSession?-1.52:0,fov:63,pitch:drillSession?-.135:-.02,roll:0,deckPitch:0});
     ui.app.dataset.cinema='false';
   }
   lastCameraYaw=camera.yaw;
   soundscape?.reset();
-  resetInput();setMode('play');useCanvas();updateHud();
+  resetInput();setMode('play');
+  if(reuse){
+    state.night=options.night;state.reducedMotion=options.motion;camera.quiet=options.motion;
+    renderer.resize(options.quality);
+    renderer.render(camera,state);
+  }else useCanvas();
+  updateHud();
   if(assault)showToast(state.phase==='boat'?'assaultSurfAct':'assaultWave','gold',2.0,{w:1});
-  else introBeat();
+  else if(!drillSession)introBeat();
   if(!mobile&&userGesture)requestLock();
-  requestAnimationFrame(()=>{if(mode==='play')enableGpu();});
+  if(!reuse)requestAnimationFrame(()=>{if(mode==='play')enableGpu();});
 }
 function pause(){
   if(mode!=='play')return;
@@ -523,7 +539,27 @@ function finish(){
   if(ui.cardStatus)ui.cardStatus.hidden=true;
   resetInput();setMode('done');if(document.pointerLockElement)document.exitPointerLock();
   delete ui.app.dataset.cinema;
-  const elapsedSec=state.skirmish?Math.max(0,state.time-(state.assaultStart??26)):state.time;
+  const drill=!!state.drillStart;
+  const report=!!state.convoy?.defense&&!state.expired;
+  ui.result.dataset.defense=String(report);
+  ui.pierReport.hidden=ui.pierAgain.hidden=!report;
+  ui.pierAgain.textContent=t(drill?'fullReplay':'drillReplay');
+  ui.replay.textContent=t(drill?'repeatPier':'replay');
+  ui.resultBunkers.nextElementSibling.textContent=t(drill?'drillKills':'bunkersLabel');
+  if(report){
+    ui.waveRows.replaceChildren(...state.convoy.log.map((wave,i)=>{
+      const row=document.createElement('tr');
+      const columns=['0'+(i+1)+'  '+t(['westAssault','eastAssault','bothAssault'][i]),
+        wave.kills,wave.support,wave.seconds.toFixed(1)+' s'];
+      columns.forEach((value,j)=>{
+        const cell=document.createElement(j?'td':'th');
+        if(!j)cell.scope='row';
+        cell.textContent=value;row.append(cell);
+      });
+      return row;
+    }));
+  }
+  const elapsedSec=elapsed(state);
   const accStr=state.shots?Math.round(((state.playerHits??0)/state.shots)*100)+'%':'—';
   ui.resultTime.textContent=time(elapsedSec);
   ui.resultShots.textContent=String(state.shots);
@@ -558,16 +594,17 @@ function finish(){
     wash(.11,.84,370);show(ui.result);
     return;
   }
-  ui.resultSupport.textContent=t('supportStats',{shots:state.allyShots,n:state.allyKills})+' · '+t('lossReport',{n:state.lost+5});
+  ui.resultSupport.textContent=drill?t('drillTask'):t('supportStats',{shots:state.allyShots,n:state.allyKills})+' · '+t('lossReport',{n:state.lost+5});
   ui.resultTitle.textContent=t(state.expired?'lateTitle':'harborTitle');
-  ui.result.querySelector('.eyebrow').textContent=t(state.expired?'lateTag':'endTag');
+  ui.result.querySelector('.eyebrow').textContent=t(state.expired?'lateTag':drill?'drillTag':'endTag');
   ui.endingText.textContent=t(state.expired?'lateStory':state.leadReplied?'lampEnding':'harborEnding',{n:state.delivered});
-  const awards=[['earlyStar',state.leadReplied],['beamStar',state.convoy?.clean===3],['cleanStar',state.regroups===0]];
+  if(drill&&!state.expired)ui.endingText.textContent=t('drillLine',{k:state.playerKills,a:state.allyKills});
+  const awards=drill?state.convoy.log.map((w,i)=>['drillAward',w.kills>0,{n:i+1}]):[['earlyStar',state.leadReplied],['beamStar',state.convoy?.clean===3],['cleanStar',state.regroups===0]];
   ui.honours.hidden=ui.record.hidden=ui.gradeRow.hidden=ui.combatStats.hidden=state.expired;
   let gradeLabel='gradeC',earned=0;
   if(!state.expired){
-    const slot=(classicHarbor?'first-light-best-':'first-light-defense-best-')+(state.veteran?'veteran':'regular');
-    let best=state.time;
+    const slot=(drill?'first-light-pier-drill-best-':classicHarbor?'first-light-best-':'first-light-defense-best-')+(state.veteran?'veteran':'regular');
+    let best=elapsedSec;
     try{
       const last=Number(localStorage.getItem(slot));
       if(last>0&&last<best)best=last;
@@ -576,26 +613,29 @@ function finish(){
     ui.record.textContent=t(state.veteran?'expert':'regular')+' · '+t('personalBest',{time:time(best)});
     earned=awards.filter(([,ok])=>ok).length;
     const bunkersCount=state.bunkersCleared??0;
-    gradeLabel=earned===3&&state.regroups===0&&bunkersCount>=2?'gradeS':earned>=2?'gradeA':earned>=1?'gradeB':'gradeC';
+    gradeLabel=earned===3&&state.regroups===0&&(drill||bunkersCount>=2)?'gradeS':earned>=2?'gradeA':earned>=1?'gradeB':'gradeC';
     ui.gradeValue.textContent=t(gradeLabel);
     ui.resultHeadshots.textContent=String(state.headshots??0);
     ui.resultAccuracy.textContent=accStr;
-    ui.resultBunkers.textContent=bunkersCount+' / '+bunkers.length;
+    ui.resultBunkers.textContent=drill?String(state.playerKills):bunkersCount+' / '+bunkers.length;
   }
   if(ui.chapterOneTeaser){
-    ui.chapterOneTeaser.hidden=state.expired;
+    ui.chapterOneTeaser.hidden=state.expired||drill;
     if(!state.expired){
       ui.c1Eyebrow.textContent=t('chapterOneEyebrow');
       ui.c1Title.textContent=t('chapterOneTitle');
       ui.c1Body.textContent=t('chapterOneBody');
     }
   }
-  lastSummary={skirmish:false,expired:state.expired,veteran:state.veteran,time:time(elapsedSec),shots:state.shots,regroups:state.regroups,headshots:state.headshots??0,acc:accStr,bunkers:(state.bunkersCleared??0)+' / '+bunkers.length,barrages:state.barragesCalled??0,grade:t(gradeLabel),stars:earned};
-  ui.honours.replaceChildren(...awards.map(([key,ok])=>{
+  lastSummary={skirmish:false,drill,kills:state.playerKills,expired:state.expired,veteran:state.veteran,time:time(elapsedSec),shots:state.shots,regroups:state.regroups,headshots:state.headshots??0,acc:accStr,bunkers:(state.bunkersCleared??0)+' / '+bunkers.length,barrages:state.barragesCalled??0,grade:t(gradeLabel),stars:earned};
+  ui.honours.replaceChildren(...awards.map(([key,ok,params])=>{
     const label=document.createElement('span');label.dataset.earned=String(ok);
-    label.textContent=(ok?'★ ':'☆ ')+t(key);return label;
+    label.textContent=(ok?'★ ':'☆ ')+t(key,params);return label;
   }));
   wash(.11,.84,370);show(ui.result);
+  // Chrome focuses the first action in a modal. Start on the report
+  // heading even on screens too short to fit every detail at once.
+  ui.result.scrollTop=0;
 }
 function speak(key,seconds=2.8,extra={}){
   if(state?.skirmish)return;
@@ -846,6 +886,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
 ui.playAssault?.addEventListener('click',e=>launch(e,false,true));
 ui.play.addEventListener('click',e=>launch(e,false,false));
 ui.replay.addEventListener('click',event=>launch(event,true,assaultSession));
+ui.pierAgain.addEventListener('click',event=>launch(event,true,false,!drillSession));
 ui.skipBoat?.addEventListener('click',e=>{
   e.stopPropagation();
   if(!state||mode!=='play'||!skipCrossing(state))return;
@@ -935,7 +976,7 @@ ui.saveCard?.addEventListener('click',async()=>{
     g.strokeStyle='rgba(242,195,134,0.52)';g.lineWidth=2;g.strokeRect(26,26,1148,578);
     g.strokeStyle='rgba(211,214,199,0.18)';g.lineWidth=1;g.strokeRect(36,36,1128,558);
     g.fillStyle='#f2c386';g.font='700 18px ui-monospace,Consolas,monospace';
-    g.fillText(t(lastSummary.skirmish?'assaultTag':lastSummary.expired?'lateTag':'endTag').toUpperCase(),68,84);
+    g.fillText(t(lastSummary.skirmish?'assaultTag':lastSummary.expired?'lateTag':lastSummary.drill?'drillTag':'endTag').toUpperCase(),68,84);
     g.fillStyle='#f4f0e5';g.font='700 44px system-ui,-apple-system,sans-serif';
     g.fillText(zh?'奧馬哈：天光初現 · 嘉獎紀念卡':'FIRST LIGHT · NEPTUNE VANGUARD',68,142);
     g.fillStyle='#bac7bf';g.font='600 22px system-ui,-apple-system,sans-serif';
@@ -956,6 +997,7 @@ ui.saveCard?.addEventListener('click',async()=>{
     // 6-tile combat & tactical summary grid
     const labels=zh?['作戰時間','命中率','爆頭次數','摧毀碉堡',t('barragesLabel'),'重整次數']:['TIME','ACCURACY','HEADSHOTS','BUNKERS',t('barragesLabel'),'REGROUPS'];
     const vals=[lastSummary.time,lastSummary.acc,String(lastSummary.headshots),lastSummary.bunkers,String(lastSummary.barrages??0),String(lastSummary.regroups)];
+    if(lastSummary.drill){labels[3]=t('drillKills');vals[3]=String(lastSummary.kills);}
     for(let i=0;i<6;i++){
       const col=i%3,row=Math.floor(i/3),x=68+col*360,y=246+row*126;
       g.fillStyle='rgba(12,22,25,0.78)';g.fillRect(x,y,338,104);
@@ -972,7 +1014,7 @@ ui.saveCard?.addEventListener('click',async()=>{
     if(!blob?.size)throw Error('Card export failed');
     const link=document.createElement('a');
     link.href=URL.createObjectURL(blob);
-    link.download='first-light-commendation-'+(lastSummary.skirmish?'assault':'chapter-zero')+'.png';
+    link.download='first-light-commendation-'+(lastSummary.skirmish?'assault':lastSummary.drill?'pier':'chapter-zero')+'.png';
     document.body.append(link);link.click();link.remove();
     setTimeout(()=>URL.revokeObjectURL(link.href),60000);
     if(options.sound)soundscape?.photoShutter?.();
@@ -1222,8 +1264,8 @@ function updateHud(){
       const next=c.entries.find(([i,at])=>s.time<c.start+at);
       const fighting=c.entries.some(([i,at])=>s.time>=c.start+at&&!Number.isFinite(s.defeated[i]));
       const clear=c.clearAt!=null;
-      const label=clear?'pierHeld':next&&!fighting?'nextContact':['defendWest','defendEast','defendBoth'][c.index];
-      ui.act.textContent=t('waveTitle',{wave:c.index+1});
+      const label=s.time<c.start?'drillStart':clear?'pierHeld':next&&!fighting?'nextContact':['defendWest','defendEast','defendBoth'][c.index];
+      ui.act.textContent=t(s.drillStart?'drillWave':'waveTitle',{wave:c.index+1});
       ui.objective.textContent=t(label,{n:next?Math.ceil(c.start+next[1]-s.time):0});
       ui.tracking.textContent=t(clear?'defenseSafe':'defenseStatus',{n:guardsLeft(s),boat:t(ship.name),pct:Math.floor(100*c.progress)});
       for(let i=0;i<3;i++){
@@ -1249,7 +1291,7 @@ function updateHud(){
     const label=renderer?.hardware?(fpsVal?fpsVal+' FPS':'… FPS')+'  ·  '+meter.resolution+(meter.postfx==='webgpu'?'  ·  GL2+WebGPU':'  ·  GL2'):'Canvas';
     if(ui.frameMeter.textContent!==label)ui.frameMeter.textContent=label;
   }
-  ui.clock.textContent=time(s.skirmish?Math.max(0,s.time-(s.assaultStart??26)):s.time);
+  ui.clock.textContent=time(elapsed(s));
   const hp=Math.ceil(s.health),low=hp>0&&hp<40;
   ui.health.textContent=hp;ui.vitals.setAttribute('aria-valuenow',hp);
   ui.vitals.dataset.hit=String(s.time-s.lastHit<.35);

@@ -256,6 +256,10 @@ function support(s,events){
     }
   }
   const quay=s.phase==='convoy'&&s.convoy.task==='guard',ridge=s.phase==='head';
+  const pier=quay&&s.convoy.defense;
+  // A visible, ducking counterattacker can still be covered while the
+  // player fires. Check the actual chest ray again before release.
+  const engageable=a=>a.active||(pier&&a.visible&&!Number.isFinite(s.defeated[a.id]));
   const engaged=quay||ridge||s.phase==='wall'||s.phase==='gate';
   const beach=!s.skirmish&&!quay;
   const orders=s.allyCues;
@@ -265,7 +269,7 @@ function support(s,events){
     const {k,id}=cue,p=mate(s,k),a=soldier(s,id,beachSurface);
     const origin=p&&muzzle(p),target=guardChest(a);
     let end=null;
-    if(engaged&&p&&p.low<.28&&p.pace<.87&&!(p.startled>.6)&&s.phase===cue.phase&&a.active&&
+    if(engaged&&p&&p.low<.28&&p.pace<.87&&!(p.startled>.6)&&s.phase===cue.phase&&engageable(a)&&
         Math.abs(hitAngle(target,p.x,p.z,p.yaw))<.38&&clearPath(s,origin,target)){
       const dist=Math.hypot(target.x-p.x,target.z-p.z);
       const threat=s.time-s.firedAt[id]<2.5||s.windup?.id===id||s.guardAim?.id===id;
@@ -277,7 +281,16 @@ function support(s,events){
       // crosses the beach. Close fights and the pier keep full accuracy.
       const long=beach&&s.phase==='wall'&&id>=6&&dist>17;
       const crossing=long&&shoreCount(s)>=shoreGoal(s);
-      end=scatter(s,origin,target,crossing?chance*.28:long?chance*(s.veteran?.82:.53):chance,37*s.allyShots+13*k+id);
+      // Lead a running counterattacker from two real sightings, not a
+      // future pose. Once fired the tracer cannot follow a change of course.
+      let point=target;
+      if(pier&&a.pace>.25){
+        const dx=target.x-cue.end.x,dz=target.z-cue.end.z;
+        const gain=Math.min(.21/Math.max(.1,s.time-cue.start),.61/Math.max(.01,Math.hypot(dx,dz)));
+        const estimate={x:target.x+dx*gain,z:target.z+dz*gain,y:target.y};
+        if(clearPath(s,origin,estimate))point=estimate;
+      }
+      end=scatter(s,origin,point,crossing?chance*.28:long?chance*(s.veteran?.82:.53):chance,37*s.allyShots+13*k+id);
     }
     if(end){
       // Only a real shot from a live soldier can light the cover indicator.
@@ -298,9 +311,11 @@ function support(s,events){
   for(let id=quay?18:0;id<(quay?bunkerStart:s.skirmish?18:posts.length);id++){
     if(!quay&&id>=18&&id<bunkerStart)continue;
     const a=soldier(s,id,beachSurface);
-    if(!a.active)continue;
+    if(!engageable(a))continue;
     const covering=beach&&playerThreat(s,id);
-    const danger=(call?.id===id?48:0)+(s.burst?.id===id?12:0)+(covering?24:0)+
+    // If the player has already pinned one flank, cover the other.
+    const split=pier&&s.lastImpact?.id===id&&s.time-s.lastImpact.at<.8?18:0;
+    const danger=(call?.id===id?48:0)-split+(s.burst?.id===id?12:0)+(covering?24:0)+
       (s.windup?.id===id?13:0)+(s.time-s.firedAt[id]<2.5?8:0)+
       (s.guardAim?.id===id?6:0)+(s.enemyHP[id]===1?4:0)+(ridge&&id>=12&&id<18?29:0);
     candidates.push({id,a,covering,end:guardChest(a),priority:danger-(orders.some(c=>c.id===id)?11:0)});
@@ -336,8 +351,9 @@ function support(s,events){
     const {k,id,p,end,turn,escort}=choices[j];
     if(!clearPath(s,muzzle(p),end))continue;
     const previous=orders.at(-1)?.at??s.coverFire.at(-1)?.at??-Infinity;
-    const delayToAim=quay&&s.convoy.defense&&s.minds?.friends[k]?.target===id ? .245:.34;
-    const at=Math.max(s.time+delayToAim+.18*Math.abs(turn)+(beach?.17*p.low:0),previous+(beach?.215:.30));
+    const tracked=s.minds?.friends[k]?.target===id;
+    const delayToAim=pier?(tracked?.18:.235):.34;
+    const at=Math.max(s.time+delayToAim+(pier?.135:.18)*Math.abs(turn)+(beach?.17*p.low:0),previous+(beach?.215:.30));
     orders.push({k,id,end,start:s.time,at,phase:s.phase,escort});
     // Once the squad reaches the seawall, save fire for threats while
     // the player stays still and no one is engaging them.
@@ -457,7 +473,8 @@ function guardTurn(s,target,events){
     // Do not stack an immediate rifle shot on a burst at the player.
     // A recent shot from the player shortens the diversion, never bypasses cover.
     const diversion=(hard?.68:1.32)-(playerFired?.18:0);
-    const switchToMate=other&&((s.minds?.enemies[choice]?.target===other.k&&recent<1.47)||s.time-s.lastPlayerBurst<1.35||
+    const sawMate=s.minds?.enemies[choice]?.target===other?.k;
+    const switchToMate=other&&((sawMate&&(recent<1.47||s.convoy?.defense&&other.score<2))||s.time-s.lastPlayerBurst<1.35||
       recent<diversion||(recent<1.55&&other.score<2));
     s.windup={id:choice,start:s.time,phase:s.phase,
       ...(switchToMate?{k:other.k,end:other.end}:{})};
@@ -673,8 +690,9 @@ export function step(s,dt,input) {
   if(s.phase==='done')return [];
   s.time+=dt;
   const events=[];
-  if(!s.skirmish&&s.time>=900){
-    s.time=900;s.expired=s.phase!=='won';s.phase='done';return ['complete'];
+  const deadline=(s.drillStart??0)+900;
+  if(!s.skirmish&&s.time>=deadline){
+    s.time=deadline;s.expired=s.phase!=='won';s.phase='done';return ['complete'];
   }
   s.shake=Math.max(0,s.shake-dt*1.18);
   if(!s.boats||s.time<crossingSeconds+8)s.physics?.floatBoats(s,dt);

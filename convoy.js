@@ -50,15 +50,50 @@ export function openConvoy(s){
 // One signal, then Ellis takes over the lamps. Six reusable infantry slots
 // enter from separate lanes. The boats continue moving while the player fights.
 const attacks=[
-  [[18,0],[20,.85],[23,5.2]],
-  [[19,0],[22,.75],[21,5.5],[18,7.7]],
-  [[20,0],[19,.65],[23,5],[22,6],[18,10.9],[21,11.5]]
+  [[18,0],[20,.38],[23,5.2]],
+  [[19,0],[22,.35],[21,5.5],[18,6.1]],
+  [[20,0],[19,.32],[23,5],[22,5.53],[18,10.9],[21,11.5]]
 ];
-const duration=[13,16,20];
+const duration=[10,13,16];
+
+// Push the next group up only if the current one has actually gone down.
+// Keep the group's formation, and never retime a live soldier or a body.
+function closeGap(s){
+  const c=s.convoy;
+  let next=-1;
+  for(let j=0;j<c.entries.length;j++){
+    const [id,at]=c.entries[j];
+    if(c.start+at>s.time){next=j;break;}
+    if(!Number.isFinite(s.defeated[id]))return;
+  }
+  if(next<=0||next===c.movedGroup)return;
+  const delay=Math.max(1.15,Math.min(2,s.reloadUntil-s.time+.35));
+  const shift=c.start+c.entries[next][1]-s.time-delay;
+  if(shift<=0)return;
+  c.movedGroup=next;
+  for(let j=next;j<c.entries.length;j++)c.entries[j][1]-=shift;
+}
+export function startPierDrill(s){
+  // Start on the deck, after the wire has been opened. Use the same
+  // cast, sight lines, physics and damage as the main campaign.
+  s.time=90;s.wallAt=41;s.gateAt=55;s.retreatAt=67;s.breachAt=55;
+  s.classicHarbor=false;s.secured=3;s.onRamp=true;s.supplied=true;
+  s.x=20;s.z=6.3;s.waypoint=0;s.frags=3;s.barrageCharge=100;
+  openConvoy(s);
+  s.drillStart=s.time;s.protectedUntil=s.time+3.5;
+  beginAttack(s);
+  // Look west and get bearings before the first contact.
+  s.convoy.start+=2.5;
+  s.convoy.log[0].start=s.convoy.start;
+  s.nextVolley+=2.5;s.nextCrossfire+=2.5;s.nextSupport+=2.5;
+}
 function beginAttack(s){
   const c=s.convoy;
   c.defense=true;c.task='guard';c.guiding=c.aligned=false;c.lock=0;
-  c.start=s.time;c.entries=attacks[c.index];c.clearAt=null;
+  c.start=s.time;c.entries=attacks[c.index].map(pair=>pair.slice());
+  c.clearAt=null;c.movedGroup=-1;
+  c.log??=[];
+  c.log.push({start:s.time,kills:s.playerKills,support:s.allyKills,shots:s.allyShots});
   c.baseline=s.playerKills;
   // Keep ammo, deaths and wounds of the landing party. A new wave gets
   // fresh defenders, never an old projectile, old deflection or a stale lock.
@@ -72,7 +107,7 @@ function beginAttack(s){
     s.minds.enemies.fill(undefined,18,24);
     s.minds.friends.fill(undefined);
   }
-  s.nextVolley=s.time+1.45;s.nextCrossfire=s.time+1;s.nextSupport=s.time+.42;
+  s.nextVolley=s.time+.93;s.nextCrossfire=s.time+.22;s.nextSupport=s.time+.08;
   s.flareCharge=true;
 }
 export function assaultEntry(s,id){
@@ -83,7 +118,12 @@ export function assaultEntry(s,id){
 }
 function defend(s,dt,events){
   const c=s.convoy,left=guardsLeft(s);
+  if(s.time<c.start)return;
+  if(left)closeGap(s);
   if(left===0&&c.clearAt==null){
+    const log=c.log[c.index];
+    log.seconds=s.time-log.start;log.kills=s.playerKills-log.kills;
+    log.support=s.allyKills-log.support;log.shots=s.allyShots-log.shots;
     c.clearAt=s.time;
     s.coverOrder=null;s.allyCues.length=0;
     events.push('pierHeld');

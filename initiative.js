@@ -17,9 +17,9 @@ function observe(s,b,source,list,friend,id,canSee){
   if(source.pinned){
     b.mode='recover';b.target=null;return;
   }
-  // Only ray-test the best three plausible contacts. No ray or target
-  // allocation per soldier per render frame.
-  const options=[];
+  // The sensor tests at most three rays. Rank only those contacts in
+  // one pass, keeping the original scan order on equal scores.
+  let first,second,third,high=-Infinity,mid=-Infinity,low=-Infinity;
   for(const q of list){
     const dx=q.x-source.x,dz=q.z-source.z,d=Math.hypot(dx,dz);
     if(d<.7||d>(source.gun?72:friend?64:52))continue;
@@ -34,11 +34,17 @@ function observe(s,b,source,list,friend,id,canSee){
     const tagged=!friend&&q.id>=0&&now-s.lastTarget[q.id]<1.8;
     const priority=(ordered?60:0)+(buddy?18:0)+threat+(q.gun?8:0)+(q.id===b.target?5:0)
       +front*6-d*mix(.42,.94,b.temperament)-(tagged?16:0)-(q.low?6:0);
-    options.push({priority,q});
+    if(priority>high){
+      third=second;low=mid;second=first;mid=high;first=q;high=priority;
+    }else if(priority>mid){
+      third=second;low=mid;second=q;mid=priority;
+    }else if(priority>low){
+      third=q;low=priority;
+    }
   }
-  options.sort((a,b)=>b.priority-a.priority);
-  for(let n=0;n<Math.min(3,options.length);n++){
-    const q=options[n].q;
+  for(let n=0;n<3;n++){
+    const q=n===0?first:n===1?second:third;
+    if(!q)break;
     if(!canSee(s,source,q))continue;
     const moved=b.target!==q.id;
     if(moved)b.ready=now+.12+.18*b.temperament;

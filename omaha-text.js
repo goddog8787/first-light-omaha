@@ -477,6 +477,24 @@ export const getText=(lang,key,params={})=>((lang==='zh'?zh[key]:null)??en[key]?
 
 // The original navigation story remains available via ?classic=1.
 const defenseText={
+  drillTag:["PIER DEFENCE  /  PRACTICE","碼頭防守  /  練習"],
+  repeatPier:["Retry drill","再次練習"],
+  drillStart:["Watch the west beach · {n}s","注意西側灘頭 · {n} 秒後接戰"],
+  drillTask:["Earn a star in each wave by taking down at least one attacker yourself.","每波親自擊退至少一人，可獲得一星。"],
+  drillLine:["All three boats landed. You stopped {k} attackers and your squad stopped {a}.","三艘艇已靠岸。你擊退了 {k} 名敵軍，隊友擊退了 {a} 名。"],
+  drillAward:["Wave {n}","第 {n} 波"],
+  drillReplay:["Play the pier","再戰碼頭"],
+  fullReplay:["Play campaign","完整戰役"],
+  drillWave:["PIER DRILL  ·  {wave} / 3","碼頭練習  ·  第 {wave} 波"],
+  pierReportTitle:["PIER DEFENCE  /  ENEMIES STOPPED","碼頭戰報  /  擊退人數"],
+  westAssault:["West beach","西側灘頭"],
+  eastAssault:["East hut","東側木屋"],
+  bothAssault:["Both flanks","兩翼夾擊"],
+  reportPlayer:["You","你"],
+  reportSquad:["Squad","隊友"],
+  reportTime:["Time","用時"],
+  drillKills:["YOUR KILLS","個人擊退"],
+  drillBrief:["Face west. Cover your squad and defend the pier. Press T or tap Cover to call for support. Earn one star per wave by stopping at least one attacker yourself.","面向西側，和小隊守住碼頭。按 T 或點「掩護」呼叫支援。每波親自擊退至少一人，獲得一星。"],
   intro:["Take the ridge with the 29th. Then race back to hold the pier for Ellis and the men still at sea.","跟著第 29 步兵師攻下高地，再趕回碼頭，接應還在海上的艾利斯和弟兄們。"],
   obj2:["Answer Ellis","回應艾利斯"],
   obj2d:["Flash the lead boat once from the pier.","在碼頭向領頭艇回一次燈號。"],
@@ -599,6 +617,7 @@ const defenseText={
     "{boat} docking  ·  {pct}%",
     "{boat}靠岸中  ·  {pct}%"
   ],
+  chapterOneBody:["Follow Ellis inland through the hedgerows to a coastal radar station.","跟著艾利斯穿越樹籬間的伏擊，向海岸雷達站推進。"],
   "chapterOneAssaultBody": [
     "Take the ridge and defend the pier in the campaign to unlock a preview of Chapter One.",
     "在劇情戰役中攻下高地，守住碼頭，解鎖第一章預告。"

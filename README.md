@@ -12,7 +12,15 @@ Hold Shift or the on-screen Brace button to steady the camera while approaching 
 - Follow the tide marker to the wreck, repel the shore guard and cross the seawall. Signal the engineers at the wire, then take the flag on the ridge.
 - Follow the marker down the wooden ramp. The story continues at the pier.
 
-## The second wave
+## Hold the pier
+
+Answer the lead boat once from the radio. Ellis guides the boats while you cover the west beach, the eastern hut and then both flanks. When a group goes down quickly, the next attackers close the gap. Call for covering fire with T or the Cover button. The report breaks down each wave by time and kills. Campaign stars reward the opening signal, a personal kill in every wave and no regroups.
+
+[Play the pier drill](https://goddog8787.github.io/first-light-omaha/?v=72&mode=pier) from the campaign button or select **Play the pier** after victory. This starts at the pier and keeps its own records. Earn one star per wave with a personal kill.
+
+## Classic navigation
+
+[Play the original signal missions](https://goddog8787.github.io/first-light-omaha/?v=72&classic=1) to use the following route.
 
 1. The dispatch boat needs a channel. Answer its lamp, clear the quay and light the two offshore buoys in order.
 2. The cable crew needs a working shore line. Get the reel from the end of the pier, carry it back and reconnect the signal post.

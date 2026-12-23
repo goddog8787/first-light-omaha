@@ -485,3 +485,57 @@ dd{margin:0;color:var(--muted)}select{background:#253831;padding:5px 7px;color:v
 #hud[data-stage=convoy] #beamRing{filter:drop-shadow(0 0 2px #16120c);background:conic-gradient(#ffbd65 var(--arc),#30261ed1 0)}
 #hud[data-touch=true] #spoken{max-width:min(44vw,520px);text-wrap:balance}
 #hud[data-touch] .mission:has(#objective){padding:3px 13px 4px 8px;border-left:2px solid #ffd38d;background:linear-gradient(105deg,#0b151bbb,#10191d59 77%,transparent)}
+
+/* Keep the after-action report readable on a landscape phone. */
+#result[data-defense=true][open]{
+  width:min(920px,96vw);padding:clamp(14px,3.1vh,28px);display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.11fr);gap:14px 28px;
+  background:linear-gradient(107deg,#1a2a2afc,#101c22fa);border-top:3px solid var(--gold);
+  font-variant-numeric:tabular-nums
+}
+#result[data-defense=true] #afterScores{border-left:1px solid #ffffff30;padding-left:22px}
+#result[data-defense=true] :is(#chapterOneTeaser,.actions,#cardStatus){grid-column:1/-1;margin:0}
+#result[data-defense=true] .actions button{min-height:40px;flex:auto;padding:8px 12px}
+#result[data-defense=true] h2{font-size:clamp(22px,4vh,36px);line-height:1.08;margin:5px 0 12px}
+#result[data-defense=true] #gradeRow{margin-top:0}
+#result[data-defense=true] #honours{display:grid;gap:4px}
+#result[data-defense=true] .results{margin:6px 0;gap:8px}
+#result[data-defense=true] .results div{padding:5px 0}
+#result[data-defense=true] .results span{font:600 10px/1.15 ui-monospace,monospace;letter-spacing:.02em;color:#bec9c6}
+#pierReport{border-collapse:collapse;width:100%;font:600 13px/1.28 ui-monospace,monospace;text-align:right}
+#pierReport caption{text-align:left;color:var(--gold);font-size:11px;letter-spacing:.1em;padding:7px 0 3px}
+#pierReport :is(th,td){padding:4px 5px;border-bottom:1px solid #d9e8de25}
+#pierReport th:first-child{text-align:left}
+#pierReport thead{font-size:11px;color:var(--sub)}
+#pierReport :nth-child(2):is(th,td){color:var(--gold)}
+#pierReport :nth-child(3):is(th,td){color:#9be3d2}
+#result #pierAgain{background:#163a36;border-color:#7cb2a0;color:#c7f6e4}
+#result #pierAgain:hover{background:#26504a}
+@media(max-height:520px){
+  #result[data-defense=true][open]{gap:9px 16px;padding:12px 16px}
+  #result[data-defense=true] #afterScores{padding-left:14px}
+  #result[data-defense=true] :is(p,#record,#honours){font-size:12px;line-height:1.35;margin-bottom:6px}
+  #result[data-defense=true] .results b{font-size:17px}
+  #result[data-defense=true] .results div{padding:2px 0}
+  #result[data-defense=true] #gradeRow{padding:4px 8px}
+  #result[data-defense=true] .actions{gap:6px}
+  #result[data-defense=true] .actions button{font-size:12px;min-height:36px;padding:5px 8px}
+  #result[data-defense=true] #chapterOneTeaser{padding:5px 10px}
+  #result[data-defense=true] #chapterOneTeaser :is(span,strong){display:inline;margin-right:8px;font-size:11px}
+  #result[data-defense=true] #chapterOneTeaser p{margin-top:1px}
+  #result[data-defense=true] #honours{gap:2px}
+  #result[data-defense=true] h2{margin:3px 0 7px}
+  #result[data-defense=true] #c1Body{margin:0;font-size:11px}
+  #pierReport{font-size:11px}
+  #pierReport :is(th,td){padding:3px 2px}
+}
+@media(max-height:370px) and (min-width:606px){
+  #result[data-defense=true][open]{max-height:98dvh;padding:6px 12px;gap:5px 14px}
+  #result[data-defense=true] #afterStory :is(p,#record,#honours){font-size:11px;margin-bottom:4px}
+  #result[data-defense=true] h2{font-size:19px}
+  #result[data-defense=true] #pierReport caption{padding-top:2px}
+}
+@media(max-width:605px){
+  #result[data-defense=true][open]{grid-template-columns:minmax(0,1fr)}
+  #result[data-defense=true] #afterScores{border:0;padding:0}
+}

@@ -474,3 +474,136 @@ export function speechMeta(key){
 }
 export const getText=(lang,key,params={})=>((lang==='zh'?zh[key]:null)??en[key]??key).replace(/\{(\w+)\}/g,(_,k)=>String(params[k]??''));
 
+
+// The original navigation story remains available via ?classic=1.
+const defenseText={
+  intro:["Take the ridge with the 29th. Then race back to hold the pier for Ellis and the men still at sea.","跟著第 29 步兵師攻下高地，再趕回碼頭，接應還在海上的艾利斯和弟兄們。"],
+  obj2:["Answer Ellis","回應艾利斯"],
+  obj2d:["Flash the lead boat once from the pier.","在碼頭向領頭艇回一次燈號。"],
+  obj3:["Hold the pier","守住碼頭"],
+  obj3d:["Repel three counterattacks as the boats land.","掩護船隊靠岸，擊退三波反攻。"],
+  statBoats:["waves to repel","波反攻"],
+  "convoyAct": [
+    "06 / HOLD THE PIER",
+    "06 / 碼頭防守戰"
+  ],
+  "convoyObjective": [
+    "Protect the landing party",
+    "保護登陸部隊"
+  ],
+  "early": [
+    "“Ellis is still out there. If the pier falls, his boats have nowhere to land.”",
+    "「艾利斯還在海上。碼頭一丟，他們就上不了岸。」"
+  ],
+  "leadReply": [
+    "“Got your light. Save me a place on that pier.”",
+    "「看到了。在碼頭給我留個位子。」"
+  ],
+  "colorsUp": [
+    "“A counterattack! Back through the breach. Get to the pier!”",
+    "「敵人繞回灘頭了！穿過缺口，回防碼頭！」"
+  ],
+  "quayObjective": [
+    "Return through the breach and reach the pier radio",
+    "穿過缺口，趕到碼頭電台"
+  ],
+  "pierCall": [
+    "“One flash. Then turn inland. We’ll handle the boats.”",
+    "「回一次燈號就好。轉身守住灘頭，船交給我們。」"
+  ],
+  "convoyStart": [
+    "“Ellis to shore. Give me one flash if the pier is still yours.”",
+    "「我是艾利斯。碼頭還在你們手上，就閃一下燈。」"
+  ],
+  "order_reply": [
+    "Aim at the lead boat · Hold {key} once",
+    "對準領頭艇，按住「{key}」回燈一次"
+  ],
+  "replyReceived": [
+    "“I’ve got the light. Cover the west beach!”",
+    "「燈號收到了。掩護西側灘頭！」"
+  ],
+  "convoyCableCall": [
+    "“First boat’s in. They’re coming past the hut on the east side!”",
+    "「第一艘靠岸。東邊木屋有人衝出來！」"
+  ],
+  "convoySupplyCall": [
+    "“The line is live! Hold both flanks until the last boat lands.”",
+    "「電話線接上了！守住兩翼，還有最後一艘！」"
+  ],
+  "harborSafe": [
+    "“All three in. Shore party, pick up the phone.”",
+    "「三艘都到了。岸上的弟兄，接電話。」"
+  ],
+  "harborTitle": [
+    "The line holds.",
+    "碼頭守住了。"
+  ],
+  "lampEnding": [
+    "The field phone rings. “It’s Ellis. Remember that place you saved me?” You turn. He’s standing at the foot of the pier, receiver in hand.",
+    "野戰電話響了。「我是艾利斯。你給我留的位子呢？」你一回頭，他就站在碼頭另一端，手裡還拿著聽筒。"
+  ],
+  "harborEnding": [
+    "The cable crew passes you the receiver. A voice from the ridge asks for the wounded by name. For once, you can hear every word.",
+    "線務兵把聽筒交給你。高地那頭的人，正一個個核對傷兵的名字。這一次，每個字你都聽清楚了。"
+  ],
+  "beamStar": [
+    "Repel a guard in every wave",
+    "每波親自擊退一名守軍"
+  ],
+  "controlHelp": [
+    "At the pier, answer the lead boat once. Repel three attacks while Ellis guides the boats. Call for covering fire with T or Cover. Earn stars for answering Ellis at sea, defeating an enemy in every wave and finishing without a regroup.",
+    "抵達碼頭後只要回燈一次，艾利斯會接手引航。用 T 或「掩護」呼叫隊友，擋下三波反攻。海上回燈、每波親自擊退一人、全程無重整，各得一星。"
+  ],
+  "desktopHelp": [
+    "Follow the gold diamond. Hold E to signal. Press T to request cover. At the pier, answer once and turn back to fight.",
+    "沿金色菱形前進。按住 E 發信，按 T 呼叫掩護。碼頭回燈一次後，轉身迎戰。"
+  ],
+  "actSub_convoy": [
+    "Last Boat In",
+    "最後一艘艇"
+  ],
+  "allyKill": [
+    "“Got one. Keep moving!”",
+    "「解決一個，繼續走！」"
+  ],
+  "waveTitle": [
+    "06 / HOLD THE PIER   ·   {wave} / 3",
+    "06 / 碼頭防守戰  ·  第 {wave} 波"
+  ],
+  "defendWest": [
+    "Stop the attack from the west",
+    "擊退西側灘頭的反攻"
+  ],
+  "defendEast": [
+    "Defend the pier from the east",
+    "守住東側木屋方向"
+  ],
+  "defendBoth": [
+    "Hold both flanks",
+    "擋下兩翼夾擊"
+  ],
+  "defenseStatus": [
+    "{n} left  ·  {boat} {pct}%",
+    "剩 {n} 人  ·  {boat} {pct}%"
+  ],
+  "nextContact": [
+    "Reload · Reinforcements in {n}s",
+    "趁現在換彈  ·  敵軍 {n} 秒後抵達"
+  ],
+  "pierHeld": [
+    "Sector clear · Cover the landing",
+    "這一波已清除，掩護船隻靠岸"
+  ],
+  "defenseSafe": [
+    "{boat} docking  ·  {pct}%",
+    "{boat}靠岸中  ·  {pct}%"
+  ],
+  "chapterOneAssaultBody": [
+    "Take the ridge and defend the pier in the campaign to unlock a preview of Chapter One.",
+    "在劇情戰役中攻下高地，守住碼頭，解鎖第一章預告。"
+  ]
+};
+export function defenseLine(lang,key,params={}){
+  return defenseText[key]?.[lang==='zh'?1:0].replace(/\{(\w+)\}/g,(_,k)=>String(params[k]??''));
+}

@@ -32,10 +32,12 @@ async function scenario(hz,route){
   const s=createMission(true);
   s.physics=await createPhysics();
   const escorts=new Set();
-  let close=0,early=0,gate=null,cache=0,back=0;
+  let close=0,early=0,gate=null,cache=0,back=0,signal=0,landed=0;
   try{
     for(let i=0;i<120*hz;i++){
       const e=step(s,1/hz,control(s,route));
+      if(e.includes('replyReceived'))signal++;
+      if(e.includes('boatSecured')||e.includes('harborSafe'))landed++;
       if(e.includes('allyFire')&&s.coverFire.length){
         const f=s.coverFire.at(-1);
         if(f.escort){
@@ -73,7 +75,12 @@ async function scenario(hz,route){
       assert.ok(close>=20);
       assert.equal(s.shots,0);
     }else if(route==='dash'){
-      assert.ok(gate>0&&s.phase==='convoy');
+      // The shortened pier defence can finish before this two-minute sample.
+      assert.ok(gate>0);
+      assert.equal(signal,1);
+      assert.equal(landed,s.delivered);
+      assert.ok(s.convoy.defense);
+      assert.ok(s.phase==='convoy'||(['won','done'].includes(s.phase)&&landed===3&&!s.expired));
     }else assert.equal(back,1);
   }finally{s.physics.dispose();}
 }

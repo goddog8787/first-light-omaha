@@ -298,7 +298,7 @@ export function createBeach(container,onLoss){
       sunScreen.x=sunProj.x*.5+.5;
       sunScreen.yGL=sunProj.y*.5+.5;
       sunScreen.yGPU=.5-sunProj.y*.5;
-      sunScreen.vis=Math.min(1,(facing-.08)*1.85)*edgeFade;
+      sunScreen.vis=Math.min(1,(facing-.08)*1.85)*edgeFade*(state.night?1:.52);
     }else{
       sunScreen.vis=0;
     }

@@ -31,7 +31,7 @@ export function spawnWave(s,wave=1){
       s.enemyHP[i]=0;
     }
   }
-  s.burst=s.windup=s.guardAim=null;
+  s.minds=null;s.burst=s.windup=s.guardAim=null;
   s.allyCues.length=s.cancelled.length=s.coverFire.length=s.projectiles.length=s.returnAt.length=0;
   s.nextCrossfire=s.time+1.25;
   s.nextVolley=s.time+1.15;

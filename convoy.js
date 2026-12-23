@@ -7,7 +7,7 @@ export const passages=[
 ];
 export function vessel(s,index=s.convoy.index){
   const leg=passages[index],p=index<s.convoy.index?1:s.convoy.progress;
-  const z0=-108-index*10,z= z0+(leg.berthZ-z0)*p;
+  const z0=s.classicHarbor?-108-index*10:-75-index*8,z=z0+(leg.berthZ-z0)*p;
   const curve=(index%2?10:-8)*Math.sin(Math.PI*p);
   const x=leg.startX+(leg.berthX-leg.startX)*p+curve;
   const dx=leg.berthX-leg.startX+(index%2?10:-8)*Math.PI*Math.cos(Math.PI*p);
@@ -30,11 +30,16 @@ export function harborTarget(s){
 export function quayGuard(s,i){
   if(s.phase!=='convoy')return false;
   const c=s.convoy,leg=passages[c.index];
+  if(c.defense){
+    const at=assaultEntry(s,i);
+    return at!=null&&s.time>=at&&s.phase==='convoy';
+  }
   if(c.task!=='guard')return false;
   return i>=leg.first&&i<leg.first+activeCount(c);
 }
 function activeCount(c){return c.index===2&&!c.counter?1:passages[c.index].guards;}
 export function guardsLeft(s){
+  if(s.convoy.defense)return s.convoy.entries.reduce((n,[id])=>n+Number(!Number.isFinite(s.defeated[id])),0);
   const leg=passages[s.convoy.index];
   return s.defeated.slice(leg.first,leg.first+activeCount(s.convoy)).filter(v=>!Number.isFinite(v)).length;
 }
@@ -42,9 +47,71 @@ export function openConvoy(s){
   s.phase='convoy';s.convoy={index:0,progress:0,task:'reply',lock:0,guiding:false,buoy:0,cable:0,clean:0,beamTime:0,guideTime:0,boost:0};
   s.checkpoint={x:shoreRadio.x,z:shoreRadio.z};s.health=100;s.ammo=s.kit.capacity;s.reloadUntil=0;
 }
+// One signal, then Ellis takes over the lamps. Six reusable infantry slots
+// enter from separate lanes. The boats continue moving while the player fights.
+const attacks=[
+  [[18,0],[20,.85],[23,5.2]],
+  [[19,0],[22,.75],[21,5.5],[18,7.7]],
+  [[20,0],[19,.65],[23,5],[22,6],[18,10.9],[21,11.5]]
+];
+const duration=[13,16,20];
+function beginAttack(s){
+  const c=s.convoy;
+  c.defense=true;c.task='guard';c.guiding=c.aligned=false;c.lock=0;
+  c.start=s.time;c.entries=attacks[c.index];c.clearAt=null;
+  c.baseline=s.playerKills;
+  // Keep ammo, deaths and wounds of the landing party. A new wave gets
+  // fresh defenders, never an old projectile, old deflection or a stale lock.
+  s.windup=s.guardAim=s.coverOrder=null;
+  s.allyCues.length=s.coverFire.length=s.projectiles.length=s.returnAt.length=0;
+  for(let id=18;id<24;id++){
+    s.defeated[id]=Infinity;s.firedAt[id]=-20;s.quietUntil[id]=0;
+    s.lookouts[id]=undefined;s.enemyHP[id]=2;s.restYaw[id]=undefined;
+  }
+  if(s.minds){
+    s.minds.enemies.fill(undefined,18,24);
+    s.minds.friends.fill(undefined);
+  }
+  s.nextVolley=s.time+1.45;s.nextCrossfire=s.time+1;s.nextSupport=s.time+.42;
+  s.flareCharge=true;
+}
+export function assaultEntry(s,id){
+  const c=s.convoy;
+  if(!c?.defense||c.task!=='guard')return null;
+  const entry=c.entries.find(([i])=>id===i);
+  return entry?c.start+entry[1]:null;
+}
+function defend(s,dt,events){
+  const c=s.convoy,left=guardsLeft(s);
+  if(left===0&&c.clearAt==null){
+    c.clearAt=s.time;
+    s.coverOrder=null;s.allyCues.length=0;
+    events.push('pierHeld');
+  }
+  // If a wave is cleared early, speed up the final approach. If it takes
+  // longer, hold outside the berth until the last defender goes down.
+  const speed=left?1/duration[c.index]:Math.max(1/duration[c.index],(1-c.progress)/Math.max(.05,2.5-(s.time-c.clearAt)));
+  c.progress=Math.min(left?.93:1,c.progress+dt*speed);
+  if(c.index===1)c.cable=c.progress;
+  if(left||c.progress<1||s.time-c.clearAt<2.2)return;
+  if(s.playerKills>c.baseline)c.clean++;
+  s.delivered++;
+  s.health=Math.min(100,s.health+20);
+  if(s.delivered===3){
+    s.phase='won';s.celebrate=3.5;s.hits.length=s.projectiles.length=0;
+    events.push('harborSafe');
+    return;
+  }
+  s.frags=Math.min(3,s.frags+1);
+  s.ammo=s.kit.capacity;s.reloadUntil=0;
+  c.index++;c.progress=0;
+  beginAttack(s);events.push('boatSecured');
+}
+
 export function advanceConvoy(s,dt,input,events){
   if(s.phase!=="convoy")return;
   const c=s.convoy,leg=passages[c.index];
+  if(c.defense){defend(s,dt,events);return;}
   const target=harborTarget(s);
   const dx=target.x-s.x,dz=target.z-s.z;
   const delta=Math.atan2(dx,dz)-(input.yaw??0);
@@ -70,10 +137,13 @@ export function advanceConvoy(s,dt,input,events){
   };
   const held=(ok,seconds)=>{
     c.lock=ok&&input.act?Math.min(1,c.lock+dt/seconds):0;
-    return c.lock>=1;
+    return c.lock>=1-1e-9;
   };
   if(c.task==='reply'){
-    if(held(sight,.65))change('guard','replyReceived');
+    if(held(sight,.65)){
+      if(s.classicHarbor)change('guard','replyReceived');
+      else{beginAttack(s);events.push('replyReceived');}
+    }
   }else if(c.task==='guard'&&!guardsLeft(s)){
     if(c.counter)change('trim','tideShift');
     else if(c.index===1)change('pickup','cableNeeded');

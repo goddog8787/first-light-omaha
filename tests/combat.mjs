@@ -39,7 +39,8 @@ const blocked=onShore();blocked.physics={move(){},floatBoats(){},obstructed:()=>
 run(blocked,3);assert.equal(blocked.allyShots,0);
 const hill=Object.assign(onShore(),{phase:'head',wallAt:29,gateAt:34,x:4,z:35});
 run(hill,20);assert.ok(ridgeCount(hill)>=ridgeGoal(hill)-1);
-const pier=Object.assign(onShore(),{x:20,z:4,wallAt:28,gateAt:32,retreatAt:37});
+// Exercise the original cable-boat guard pair with the original staging.
+const pier=Object.assign(onShore(),{classicHarbor:true,x:20,z:4,wallAt:28,gateAt:32,retreatAt:37});
 openConvoy(pier);pier.convoy.task='guard';pier.convoy.index=1;
 run(pier,20);assert.equal(guardsLeft(pier),1);
 

@@ -1,7 +1,7 @@
 import {sceneBeats} from './strand-beats.js';
 import {crossingSeconds,ease} from './crossing.js';
 import {stand,travel,clear,free} from './footpaths.js';
-import {quayGuard} from './convoy.js';
+import {quayGuard,assaultEntry} from './convoy.js';
 import {structures} from './harbor-layout.js';
 export const bunkers=structures.filter(a=>a.kind==='casemate');
 export const bunkerStart=24;
@@ -34,10 +34,28 @@ function makeLane([x,z],i){
     breath:1.57+.65*variation(i+37),watch:1.04+1.23*variation(i+53),stance:.10+.21*variation(i+17)};
 }
 const lanes=posts.map(makeLane),story=positions.map(makeLane);
-const lane=(s,i)=>!s.skirmish&&story[i]||lanes[i];
+// West sand, east strand, seawall cut and the gap beside the hut.
+// The paths are disjoint even in the six-man final assault.
+const approaches=[
+  [1,5,13.7,4.2],[37,3,26.4,3.4],[5,9,14.7,9.2],
+  [25,18.6,24.8,10.6],[37,7,25.4,7.1],[5,15,14.2,15.2]
+].map(([x,z,u,v],i)=>({start:{x,z},...makeLane([u,v],18+i)}));
+const lane=(s,i)=>s.convoy?.defense&&i>=18&&i<24?approaches[i-18]:!s.skirmish&&story[i]||lanes[i];
 const smooth=t=>t*t*(3-2*t);
 function patrol(s,i,t){
   const {home,ends,period}=lane(s,i);
+  const entry=assaultEntry(s,i);
+  let patrolWeight=1;
+  if(entry!=null){
+    const start=approaches[i-18].start;
+    const duration=Math.hypot(home.x-start.x,home.z-start.z)/(2.25+.42*variation(i+s.convoy.index));
+    const u=Math.max(0,(t-entry)/duration);
+    if(u<1){
+      const p=travel(s,1600+i,start,home,u);
+      return {...p,gait:Math.min(.92,(1-u)*7),lean:0};
+    }
+    patrolWeight=ease((u-1)*duration/1.35);
+  }
   if(fieldGun(s,i))return {...home,gait:0,lean:0,strip:{home,k:0,dx:0,dz:0}};
   // Pick the length and pauses once per outing. Both feet come home
   // before changing direction, including at the landing transition.
@@ -48,7 +66,7 @@ function patrol(s,i,t){
   const pause=.05+.165*variation(seed+1);
   const duration=.345+.037*variation(seed+2);
   const edge=ends[(n+Number(variation(seed+4)<.22))%2];
-  const reach=.60+.40*variation(seed+3);
+  const reach=(.60+.40*variation(seed+3))*patrolWeight;
   const r=Math.max(0,Math.min(1,Math.min(v-pause,1-v)/duration));
   const k=smooth(r),dx=(edge.x-home.x)*reach,dz=(edge.z-home.z)*reach;
   return {x:home.x+k*dx,z:home.z+k*dz,strip:{dx,dz,k,home},
@@ -86,7 +104,10 @@ export function updateLookouts(s,dt,height,canSee,target){
       clock:s.time-dt,shock:0,hiding:false,duck:0,alertAt:-Infinity,attention:0,raised:0};
     const hiding=s.quietUntil[i]>s.time;
     const aim=s.burst?.id===i?s.burst:s.guardAim?.id===i?s.guardAim:s.windup?.id===i?s.windup:null;
-    const squadTarget=aim?aim.end:(m.follow?.until>s.time?m.follow:null);
+    const b=s.minds?.enemies[i];
+    const local=b?.target!=null&&b.target>=0&&s.time-b.seen<.53&&
+      (!m.visible||s.time-s.firedAt[i]<1.4||s.time-s.lastSupport[b.target]<1.1)?b:null;
+    const squadTarget=aim?aim.end:(m.follow?.until>s.time?m.follow:local);
     const focused=!!aim||!!squadTarget||s.time-s.firedAt[i]<.52;
     const p=patrol(s,i,m.clock);
     // No awareness of the player during the crossing or regroup animation.
@@ -120,6 +141,7 @@ export function updateLookouts(s,dt,height,canSee,target){
     m.shock=shock;
     // Slow through the current stride. Hold only on a double support pose.
     const pause=hiding||focused||shock>.23;
+    // Stop on the current foot before scanning, recover the stride after a burst.
     if(!pause||p.gait>0)m.clock+=dt*(pause?.73:1);
     const ready=aim&&!hiding?ease((s.time-aim.start)/.22):0;
     const follow=hiding?0:1-ease((s.time-s.firedAt[i]-.36)/.34);
@@ -188,7 +210,7 @@ export function soldier(s,i,height){
   let facing=mind?.yaw??(bunker?Math.PI:sector(s,i));
 
   if(route>0)facing+=delta(facing,pos.yaw??0)*stride;
-  return {x,y,z,drawY,drawZ,strip,settling,breath,yaw:Number.isFinite(down)?(s.restYaw?.[i]??i*2.4):facing,
+  return {id:i,x,y,z,drawY,drawZ,strip,settling,breath,yaw:Number.isFinite(down)?(s.restYaw?.[i]??i*2.4):facing,
     gun:fieldGun(s,i),bunker:!!bunker,pace:route>0?.93*stride:origin.gait*(1-ease(fall/.52)),ready,crouch,lean:origin.lean,
     head:(mind?.head??(bunker?.48*watch(i,s.time):.19*Math.sin(s.time*1.23+i)))*(1-raised),
     firing,raised,brace:.24+.34*raised+Math.max(.61*hide,.49*shock,.12*attention)*(1-raised),fall,recoil,visible:(present||(Number.isFinite(down)&&s.time-down<2.1))&&route<1,active:present&&!Number.isFinite(down)&&!hiding&&age===0};

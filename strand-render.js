@@ -1,5 +1,5 @@
 import {wreckFaces} from './opening.js';
-import {shelter} from './supply.js';
+import {shelter,incomingFire} from './supply.js';
 import {sceneBeats} from './strand-beats.js';
 import {schedule} from './jobs.js';
 import {createSpray} from './spray.js';
@@ -52,7 +52,11 @@ const atmosphere=`
     sky=mix(sky,vec3(.95,.75,.52),mix(.34,.60,dawnProgress)*haze);
     vec3 solar=mix(vec3(1.,.676,.38),vec3(1.,.78,.46),dawnProgress);
     vec3 skyTint=mix(vec3(.67,.75,.83),vec3(.78,.81,.83),dawnProgress);
-    return sky*skyTint+solar*(.238*pow(facing,9.)+1.65*bloom+16.*core)+vec3(.14,.085,.042)*horizonGlow*mix(.65,1.15,dawnProgress);
+    // Hold colour in the backlit channel. Roll off the wide halo and
+    // reflected sky before the film pass, leaving the solar disc intact.
+    vec3 air=sky*skyTint+solar*(.175*pow(facing,9.)+.87*bloom)+vec3(.113,.073,.038)*horizonGlow*mix(.65,1.15,dawnProgress);
+    float roll=max(0.,dot(air,vec3(.24,.67,.09))-.38);
+    return air/(1.+roll*.86)+solar*9.*core;
   }
   float shoreLine(float x){return 2.2*sin(-x*.048)+3.1*sin(-x*.017+.8);}
 `;
@@ -262,7 +266,7 @@ export function buildCoast(scene,ready){
       // Wide reflection from wind-roughened water, fine glints on short waves.
       float sheen=pow(halfway,44.)*(.26+.56*grazing);
       vec3 spec=mix(vec3(1.,.71,.43),vec3(.52,.75,1.),moonlit);
-      col+=spec*(glint*(1.18+2.2*fade)+sheen*.46);
+      col+=spec*(glint*(1.05+1.82*fade)+sheen*.37);
       float scatter=transmission*smoothstep(.01,.32,local.y+detail.y+crest*.12);
       col+=vec3(.085,.31,.255)*scatter*(1.+.45*grazing);
       float hullShade=0.,wake=0.,silhouette=0.,contact=0.;
@@ -413,7 +417,7 @@ export function buildCoast(scene,ready){
       // Absolute game time keeps the stride phase continuous through a blast.
       const a=t*5.7,m=s.reducedMotion?.83:1;
       gait.value.set(m*Math.sin(a),m*.044*(.5-.5*Math.cos(2*a)),m*Math.cos(a),
-        shelter(s,-22,15,15));
+        Math.max(shelter(s,-22,15,15),.76*incomingFire(s,-22,beachSurface(-22,15)+1.15,15,42)));
     }
     const bow=seaAt(0,21,t),stern=seaAt(0,-21,t),port=seaAt(-6,0,t),star=seaAt(6,0,t);
     // Smooth a six-second swell under the short waves. Bound displacement

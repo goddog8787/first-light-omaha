@@ -1,5 +1,5 @@
 import {createWeather} from './weather.js';
-import {supplyTeam} from './supply.js';
+import {supplyTeam,incomingFire} from './supply.js';
 import {steps} from './footing.js';
 import * as T from './vendor/three.module.min.js';
 import {mergeGeometries} from './vendor/addons/utils/BufferGeometryUtils.js';
@@ -328,6 +328,12 @@ export function createLaunches(scene,ready,onFailure){
             mStoop=local.fall*.8+Math.max(0,local.bend)+local.brace+.07*local.pace+w*(.14+.34*r5);
             mHead=Math.max(-1.02,Math.min(1.02,local.head+w*((chaos(seed+41)-.5)*.55+.16*Math.sin(time*(.65+r2*.8)+seed))));
             mCrouch=Math.max(.04,Math.min(.96,local.crouch+crouchShift));
+            if(!local.fall&&local.waiting&&state.projectiles?.length){
+              const duck=incomingFire(state,a.x,a.y+1.08,a.z,seed)*local.waiting;
+              mCrouch=Math.max(mCrouch,.92*duck);
+              mStoop+=.32*duck;
+              mHead*=1-.74*duck;
+            }
           }
           // During the opening the port file takes cover below the gunwale.
           if(id===0&&side<0&&time<14)mCrouch=Math.max(mCrouch,(.91+.06*r3)*(1-ease((time-10)/4)));

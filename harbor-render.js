@@ -626,7 +626,7 @@ export function createHarbor(scene) {
     const recent=s.projectiles.concat(s.coverFire).filter(p=>s.time-p.at<Math.max(.48,p.duration));
     bursts.forEach((draw,i)=>{
       const p=recent[i],o=scene.userData.rifleTips?.get(p)??p?.origin;
-      draw(p?s.time-p.at:1,-(o?.x??0),o?.y,o?.z,p?.burst?1.34:.84,p?.at,s.reducedMotion,
+      draw(p?s.time-p.at:1,-(o?.x??0),o?.y,o?.z,p?.burst?1.42:p?.directed?1.06:.84,p?.at,s.reducedMotion,
         p?.k!=null?0xffce78:0xff994d);
     });
     tEye.set(-s.x,(s.physicalY??beachSurface(s.x,s.z))+1.66,s.z);
@@ -638,8 +638,8 @@ export function createHarbor(scene) {
       const o=scene.userData.rifleTips?.get(p)??p.origin;
       const ax=o.x+(p.end.x-o.x)*u0,ay=o.y+(p.end.y-o.y)*u0,az=o.z+(p.end.z-o.z)*u0;
       const bx=o.x+(p.end.x-o.x)*u,by=o.y+(p.end.y-o.y)*u,bz=o.z+(p.end.z-o.z)*u;
-      const color=p.k!=null?0xffd888:p.burst?0xff7a42:0xffb866;
-      tCount=emitTracer(tCount,ax,ay,az,bx,by,bz,color,p.burst?1.45:1.05,2.1);
+      const color=p.directed?0xd6ffeb:p.k!=null?0xffd888:p.burst?0xff7a42:0xffb866;
+      tCount=emitTracer(tCount,ax,ay,az,bx,by,bz,color,p.burst?1.45:p.directed?1.31:1.05,2.1);
     }
     if(!s.reducedMotion){
       const pFlying=(s.playerTracers??[]).filter(p=>s.time-p.at>=0&&s.time-p.at<=p.duration);

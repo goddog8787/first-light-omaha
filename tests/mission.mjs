@@ -106,7 +106,7 @@ for(const id of [0,1,2,3,12,13,14])veteran.defeated[id]=40;
 assert.equal(shoreCount(veteran),4);
 assert.equal(ridgeCount(veteran),3);
 
-const radio=Object.assign(createMission(),{x:20,z:4});
+const radio=Object.assign(createMission(),{x:20,z:4,classicHarbor:true});
 openConvoy(radio);
 const chain=radio.convoy;
 function signalFor(seconds,act=true){

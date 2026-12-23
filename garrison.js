@@ -60,6 +60,9 @@ for(const b of flotsam){
   for(const side of [-1,0,1])shelters.push({x:b.x+side*.86*r,z:b.z-r,cover:b.kind});
 }
 const goals=[null,middle,upper,final];
+// A section from each boat follows the player back. Keep the ramp, the
+// two counterattack lanes and the original ridge garrison clear.
+const reserve=[[8,18],[14,20],[22,22]];
 const plans=new WeakMap();
 function stops(s,stage){
   let stages=plans.get(s);
@@ -70,7 +73,8 @@ function stops(s,stage){
   for(const a of cast){
     if(!a.active||s.losses[a.k])continue;
     const section=Math.floor(a.i/3),n=a.k+stage*127;
-    const [x,z]=stage?goals[stage][(a.id*2+section+stage-1)%8]:lead[a.id][section];
+    const returning=stage===3&&!s.classicHarbor&&section===1;
+    const [x,z]=returning?reserve[a.id]:stage?goals[stage][(a.id*2+section+stage-1)%8]:lead[a.id][section];
     let home,other,best=49;
     for(const p of available){
       const cost=(p.x-x)**2+(p.z-z)**2+noise(n+p.x)*1.3;
@@ -212,7 +216,8 @@ function sample(s,a,stage,time){
   const age=time-start-hesitate;
   let cover=home.cover;
   const clock=a.tempo*time+a.seed*65;
-  const watch=.72*Math.sin(clock*.27+a.i)+.37*Math.sin(clock*.67)+.28*Math.sin(a.k);
+  const scan=.72*Math.sin(clock*.27+a.i)+.37*Math.sin(clock*.67)+.28*Math.sin(a.k);
+  const watch=stage===3&&!s.classicHarbor?Math.atan2(19-home.x,5-home.z)+scan*.56:scan;
   let x=home.x,z=home.z,yaw=watch,pace=0,walked=path.distance;
   if(age<duration){
     if(age<duration-.3)cover=null;
@@ -237,6 +242,9 @@ function sample(s,a,stage,time){
       const previous=plan.cycle===cycle-1?plan.to:null;
       const from=previous??(cycle%2?other:home);
       let to=from===home?other:home;
+      const mind=s.minds?.friends[a.k];
+      const overwatch=mind?.mode==='engage'&&from.cover&&time-s.lastSupport[a.k]<1.65;
+      const stay=overwatch||mind?.mode==='shelter'&&from.cover;
       const spots=stops(s,stage);
       const blocked=p=>sq(p,s)<2.2||s.losses.some(q=>q&&sq(p,q)<1.2);
       if(!to.cover||blocked(to)||startled>.25){
@@ -259,6 +267,7 @@ function sample(s,a,stage,time){
           to=p;break;
         }
       }
+      if(stay&&!blocked(from))to=from;
       Object.assign(plan,{cycle,from,to});
     }
     const {from,to}=plan;
@@ -559,12 +568,22 @@ export function squadAdvance(s,id,i){
   return p?poseFor(s,k,p):null;
 }
 function poseFor(s,k,p){
-  const shot=s.coverFire.find(f=>f.k===k);
+  const shot=s.coverFire.find(f=>f.k===k&&s.time-f.at<.82);
   const cue=s.allyCues.find(c=>c.k===k);
   const abort=s.time-s.cancelled[k]?.at<.36?s.cancelled[k]:null;
   const action=shot??cue??abort;
   if(!action&&p.lastYaw==null&&!p.glance)return p;
-  if(!action)return settle(p,p.yaw,p.head+(p.glance??0));
+  if(!action){
+    const b=s.minds?.friends[k];
+    if(b&&s.time-b.seen<1.35&&b.mode!=='recover'&&p.low<.55){
+      // Track the last seen position while the neighbouring section moves.
+      const d=turn(p.yaw,Math.atan2(b.x-p.x,b.z-p.z),1)-p.yaw;
+      const weight=(1-p.pace)*(1-ease((s.time-b.seen-.46)/.89));
+      const aim=b.mode==='engage'?.62*weight:0;
+      return {...settle(p,p.yaw+d*weight*.86,mix(p.head,Math.max(-.55,Math.min(.55,d)),weight*.54)),aim};
+    }
+    return settle(p,p.yaw,p.head+(p.glance??0));
+  }
   const age=s.time-action.at;
   const aim=shot?1-ease((age-.38)/.44):cue?ease((s.time-cue.start)/(cue.at-cue.start)):1-ease(age/.36);
   // Preserve the direction of the initial turn as the walking pose
@@ -574,7 +593,7 @@ function poseFor(s,k,p){
   const focus=Math.max(-.73,Math.min(.73,yaw-p.yaw));
   const head=p.head*(1-aim)+(cue?focus*Math.sin(aim*Math.PI):0);
   // Lift the firing shoulder above the rest pose, then sink back under cover.
-  const lift=s.phase==='convoy'||s.skirmish?0:aim*(1-(p.startled??0))*(1-p.pace);
+  const lift=s.skirmish||s.phase==='convoy'&&!s.convoy.defense?0:aim*(1-(p.startled??0))*(1-p.pace);
   return {...settle(p,mix(p.yaw,yaw,aim),head),crouch:p.crouch*(1-.68*lift),
     brace:p.brace*(1-.48*lift),aim,firing:shot?1-ease(age/.24):0};
 }

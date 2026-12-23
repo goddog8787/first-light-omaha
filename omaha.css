@@ -472,3 +472,16 @@ dd{margin:0;color:var(--muted)}select{background:#253831;padding:5px 7px;color:v
 #stick[data-run=locked] #runGate:after{display:none}
 #hud[data-touch=true] #stick:is([data-run=locked],[data-run=armed],[data-run=running]) i{background:#ffc46e92;border-color:#ffdf9a}
 @media(max-height:340px){#runGate{height:36px;width:36px}}
+
+/* Pier defence: three boats, one continuous readout beside the order. */
+#hud #berths:not([hidden]){display:flex;gap:4px;margin:7px 0 1px;width:clamp(103px,19vw,195px)}
+#berths i{height:4px;flex:1;background:#15212699;box-shadow:0 0 0 1px #07121166;transform:skewX(-16deg)}
+#berths i::before{content:"";display:block;height:100%;transform-origin:left;transform:scaleX(var(--filled,0));background:#ffcd84;box-shadow:0 0 6px #ffc98070}
+#berths i.docked::before{background:#8ce6c9;box-shadow:none}
+#hud #marker.contactCue,#hud #marker.lampCue{background:none;padding:0;border:none;filter:drop-shadow(0 1px 2px #061013)}
+#hud #marker.contactCue span{display:block;width:12px;height:8px;background:#ffb081;clip-path:polygon(0 0,50% 45%,100% 0,100% 42%,50% 100%,0 42%)}
+#hud #marker.lampCue span{display:block;text-align:center;line-height:20px;font-size:16px;color:#ffe1a5;width:21px;height:21px;border:1px solid #ffe6b3;border-radius:50%;background:#261d13c9}
+#hud #marker.contactCue b,#hud #marker.lampCue b{display:none}
+#hud[data-stage=convoy] #beamRing{filter:drop-shadow(0 0 2px #16120c);background:conic-gradient(#ffbd65 var(--arc),#30261ed1 0)}
+#hud[data-touch=true] #spoken{max-width:min(44vw,520px);text-wrap:balance}
+#hud[data-touch] .mission:has(#objective){padding:3px 13px 4px 8px;border-left:2px solid #ffd38d;background:linear-gradient(105deg,#0b151bbb,#10191d59 77%,transparent)}

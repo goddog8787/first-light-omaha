@@ -1,5 +1,8 @@
-import {fleet,course,waveHeight} from './crossing.js';
+import {fleet,course,waveHeight,crossingSeconds} from './crossing.js';
 
+// Safe contact points sampled at ramp release in the full Rapier crossing.
+// The ideal course ends inside the shore or caisson for several launches.
+const landing=[[.1,-14.6],[7.9,-9.3],[-9.5,-10.5],[13.8,-8.3],[-22,-13],[31.1,-24.5],[-37.9,-8]];
 const corners=[[-1.38,-3],[1.38,-3],[-1.38,3],[1.38,3]];
 export function addFlotation(R,world){
   const hulls=fleet.map(b=>{
@@ -13,6 +16,14 @@ export function addFlotation(R,world){
     align(t){
       for(const craft of fleet){
         const body=hulls[craft.id],p=course(craft,t),next=course(craft,t+.04);
+        if(t>=crossingSeconds){
+          const [x,z]=landing[craft.id];
+          body.setTranslation({x,y:.18,z},true);
+          body.setRotation({x:0,y:Math.sin(craft.yaw/2),z:0,w:Math.cos(craft.yaw/2)},true);
+          body.setLinvel({x:0,y:0,z:0},true);
+          body.setAngvel({x:0,y:0,z:0},true);
+          continue;
+        }
         body.setTranslation({x:p.x,y:waveHeight(p.x,p.z,t),z:p.z},true);
         body.setLinvel({x:(next.x-p.x)/.04,y:0,z:(next.z-p.z)/.04},true);
       }

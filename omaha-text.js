@@ -1,4 +1,8 @@
 const en={
+  coverButton:'Cover',coverControl:'Call for covering fire on the enemy in your sights',
+  coverPending:'Calling for cover…',coverNoTarget:'Face an enemy to request cover',
+  coverLost:'No clear shot · Call again',coverAnswered:'Squad firing · Move now!',
+  coverWait:'Cover available in {n}s',
   alignLamp:'{arrow} Aim at the light',lampAligned:'On target · Hold {key}',
   coveredGun:'Squad pinned down the machine gun',coveredRifle:'Squad pinned down the rifleman',
   clearBeach:'Drive back the beach defenders',
@@ -229,6 +233,10 @@ guardsRepelled:'Guards repelled',landingCraft:'Landing craft',sectors:'Sectors',
   historyMemory:'Created for Tripothon S1.5, Chapter Zero pays tribute to the courage and teamwork of those who landed at Omaha Beach and guided others ashore.'
 };
 const zh={
+  coverButton:'掩護',coverControl:'呼叫隊友壓制準星附近的敵人',
+  coverPending:'正在呼叫隊友…',coverNoTarget:'看向敵人，再呼叫掩護',
+  coverLost:'隊友沒有射角，可再呼叫',coverAnswered:'隊友開火掩護，趁現在移動！',
+  coverWait:'再過 {n} 秒可呼叫掩護',
   alignLamp:'{arrow} 對準閃光',lampAligned:'已對準 · 按住「{key}」',
   coveredGun:'隊友已壓制機槍',coveredRifle:'隊友已壓制步槍兵',
   clearBeach:'擊退灘頭守軍，掩護工兵前進',

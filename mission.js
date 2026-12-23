@@ -23,7 +23,7 @@ export function createMission(veteran=false,choice='dawn') {
     veteran,leadLock:0,leadAligned:false,leadReplied:false,delivered:0,convoy:null,expired:false,kit,ammo:kit.capacity,reloadUntil:0,jumpHeight:0,jumpSpeed:0,grounded:true,aim:0,supplied:false,flareAt:-Infinity,flareCharge:false,
     phase:'boat',waypoint:0,time:0,x:.98,z:fleet[0].start-2.33,health:100,control:0,secured:0,
     protectedUntil:0,nextVolley:25,volley:0,windup:null,lastGuard:-Infinity,guardPhase:null,pressure:0,anchor:null,hits:[],lastHit:-10,recover:0,regroups:0,checkpoint:{x:.2,z:-8},
-    shake:0,move:0,sprint:0,moveSpread:0,shotBloom:0,spread:0,lastShotDir:null,flashAt:-10,shots:0,allyShots:0,allyKills:0,nextSupport:24,coverFire:[],
+    shake:0,move:0,sprint:0,moveSpread:0,shotBloom:0,spread:0,lastShotDir:null,flashAt:-10,shots:0,allyShots:0,allyKills:0,nextSupport:24,coverFire:[],coverReady:0,coverOrder:null,
     losses:[],lost:0,burst:null,nextBurst:Infinity,burstIndex:0,lastPlayerBurst:-Infinity,lastTarget:[],
     lookouts:[],responses:[],allyCues:[],cancelled:[],supportCursor:0,
     get allyCue(){return this.allyCues[0]??null;},
@@ -197,7 +197,41 @@ function callContact(s,k,p,id){
     if(q&&Math.hypot(p.x-q.x,p.z-q.z)<14)s.returnAt[j]={id,at:s.time};
   }
 }
+// The player can direct an existing fire team, never create a free hit.
+// Use the reticle first, then a known attacker or another visible threat.
+export function canOrder(s){
+  return !s.skirmish&&!s.recover&&['wall','gate','head'].includes(s.phase);
+}
+export function requestCover(s,yaw=0,pitch=0){
+  if(!canOrder(s))return null;
+  if(s.time<s.coverReady)return 'coverWait';
+  if(s.coverOrder)return 'coverPending';
+  const eye={...bodyPoint(s),y:(s.physicalY??walkingSurface(s.x,s.z))+1.66-.54*s.crouch};
+  let best=-Infinity,id=-1;
+  for(let i=0;i<posts.length;i++){
+    if((i>=18&&i<bunkerStart)||Number.isFinite(s.defeated[i]))continue;
+    const a=soldier(s,i,beachSurface);
+    if(!a.active||!a.visible)continue;
+    const dst=guardChest(a),d=Math.hypot(dst.x-s.x,dst.z-s.z);
+    const error=Math.hypot(hitAngle(dst,s.x,s.z,yaw),Math.atan2(dst.y-eye.y,d)-pitch);
+    const seen=error<.82&&(!a.bunker||inBunkerArc(a,s))&&clearPath(s,eye,dst);
+    const threat=playerThreat(s,i);
+    if(!seen&&!threat)continue;
+    const score=(seen&&error<.21?100:0)+(threat?48:0)
+      +(s.time-s.firedAt[i]<2.5?9:0)+(a.bunker||a.gun?4:0)-error*20-d*.18;
+    if(score>best){best=score;id=i;}
+  }
+  if(id<0)return 'coverNoTarget';
+  s.coverOrder={id,phase:s.phase,until:s.time+3,answered:false};
+  s.nextSupport=Math.min(s.nextSupport,s.time);
+  return 'coverPending';
+}
 function support(s,events){
+  let call=s.coverOrder;
+  if(call&&(s.time>=call.until||s.phase!==call.phase||Number.isFinite(s.defeated[call.id]))){
+    if(!call.answered&&call.phase===s.phase)events.push('coverLost');
+    call=s.coverOrder=null;
+  }
   while(s.coverFire.length&&s.time-s.coverFire[0].at>.82)s.coverFire.shift();
   // Bullets travel to the last observed position. A guard can move, drop
   // behind cover or be hit by the player while the tracer is in flight.
@@ -207,7 +241,7 @@ function support(s,events){
     const {id,end,origin}=shot,a=soldier(s,id,beachSurface);
     if(!a.visible||Number.isFinite(s.defeated[id])||!clearPath(s,origin,end))continue;
     const zone=hitZones(a,id),d=Math.hypot(a.x-end.x,a.z-end.z);
-    const covering=!s.skirmish&&s.phase!=='convoy'&&a.active&&
+    const covering=shot.directed||!s.skirmish&&s.phase!=='convoy'&&a.active&&
       s.hits.some(h=>h.source===id&&s.time-h.at<hitLife);
     if(d<.37&&end.y>=zone.bottom&&end.y<=zone.cap){
       if(damage(s,id,a,false)){s.allyKills++;events.push('allyKill');}
@@ -245,8 +279,13 @@ function support(s,events){
     }
     if(end){
       // Only a real shot from a live soldier can light the cover indicator.
-      const escort=beach&&(cue.escort||playerThreat(s,id));
-      s.coverFire.push({k,id,origin,end,at:s.time,duration:.24,processed:false,escort});
+      const directed=beach&&call?.id===id;
+      if(directed&&!call.answered){
+        call.answered=true;call.until=s.time+3.5;s.coverReady=s.time+10;
+        events.push('coverAnswered');
+      }
+      const escort=beach&&(directed||cue.escort||playerThreat(s,id));
+      s.coverFire.push({k,id,origin,end,at:s.time,duration:.24,processed:false,escort,directed});
       s.lastSupport[k]=s.time;s.allyShots++;events.push('allyFire');
     }else s.cancelled[k]={...cue,at:s.time};
   }
@@ -258,7 +297,7 @@ function support(s,events){
     const a=soldier(s,id,beachSurface);
     if(!a.active)continue;
     const covering=beach&&playerThreat(s,id);
-    const danger=(s.burst?.id===id?12:0)+(covering?24:0)+
+    const danger=(call?.id===id?48:0)+(s.burst?.id===id?12:0)+(covering?24:0)+
       (s.windup?.id===id?13:0)+(s.time-s.firedAt[id]<2.5?8:0)+
       (s.guardAim?.id===id?6:0)+(s.enemyHP[id]===1?4:0)+(ridge&&id>=12?7:0);
     candidates.push({id,a,covering,end:guardChest(a),priority:danger-(orders.some(c=>c.id===id)?11:0)});
@@ -296,7 +335,8 @@ function support(s,events){
     // Once the squad reaches the seawall, save fire for threats while
     // the player stays still and no one is engaging them.
     const holding=s.phase==='wall'&&s.waypoint>=2&&s.time-Math.max(s.lastHit,s.flashAt)>4&&s.move<.1;
-    const delay=!beach?.30:holding?.48:s.phase==='wall'&&shoreCount(s)>=shoreGoal(s)?.30:.19;
+    const directed=call?.id===id;
+    const delay=!beach?.30:directed?.25:holding?.48:s.phase==='wall'&&shoreCount(s)>=shoreGoal(s)?.30:.19;
     s.supportCursor=(k+7)%squadSize;s.nextSupport=s.time+delay+.07*(.5+.5*Math.sin(k*5.43));
     return;
   }
@@ -583,7 +623,7 @@ function battle(s,input,events){
     s.lastHit=s.time;s.health=Math.max(0,s.health-amount);s.shake=input.steady?.2:.37;
     s.hits.push({at:s.time,origin:p.origin,source:p.id,x:s.x,z:s.z,amount});events.push('incoming');
     reactNearby(s,s,-1);
-    if(s.health===0){s.allyCues.length=s.cancelled.length=0;s.guardAim=null;s.windup=s.burst=null;s.lastGuard=-Infinity;s.recover=2.35;s.regroups++;s.projectiles.length=s.coverFire.length=0;events.push('regroup');break;}
+    if(s.health===0){s.coverOrder=null;s.coverReady=0;s.allyCues.length=s.cancelled.length=0;s.guardAim=null;s.windup=s.burst=null;s.lastGuard=-Infinity;s.recover=2.35;s.regroups++;s.projectiles.length=s.coverFire.length=0;events.push('regroup');break;}
   }
   while(s.projectiles.length&&s.time-s.projectiles[0].at>1.3)s.projectiles.shift();
 }
@@ -610,7 +650,7 @@ function capture(s,events) {
   }else if(s.phase==='gate'){
     s.checkpoint={x:3.6,z:28.1};s.gateAt=s.time;s.phase='head';events.push('gateTaken');
   }else{
-    s.phase='quay';s.allyCues.length=0;s.guardAim=s.windup=null;s.retreatAt=s.time;s.burst=null;s.checkpoint={x:s.x,z:s.z};s.hits.length=s.projectiles.length=0;events.push('colorsUp');
+    s.phase='quay';s.coverOrder=null;s.allyCues.length=0;s.guardAim=s.windup=null;s.retreatAt=s.time;s.burst=null;s.checkpoint={x:s.x,z:s.z};s.hits.length=s.projectiles.length=0;events.push('colorsUp');
   }
 }
 export function spreadCone(s){
@@ -880,6 +920,7 @@ export function step(s,dt,input) {
   const current=objective(s);
   if(current&&onObjective(s)&&!current.seconds){
     s.waypoint++;
+    if(current.label==='surfName')s.checkpoint={x:current.x,z:current.z};
     if(current.label==='wreckName'&&!s.supplied){
       // Save behind the hull, regardless of which side the player touched.
       s.checkpoint={x:-14.7,z:7.65};

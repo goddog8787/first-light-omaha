@@ -44,6 +44,8 @@ function allowed(x,z,stage){
 // Each landing reserves the spots once per stage, outside the frame loop.
 const shelters=[];
 for(const b of structures){
+  // Keep the short tank return clear for the player and the supply light.
+  if(b.onHull)continue;
   if(!['sandbags','wall','wreck','car','hut','casemate'].includes(b.kind))continue;
   for(let x=-b.w/2+.28;x<=b.w/2-.24;x+=.54){
     shelters.push({x:b.x+x,z:b.z-b.d/2-1.99,cover:b.kind});

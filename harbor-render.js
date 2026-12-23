@@ -356,13 +356,13 @@ export function createHarbor(scene) {
   // Earth-stained courses and uneven shoulders break up the outline of the ridge.
   parts=bagParts;
   const bagSlots=[];
-  for(const [cx,cz,rows] of sandbagRows){
-    bagSlots.push({x:cx,z:cz,width:.95,height:.82,depth:rows*.76,yaw:Math.PI/2});
+  for(const [cx,cz,rows,height=.82,width=.95] of sandbagRows){
+    bagSlots.push({x:cx,z:cz,width,height,depth:rows*.76,yaw:Math.PI/2});
     for(let k=0;k<rows*2-1;k++){
       const upper=k>=rows,j=upper?k-rows:k;
-      const x=cx+(j-(rows-1)*.5+(upper?.48:0))*.68,z=cz+.30*Math.sin(j*.78);
-      const y=beachSurface(x,z)+.14+(upper?.23:0);
-      put(ball,mats.canvas,coord(x,y,z),[.45,.177,.29],[.02,j*.13,.06*Math.sin(k)]);
+      const x=cx+(j-(rows-1)*.5+(upper?.48:0))*.68,z=cz+.30*(width/.95)*Math.sin(j*.78);
+      const sy=height/.82,y=beachSurface(x,z)+(.14+(upper?.23:0))*sy;
+      put(ball,mats.canvas,coord(x,y,z),[.45,.177*sy,.29*(width/.95)],[.02,j*.13,.06*Math.sin(k)]);
     }
   }
   parts=staticParts;

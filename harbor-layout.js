@@ -54,9 +54,11 @@ for (const z of [-23,-17,-12,-6,0,6]) {
   for (const side of [-1,1]) mooringPosts.push({x:pier.x+side*half,z,side});
 }
 export const gateZ=7.9;
-export const sandbagRows=[[5.1,47.1,5],[12.3,47.45,5],[-8.2,19.2,5],[-14.2,10.9,4],[.1,34.5,4],[7.3,36.7,3]];
+export const sandbagRows=[[5.1,47.1,5],[12.3,47.45,5],[-8.2,19.2,5],[-14.2,10.9,4],[.1,34.5,4],[7.3,36.7,3],
+  // A short return at the exposed track. Height is shared by sight lines, physics and art.
+  [-12.94,8.63,2,1.02,.46,true]];
 export const structures=[
-  ...sandbagRows.map(([x,z,n])=>({x,z,w:n*.76,d:.95,h:.82,kind:'sandbags'})),
+  ...sandbagRows.map(([x,z,n,h=.82,d=.95,onHull=false])=>({x,z,w:n*.76,d,h,onHull,kind:'sandbags'})),
   {x:8.6,z:49,w:8.1,d:4.6,h:3,kind:'casemate'},
   {x:-14.5,z:10,w:4.2,d:2.5,h:1.8,kind:'wreck'},
   {x:16.4,z:25.4,w:3.8,d:1.65,h:1.42,kind:'car'},

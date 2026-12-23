@@ -8,7 +8,7 @@ import {enableLayoutEditor} from './touch-layout.js';
 import {guardsLeft,vessel,passages,activeLamp} from './convoy.js';
 import {fleet,seats,passengerEye,lampPulse,crossingRate,crossingRemaining} from './crossing.js';
 import {crossingAudio} from './crossing-audio.js';
-import {createMission,step,threatSources,walkingSurface,leadLaunch,objective,onObjective,clearPath,shoreCount,ridgeCount,shoreGoal,ridgeGoal,hitAngle,hitLife,project,spreadCone} from './mission.js';
+import {createMission,requestCover,canOrder,step,threatSources,walkingSurface,leadLaunch,objective,onObjective,clearPath,shoreCount,ridgeCount,shoreGoal,ridgeGoal,hitAngle,hitLife,project,spreadCone} from './mission.js';
 import {defenders,squadAdvance} from './garrison.js';
 import {bunkers,bunkerStart} from './battlefield.js';
 import {sectorOrder,pier,wire,structures} from './harbor-layout.js';
@@ -430,6 +430,7 @@ function begin(userGesture,assault=false){
   ui.tacticalToast.hidden=true;ui.braceBadge.hidden=true;ui.flareBadge.hidden=true;ui.reloadRing.hidden=true;
   ui.skipBoat.hidden=true;ui.swapKit.hidden=true;ui.ammoPips.hidden=true;ui.streakHud.hidden=true;ui.fragHud.hidden=true;
   if(ui.barrageHud)ui.barrageHud.hidden=true;
+  ui.requestCover.hidden=true;
   if(ui.crouch)ui.crouch.hidden=true;
   if(ui.barrage)ui.barrage.hidden=true;
   ui.spoken.hidden=true;ui.spoken.dataset.live='false';ui.spokenTag.textContent='';ui.spokenLine.textContent='';
@@ -484,6 +485,7 @@ function menu(){
   ui.chapterCard.hidden=true;ui.tacticalToast.hidden=true;ui.braceBadge.hidden=true;ui.flareBadge.hidden=true;ui.reloadRing.hidden=true;
   ui.skipBoat.hidden=true;ui.swapKit.hidden=true;ui.ammoPips.hidden=true;ui.streakHud.hidden=true;ui.fragHud.hidden=true;
   if(ui.barrageHud)ui.barrageHud.hidden=true;
+  ui.requestCover.hidden=true;
   if(ui.crouch)ui.crouch.hidden=true;
   if(ui.barrage)ui.barrage.hidden=true;
   ui.spoken.hidden=true;ui.spoken.dataset.live='false';
@@ -495,6 +497,7 @@ function time(value){
 function finish(){
   crouched=false;barragePress=false;
   if(ui.barrageHud)ui.barrageHud.hidden=true;
+  ui.requestCover.hidden=true;
   if(ui.crouch)ui.crouch.hidden=true;
   if(ui.barrage)ui.barrage.hidden=true;
   if(ui.cardStatus)ui.cardStatus.hidden=true;
@@ -698,6 +701,13 @@ bindHeld(ui.frag,()=>{
     else fragPress=true;
   }
 },null,()=>{});
+function callSquad(){
+  if(mode!=='play'||!state)return;
+  const key=requestCover(state,camera.yaw,camera.pitch);
+  if(key)showToast(key,'gold',key==='coverPending'?3:1.2,{n:Math.ceil(state.coverReady-state.time)});
+  statsAt=0;
+}
+bindHeld(ui.requestCover,callSquad,null,()=>{});
 bindHeld(ui.crouch,()=>{
   if(state&&state.phase!=='boat'&&!state.recover){
     crouched=!crouched;
@@ -790,6 +800,7 @@ document.addEventListener('keydown',e=>{
   if(!e.repeat&&e.code==='KeyF')firePress=true;
   if(!e.repeat&&e.code==='KeyR')reloadPress=true;
   if(!e.repeat&&e.code==='KeyQ')aimed=!aimed;
+  if(!e.repeat&&!e.ctrlKey&&e.code==='KeyT')callSquad();
   if(!e.repeat&&e.code==='KeyB')triggerBarrage();
   if(!e.repeat&&e.code==='KeyC'){
     if(state.phase!=='boat'&&!state.recover){
@@ -1018,6 +1029,7 @@ function quickKeys(s){
     if(bReadyHud)entries.push(key('B','barrage'));
     if(s.flareCharge)entries.push(key('X','flare'));
   }
+  if(!s.skirmish&&['wall','gate','head'].includes(s.phase))entries.splice(1,0,key('T','coverButton'));
   entries.splice(1,0,key('V','cursorKey'),s.phase==='boat'?key('Enter','skipBoat'):key('W + Ctrl','sprintKey'));
   ui.tips.replaceChildren(...entries);
 }
@@ -1121,6 +1133,13 @@ function updateHud(){
   if(mobile){
     ui.runGate.hidden=!armed||!!s.recover||crouched||aimed||touchSteady;
     if(ui.runGate.hidden&&stick.locked)clearStick();
+  }
+  ui.requestCover.hidden=!canOrder(s);
+  if(!ui.requestCover.hidden){
+    const sec=Math.ceil(s.coverReady-s.time),active=s.coverOrder?.answered;
+    const label=t('coverButton')+(sec>0?'\n'+sec:s.coverOrder?'…':'');
+    if(ui.requestCover.textContent!==label)ui.requestCover.textContent=label;
+    ui.requestCover.dataset.state=active?'firing':sec>0?'waiting':'ready';
   }
   if(ui.crouch){ui.crouch.hidden=!armed||!!s.recover;ui.crouch.setAttribute('aria-pressed',String(crouched));}
   const bCharge=Math.min(100,Math.floor(s.barrageCharge??0)),bReady=bCharge>=100&&!s.barrage;
@@ -1470,6 +1489,11 @@ function frame(now){
         haptic(34);
         continue;
       }
+    }
+    if(event==='coverAnswered'||event==='coverLost'){
+      showToast(event,'gold',1.8);statsAt=0;
+      if(event==='coverAnswered')haptic(18);
+      continue;
     }
     if(event==='coveredGun'||event==='coveredRifle'){
       if(state.time>=toastUntil&&!state.recover)showToast(event,'gold',1.65);

@@ -12,7 +12,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" media="(max-aspect-ratio: 1/1)" href="./assets/cover-keyart-portrait.webp" as="image" type="image/webp" fetchpriority="high">
 <link rel="preload" media="(aspect-ratio > 1/1)" href="./assets/cover-keyart-landscape.webp" as="image" type="image/webp" fetchpriority="high">
-<link rel="stylesheet" href="./omaha.css?v=vanguard69">
+<link rel="stylesheet" href="./omaha.css?v=vanguard70">
 <link rel="stylesheet" href="./desktop.css?v=coast56">
 <link rel="stylesheet" href="./cover.css?v=coast56">
 <style>[hidden]{display:none!important}</style>
@@ -107,6 +107,7 @@
             </svg><span></span>
           </button>
         </div>
+        <button id="requestCover" class="touch-control" type="button" data-t="coverButton" hidden>Cover</button>
         <button id="crouch" class="touch-control" type="button" data-t="crouch" aria-pressed="false" hidden>Crouch</button>
         <button id="barrage" class="touch-control" type="button" data-t="barrage" hidden>Barrage</button>
         <button id="assist" class="touch-control assist" type="button" data-t="actButton">Signal</button>
@@ -182,7 +183,7 @@
   </dialog>
   <dialog id="controls" aria-labelledby="controlsTitle">
     <h2 id="controlsTitle" data-t="controls">Controls</h2>
-    <dl><dt>W A S D</dt><dd data-t="move">Move</dd><dt data-t="mouse">Mouse / swipe</dt><dd data-t="look">Look around</dd><dt>E</dt><dd data-t="useWinch">Hold to signal boats or engineers</dd><dt>W + Ctrl</dt><dd data-t="sprintControl">Hold W and press Ctrl, or double-tap and hold W</dd><dt>V</dt><dd data-t="cursorKey">Toggle cursor</dd><dt>Enter</dt><dd data-t="skipBoat">Skip →</dd><dt>Space</dt><dd data-t="jump">Jump</dd><dt>C</dt><dd data-t="crouchControl">Toggle crouch</dd><dt>R</dt><dd data-t="reload">Reload</dd><dt>RMB / Q</dt><dd data-t="aim">Aim</dd><dt>G</dt><dd data-t="fragControl">Throw a Mk II frag grenade</dd><dt>B</dt><dd data-t="barrageControl">Call a naval barrage at 100% charge</dd><dt>X</dt><dd data-t="flare">Flare</dd><dt>1 – 3</dt><dd data-t="swapWeapon">Switch weapons</dd><dt>Shift</dt><dd data-t="holdSteady">Brace to halve incoming damage</dd><dt>P</dt><dd data-t="photoControl">Take a screenshot without the HUD</dd><dt data-t="mousePrimary">Left click / F</dt><dd data-t="fireControl">Fire after landing</dd><dt class="pc">Esc / Tab</dt><dd class="pc" data-t="orders">Pause &amp; mission log</dd></dl>
+    <dl><dt>W A S D</dt><dd data-t="move">Move</dd><dt data-t="mouse">Mouse / swipe</dt><dd data-t="look">Look around</dd><dt>E</dt><dd data-t="useWinch">Hold to signal boats or engineers</dd><dt>W + Ctrl</dt><dd data-t="sprintControl">Hold W and press Ctrl, or double-tap and hold W</dd><dt>V</dt><dd data-t="cursorKey">Toggle cursor</dd><dt>Enter</dt><dd data-t="skipBoat">Skip →</dd><dt>Space</dt><dd data-t="jump">Jump</dd><dt>T</dt><dd data-t="coverControl">Call for covering fire</dd><dt>C</dt><dd data-t="crouchControl">Toggle crouch</dd><dt>R</dt><dd data-t="reload">Reload</dd><dt>RMB / Q</dt><dd data-t="aim">Aim</dd><dt>G</dt><dd data-t="fragControl">Throw a Mk II frag grenade</dd><dt>B</dt><dd data-t="barrageControl">Call a naval barrage at 100% charge</dd><dt>X</dt><dd data-t="flare">Flare</dd><dt>1 – 3</dt><dd data-t="swapWeapon">Switch weapons</dd><dt>Shift</dt><dd data-t="holdSteady">Brace to halve incoming damage</dd><dt>P</dt><dd data-t="photoControl">Take a screenshot without the HUD</dd><dt data-t="mousePrimary">Left click / F</dt><dd data-t="fireControl">Fire after landing</dd><dt class="pc">Esc / Tab</dt><dd class="pc" data-t="orders">Pause &amp; mission log</dd></dl>
     <p class="pc" data-t="desktopHelp">Follow the gold diamond. Aim at the flashing boat and hold E until the ring fills. Press Tab to check your route.</p><p class="oldName" data-t="controlHelp">Aim at the flashing boat and hold E or Signal until the ring fills. Take cover by the tank, clear the beach and signal the engineers. Capture the ridge, then return through the gap to the pier. Guide three boats in, light the buoys and reconnect the cable. Earn one star for answering the lead boat, one for keeping the beam on each boat for at least 70% of its guidance time and one for finishing without regrouping. On touchscreens, drag on Fire to turn.</p>
     <button class="accent" data-close type="button" data-t="back">Back</button>
   </dialog>
@@ -232,62 +233,62 @@
 <script type="importmap">
 {
   "imports": {
-    "./tripo-lab.js": "./tripo-lab.js?v=vanguard69",
-    "./sprint.js": "./sprint.js?v=vanguard69",
-    "./feedback.js": "./feedback.js?v=vanguard69",
-    "./kits.js": "./kits.js?v=vanguard69",
-    "./armory.js": "./armory.js?v=vanguard69",
-    "./custom-skin.js": "./custom-skin.js?v=vanguard69",
-    "./glints.js": "./glints.js?v=vanguard69",
-    "./squadron.js": "./squadron.js?v=vanguard69",
-    "./airspace.js": "./airspace.js?v=vanguard69",
-    "./skirmish.js": "./skirmish.js?v=vanguard69",
+    "./tripo-lab.js": "./tripo-lab.js?v=vanguard70",
+    "./sprint.js": "./sprint.js?v=vanguard70",
+    "./feedback.js": "./feedback.js?v=vanguard70",
+    "./kits.js": "./kits.js?v=vanguard70",
+    "./armory.js": "./armory.js?v=vanguard70",
+    "./custom-skin.js": "./custom-skin.js?v=vanguard70",
+    "./glints.js": "./glints.js?v=vanguard70",
+    "./squadron.js": "./squadron.js?v=vanguard70",
+    "./airspace.js": "./airspace.js?v=vanguard70",
+    "./skirmish.js": "./skirmish.js?v=vanguard70",
 
-    "./supply.js": "./supply.js?v=vanguard69",
-    "./strand-beats.js": "./strand-beats.js?v=vanguard69",
-    "./film.js": "./film.js?v=vanguard69",
-    "./gpu-film.js": "./gpu-film.js?v=vanguard69",
-    "./weather.js": "./weather.js?v=vanguard69",
-    "./cases.js": "./cases.js?v=vanguard69",
-    "./footpaths.js": "./footpaths.js?v=vanguard69",
-    "./visibility.js": "./visibility.js?v=vanguard69",
-    "./opening.js": "./opening.js?v=vanguard69",
-    "./surface.js": "./surface.js?v=vanguard69",
-    "./jobs.js": "./jobs.js?v=vanguard69",
-    "./spray.js": "./spray.js?v=vanguard69",
-    "./swell.js": "./swell.js?v=vanguard69",
-    "./pacing.js": "./pacing.js?v=vanguard69",
-    "./touch-layout.js": "./touch-layout.js?v=vanguard69",
-    "./beach-fallback.js": "./beach-fallback.js?v=vanguard69",
-    "./beach-props.js": "./beach-props.js?v=vanguard69",
-    "./tripo-models.js": "./tripo-models.js?v=vanguard69",
-    "./terrain.js": "./terrain.js?v=vanguard69",
-    "./footing.js": "./footing.js?v=vanguard69",
-    "./battlefield.js": "./battlefield.js?v=vanguard69",
-    "./beach.js": "./beach.js?v=vanguard69",
-    "./convoy.js": "./convoy.js?v=vanguard69",
-    "./harbor-lights.js": "./harbor-lights.js?v=vanguard69",
+    "./supply.js": "./supply.js?v=vanguard70",
+    "./strand-beats.js": "./strand-beats.js?v=vanguard70",
+    "./film.js": "./film.js?v=vanguard70",
+    "./gpu-film.js": "./gpu-film.js?v=vanguard70",
+    "./weather.js": "./weather.js?v=vanguard70",
+    "./cases.js": "./cases.js?v=vanguard70",
+    "./footpaths.js": "./footpaths.js?v=vanguard70",
+    "./visibility.js": "./visibility.js?v=vanguard70",
+    "./opening.js": "./opening.js?v=vanguard70",
+    "./surface.js": "./surface.js?v=vanguard70",
+    "./jobs.js": "./jobs.js?v=vanguard70",
+    "./spray.js": "./spray.js?v=vanguard70",
+    "./swell.js": "./swell.js?v=vanguard70",
+    "./pacing.js": "./pacing.js?v=vanguard70",
+    "./touch-layout.js": "./touch-layout.js?v=vanguard70",
+    "./beach-fallback.js": "./beach-fallback.js?v=vanguard70",
+    "./beach-props.js": "./beach-props.js?v=vanguard70",
+    "./tripo-models.js": "./tripo-models.js?v=vanguard70",
+    "./terrain.js": "./terrain.js?v=vanguard70",
+    "./footing.js": "./footing.js?v=vanguard70",
+    "./battlefield.js": "./battlefield.js?v=vanguard70",
+    "./beach.js": "./beach.js?v=vanguard70",
+    "./convoy.js": "./convoy.js?v=vanguard70",
+    "./harbor-lights.js": "./harbor-lights.js?v=vanguard70",
     "./title-scene.js": "./title-scene.js?v=coast56",
-    "./campaign.js": "./campaign.js?v=vanguard69",
-    "./carried-prop.js": "./carried-prop.js?v=vanguard69",
-    "./crossing-audio.js": "./crossing-audio.js?v=vanguard69",
-    "./crossing.js": "./crossing.js?v=vanguard69",
-    "./flotation.js": "./flotation.js?v=vanguard69",
-    "./garrison.js": "./garrison.js?v=vanguard69",
-    "./aftermath.js": "./aftermath.js?v=vanguard69",
-    "./gyro.js": "./gyro.js?v=vanguard69",
-    "./harbor-canvas.js": "./harbor-canvas.js?v=vanguard69",
-    "./harbor-layout.js": "./harbor-layout.js?v=vanguard69",
-    "./harbor-render.js": "./harbor-render.js?v=vanguard69",
-    "./infantry.js": "./infantry.js?v=vanguard69",
-    "./launch-canvas.js": "./launch-canvas.js?v=vanguard69",
-    "./launch-render.js": "./launch-render.js?v=vanguard69",
-    "./littoral.js": "./littoral.js?v=vanguard69",
-    "./mission.js": "./mission.js?v=vanguard69",
-    "./omaha-text.js": "./omaha-text.js?v=vanguard69",
-    "./physics.js": "./physics.js?v=vanguard69",
-    "./strand-canvas.js": "./strand-canvas.js?v=vanguard69",
-    "./strand-render.js": "./strand-render.js?v=vanguard69"
+    "./campaign.js": "./campaign.js?v=vanguard70",
+    "./carried-prop.js": "./carried-prop.js?v=vanguard70",
+    "./crossing-audio.js": "./crossing-audio.js?v=vanguard70",
+    "./crossing.js": "./crossing.js?v=vanguard70",
+    "./flotation.js": "./flotation.js?v=vanguard70",
+    "./garrison.js": "./garrison.js?v=vanguard70",
+    "./aftermath.js": "./aftermath.js?v=vanguard70",
+    "./gyro.js": "./gyro.js?v=vanguard70",
+    "./harbor-canvas.js": "./harbor-canvas.js?v=vanguard70",
+    "./harbor-layout.js": "./harbor-layout.js?v=vanguard70",
+    "./harbor-render.js": "./harbor-render.js?v=vanguard70",
+    "./infantry.js": "./infantry.js?v=vanguard70",
+    "./launch-canvas.js": "./launch-canvas.js?v=vanguard70",
+    "./launch-render.js": "./launch-render.js?v=vanguard70",
+    "./littoral.js": "./littoral.js?v=vanguard70",
+    "./mission.js": "./mission.js?v=vanguard70",
+    "./omaha-text.js": "./omaha-text.js?v=vanguard70",
+    "./physics.js": "./physics.js?v=vanguard70",
+    "./strand-canvas.js": "./strand-canvas.js?v=vanguard70",
+    "./strand-render.js": "./strand-render.js?v=vanguard70"
   }
 }
 </script>
@@ -304,37 +305,37 @@
     import('./tripo-models.js').catch(()=>{});
   }
 </script>
-<link rel="modulepreload" href="./campaign.js?v=vanguard69">
-<link rel="modulepreload" href="./opening.js?v=vanguard69">
-<link rel="modulepreload" href="./mission.js?v=vanguard69">
-<link rel="modulepreload" href="./beach-fallback.js?v=vanguard69">
-<link rel="modulepreload" href="./swell.js?v=vanguard69">
-<link rel="modulepreload" href="./kits.js?v=vanguard69">
-<link rel="modulepreload" href="./beach-props.js?v=vanguard69">
-<link rel="modulepreload" href="./footing.js?v=vanguard69">
-<link rel="modulepreload" href="./harbor-canvas.js?v=vanguard69">
-<link rel="modulepreload" href="./strand-canvas.js?v=vanguard69">
-<link rel="modulepreload" href="./launch-canvas.js?v=vanguard69">
-<link rel="modulepreload" href="./airspace.js?v=vanguard69">
-<link rel="modulepreload" href="./aftermath.js?v=vanguard69">
-<link rel="modulepreload" href="./footpaths.js?v=vanguard69">
-<link rel="modulepreload" href="./terrain.js?v=vanguard69">
-<link rel="modulepreload" href="./littoral.js?v=vanguard69">
-<link rel="modulepreload" href="./armory.js?v=vanguard69">
-<link rel="modulepreload" href="./battlefield.js?v=vanguard69">
-<link rel="modulepreload" href="./convoy.js?v=vanguard69">
-<link rel="modulepreload" href="./crossing-audio.js?v=vanguard69">
-<link rel="modulepreload" href="./crossing.js?v=vanguard69">
-<link rel="modulepreload" href="./feedback.js?v=vanguard69">
-<link rel="modulepreload" href="./garrison.js?v=vanguard69">
-<link rel="modulepreload" href="./gyro.js?v=vanguard69">
-<link rel="modulepreload" href="./harbor-layout.js?v=vanguard69">
-<link rel="modulepreload" href="./omaha-text.js?v=vanguard69">
-<link rel="modulepreload" href="./skirmish.js?v=vanguard69">
-<link rel="modulepreload" href="./sprint.js?v=vanguard69">
-<link rel="modulepreload" href="./strand-beats.js?v=vanguard69">
-<link rel="modulepreload" href="./touch-layout.js?v=vanguard69">
-<script type="module" src="./campaign.js?v=vanguard69"></script>
+<link rel="modulepreload" href="./campaign.js?v=vanguard70">
+<link rel="modulepreload" href="./opening.js?v=vanguard70">
+<link rel="modulepreload" href="./mission.js?v=vanguard70">
+<link rel="modulepreload" href="./beach-fallback.js?v=vanguard70">
+<link rel="modulepreload" href="./swell.js?v=vanguard70">
+<link rel="modulepreload" href="./kits.js?v=vanguard70">
+<link rel="modulepreload" href="./beach-props.js?v=vanguard70">
+<link rel="modulepreload" href="./footing.js?v=vanguard70">
+<link rel="modulepreload" href="./harbor-canvas.js?v=vanguard70">
+<link rel="modulepreload" href="./strand-canvas.js?v=vanguard70">
+<link rel="modulepreload" href="./launch-canvas.js?v=vanguard70">
+<link rel="modulepreload" href="./airspace.js?v=vanguard70">
+<link rel="modulepreload" href="./aftermath.js?v=vanguard70">
+<link rel="modulepreload" href="./footpaths.js?v=vanguard70">
+<link rel="modulepreload" href="./terrain.js?v=vanguard70">
+<link rel="modulepreload" href="./littoral.js?v=vanguard70">
+<link rel="modulepreload" href="./armory.js?v=vanguard70">
+<link rel="modulepreload" href="./battlefield.js?v=vanguard70">
+<link rel="modulepreload" href="./convoy.js?v=vanguard70">
+<link rel="modulepreload" href="./crossing-audio.js?v=vanguard70">
+<link rel="modulepreload" href="./crossing.js?v=vanguard70">
+<link rel="modulepreload" href="./feedback.js?v=vanguard70">
+<link rel="modulepreload" href="./garrison.js?v=vanguard70">
+<link rel="modulepreload" href="./gyro.js?v=vanguard70">
+<link rel="modulepreload" href="./harbor-layout.js?v=vanguard70">
+<link rel="modulepreload" href="./omaha-text.js?v=vanguard70">
+<link rel="modulepreload" href="./skirmish.js?v=vanguard70">
+<link rel="modulepreload" href="./sprint.js?v=vanguard70">
+<link rel="modulepreload" href="./strand-beats.js?v=vanguard70">
+<link rel="modulepreload" href="./touch-layout.js?v=vanguard70">
+<script type="module" src="./campaign.js?v=vanguard70"></script>
 <script defer src="./cover-fx.js?v=coast56"></script>
 <noscript><style>#skeleton{display:none}#home>*{animation:none!important;opacity:1!important}</style></noscript>
 </body>

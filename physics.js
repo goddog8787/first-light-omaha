@@ -70,7 +70,7 @@ export async function createPhysics(){
   controller.setCharacterMass(52);
   controller.setMaxSlopeClimbAngle(Math.PI*.28);
   controller.enableSnapToGround(.25);
-  let body,collider,fall=0,beached=false,aligned=false;
+  let body,collider,fall=0,beached=false,lastFloat=-Infinity;
   const poses=crates.map(p=>({...p,rotation:{x:0,y:0,z:0,w:1}}));
 
   return {
@@ -86,7 +86,10 @@ export async function createPhysics(){
     },
     floatBoats(state,dt){
       if(beached)return;
-      if(!aligned){boats.align(state.time);aligned=true;}
+      // Skipping the crossing jumps the clock. Snap the fleet to that same instant
+      // before paths are sampled, instead of pulling stragglers ashore from open sea.
+      if(state.time-lastFloat>.5)boats.align(state.time);
+      lastFloat=state.time;
       world.timestep=dt;boats.before(state.time);
       if(state.time>=30.85){boats.beach();beached=true;}
       if(state.phase==='boat')world.step();

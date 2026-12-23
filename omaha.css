@@ -131,7 +131,7 @@ dd{margin:0;color:var(--muted)}select{background:#253831;padding:5px 7px;color:v
 /* Landscape thumb controls. All positions are relative to the safe-area layer. */
 #touchLayer{--key:clamp(40px,12vh,54px);--space:7px;--row:calc(var(--key) + var(--space));--base:clamp(37px,11vh,56px)}
 #touchLayer .stick{left:var(--stick-inset,7vw);width:min(var(--stick-size,106px),50vh);bottom:var(--base)}
-#touchLayer :is(#aim,#jump,#reload,#steady,#assist,#frag,#crouch,#barrage){width:var(--key);height:var(--key);font-size:clamp(10px,3vh,13px)}
+#touchLayer :is(#aim,#jump,#reload,#steady,#assist,#frag,#crouch,#barrage,#requestCover){width:var(--key);height:var(--key);font-size:clamp(10px,3vh,13px)}
 #touchLayer #crouch{left:calc(var(--stick-inset,7vw) + min(var(--stick-size,106px),50vh) + 12px);bottom:var(--base)}
 #touchLayer #barrage{left:calc(var(--stick-inset,7vw) + min(var(--stick-size,106px),50vh) + 12px);bottom:calc(var(--base) + var(--row));white-space:pre-line;line-height:1.05;font-size:clamp(8.5px,2.3vh,10.5px);opacity:.72}
 #touchLayer #crouch[aria-pressed=true]{color:#172321;background:var(--gold);border-color:#ffe3ad}
@@ -142,6 +142,9 @@ dd{margin:0;color:var(--muted)}select{background:#253831;padding:5px 7px;color:v
 #touchLayer #reload{right:calc(var(--row)*2.45);bottom:var(--base)}
 #touchLayer #steady{right:calc(var(--row)*2.45);bottom:calc(var(--base) + var(--row))}
 #touchLayer #assist{right:calc(var(--row)*3.55);bottom:var(--base)}
+#touchLayer #requestCover{right:calc(var(--row)*4.65);bottom:var(--base);white-space:pre-line;line-height:1.06;font-size:clamp(9px,2.55vh,11px);border-color:#9be0ccaa;color:#c8fff0;background:#0d312c8a}
+#touchLayer #requestCover[data-state=waiting]{opacity:.7}
+#touchLayer #requestCover[data-state=firing]{box-shadow:0 0 10px #76f8cf88;background:#205e50db}
 #touchLayer #frag{right:calc(var(--row)*3.55);bottom:calc(var(--base) + var(--row))}
 #touchLayer #frag[data-empty=true]{opacity:.45}
 #touchLayer #aim[aria-pressed=true]{color:#172321;background:var(--gold)}

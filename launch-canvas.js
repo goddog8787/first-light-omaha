@@ -1,17 +1,27 @@
+import {boardingImage} from './opening.js';
 import {deckY,hinge,rampLength,rampPose,fleet,boatPose,deckPoint,passengers,passengerPose,passengerFoot,collapseTime,ease} from './crossing.js';
 import {squadAdvance} from './garrison.js';
 import {project,beachSurface} from './mission.js';
 
-let portraits;
 export function appendLaunches(cam,state,w,h,draw){
-  if(!portraits){portraits=new Image();portraits.src=new URL('./assets/crew-views.webp',import.meta.url);}
+  const portraits=boardingImage('crew-views.webp');
+  const boards=boardingImage('hull-plywood.webp'),deck=boardingImage('wet-deck.webp');
   for(const boat of fleet){
     const p=boatPose(boat,state.time,state);
     const to=(x,y,z)=>project(deckPoint(p,x,y,z),cam,w,h);
-    function plank(points,color){
+    function plank(points,color,image){
       const v=points.map(([x,y,z])=>to(x,y,z));if(v.some(a=>!a))return;
       draw.push({d:v.reduce((sum,a)=>sum+a.depth,0)/v.length,paint(c){
         c.fillStyle=color;c.beginPath();v.forEach((a,i)=>i?c.lineTo(a.x,a.y):c.moveTo(a.x,a.y));c.closePath();c.fill();
+        if(!image?.complete||!image.naturalWidth||v[0].depth>24)return;
+        // Map both triangles to the same board, including the opening ramp.
+        for(const [a,b,d] of [[0,1,3],[2,3,1]]){
+          const p=v[a],r=v[b],t=v[d];
+          c.save();c.beginPath();c.moveTo(p.x,p.y);c.lineTo(r.x,r.y);c.lineTo(t.x,t.y);c.closePath();c.clip();
+          c.transform(t.x-p.x,t.y-p.y,r.x-p.x,r.y-p.y,p.x,p.y);
+          if(a===2){c.translate(1,1);c.scale(-1,-1);}
+          c.globalAlpha=.78;c.drawImage(image,0,0,1,1);c.restore();
+        }
       }});
     }
     for(const side of [-1,1]){
@@ -19,18 +29,21 @@ export function appendLaunches(cam,state,w,h,draw){
         const z=-4.49+i*1.28,end=z+1.28,x=side*(1.93-.15*Math.pow(Math.abs(z)/4.5,3));
         for(let j=0;j<4;j++){
           const low=-.22+j*.32,top=low+.33;
-          plank([[x,low,z],[x,top,z],[x,top,end],[x,low,end]],['#535c56','#626b65','#737b71','#7d857b'][j]);
+          plank([[x,low,z],[x,top,z],[x,top,end],[x,low,end]],['#535c56','#626b65','#737b71','#7d857b'][j],boat.id===0?boards:null);
         }
         plank([[x-.033,1.07,z],[x+.045,1.07,z],[x+.045,1.07,end],[x-.033,1.07,end]],'#9f9b88');
       }
     }
     for(let i=0;i<8;i++){
       const z=-4.53+i*1.1;
-      plank([[-1.8,deckY,z],[1.8,deckY,z],[1.8,deckY,z+1.1],[-1.8,deckY,z+1.1]],i%2?'#74614e':'#806d58');
+      plank([[-1.8,deckY,z],[-1.8,deckY,z+1.1],[1.8,deckY,z+1.1],[1.8,deckY,z]],i%2?'#74614e':'#806d58',deck);
     }
     const {angle,stretch}=rampPose(boat.id,state.time);
     const rz=hinge+Math.sin(angle)*rampLength*stretch,ry=deckY+Math.cos(angle)*rampLength*stretch;
-    plank([[-1.7,deckY,4.44],[1.7,deckY,4.44],[1.7,ry,rz],[-1.7,ry,rz]],'#69726c');
+    const gate=(x,f)=>[x,deckY+(ry-deckY)*f,4.44+(rz-4.44)*f];
+    plank([gate(-1.7,0),gate(-1.7,1),gate(1.7,1),gate(1.7,0)],'#69726c',boards);
+    for(const x of [-1.55,0,1.55])
+      plank([gate(x-.05,0),gate(x-.05,1),gate(x+.05,1),gate(x+.05,0)],'#424f50');
     passengers.forEach((seat,i)=>{
       const occupant=passengerPose(boat.id,i,state.time);
       const xyz=deckPoint(p,occupant.x,passengerFoot(p,occupant,beachSurface),occupant.z);

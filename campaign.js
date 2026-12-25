@@ -2,7 +2,7 @@ import {stickVector,releaseStick} from './sprint.js';
 import {createTitleScene} from './title-scene.js';
 import {hitOpacity,recoil,bodyMotion,scenery} from './feedback.js';
 import {armory} from './armory.js';
-import {primeOpening} from './opening.js';
+import {boardingImage,primeOpening} from './opening.js';
 import {sceneBeats} from './strand-beats.js';
 import {enableLayoutEditor} from './touch-layout.js';
 import {guardsLeft,vessel,passages,activeLamp,startPierDrill} from './convoy.js';
@@ -270,7 +270,7 @@ for(const id of Object.keys(defaults)){
     if(id==='music'){soundscape?.setMusic(options.music);}
     if(id==='gyro'&&options.gyro==='on')gyro.enable({gesture:true});
     if(id==='gyro'&&options.gyro==='off'){gyro.stop();lastGyro='';}
-    updateSettings();if(id==='quality')renderer?.resize(options.quality);
+    updateSettings();if(id==='quality')renderer?.resize(options.quality,options.night);
     if(id==='quality'&&renderer){
       if(mode==='play')enableGpu();
     }
@@ -369,7 +369,7 @@ function launch(event,replay=false,assault=assaultSession,drill=replay?drillSess
 }
 function orientationChanged(){
   if(mode==="title")requestAnimationFrame(drawTitleFx);
-  renderer?.resize(options.quality);
+  renderer?.resize(options.quality,options.night);
   if(!pending||!orientation.matches)return;
   pending=false;ui.rotate.close();begin(false,assaultSession);
 }
@@ -383,45 +383,86 @@ function requestLock(){
     promise?.catch(()=>{});
   }catch{}
 }
-// Start the deep Three.js dependency chain in parallel with the opening
-// models. Keep title speculation off metered data-saver and 2G connections.
+// Use a single GPU scene for both idle setup and play. No simulation, input
+// or clock runs on the hidden scene. Canvas remains interactive during setup.
+let staged=null,standbyQueued=false;
 function warmAssets(playing){
+  primeOpening(options.quality,playing);
+  if(staged)return;
+  // Fetch the sky and shader modules in parallel after controls are bound.
+  boardingImage('dawn.webp');
+  import('./launch-render.js').catch(()=>{});
+  import('./strand-render.js').catch(()=>{});
+  import('./harbor-render.js').catch(()=>{});
   import('./vendor/three.core.min.js').catch(()=>{});
   import('./vendor/three.module.min.js').catch(()=>{});
   import('./tripo-models.js').then(m=>{
-    if(!renderer?.hardware&&!gpuDisabled&&(mode==='play'||mode==='title')&&!document.hidden)
+    if(!staged&&!renderer?.hardware&&!gpuDisabled&&(mode==='play'||mode==='title')&&!document.hidden)
       m.prepareCast(options.quality);
   }).catch(()=>{});
   import('./beach.js').catch(()=>{});
-  primeOpening(options.quality,playing);
+}
+function canStage(){
+  const network=navigator.connection;
+  return mode==='title'&&!document.hidden&&!gpuDisabled&&!network?.saveData&&!/(^|-)2g/.test(network?.effectiveType??'');
+}
+function stageBeach(createBeach){
+  if(staged||gpuDisabled||renderer?.hardware)return staged;
+  const next=createBeach(ui.viewport,()=>{
+    if(renderer===next){gpuDisabled=true;useCanvas();}
+    else if(staged===next){gpuDisabled=true;staged=null;next.dispose();}
+  });
+  if(!next){gpuDisabled=true;return null;}
+  staged=next;
+  next.resize(options.quality,options.night);
+  return next;
+}
+function abandonStage(){
+  const old=staged;staged=null;old?.dispose();
 }
 function warmTitle(){
-  const network=navigator.connection;
-  if(mode!=='title'||document.hidden||network?.saveData||/(^|-)2g/.test(network?.effectiveType??''))return;
+  if(!canStage())return;
   warmAssets(false);
   import('./physics.js').then(m=>m.warmPhysics()).catch(()=>{});
+  if(standbyQueued||staged)return;
+  standbyQueued=true;
+  import('./beach.js').then(({createBeach})=>{
+    const prepare=()=>{
+      standbyQueued=false;
+      if(!canStage()||state)return;
+      try{stageBeach(createBeach);}catch{abandonStage();}
+    };
+    if(window.requestIdleCallback)window.requestIdleCallback(prepare,{timeout:800});
+    else setTimeout(prepare,0);
+  }).catch(()=>{standbyQueued=false;});
 }
-// Start the network work as soon as controls are bound. Import promises
-// stay asynchronous and use the same caches as the first play gesture.
 warmTitle();
 function enableGpu(){
   if(gpuDisabled||gpuPromise||renderer?.hardware)return;
-  gpuPromise=import('./beach.js').then(({createBeach})=>{
+  gpuPromise=import('./beach.js').then(async({createBeach})=>{
     if(!state)return;
-      const next=createBeach(ui.viewport,()=>{if(renderer===next){gpuDisabled=true;useCanvas();}});
-    if(!next){gpuDisabled=true;return;}
-    next.resize(options.quality);
-    // The animation loop renders the first frame after pending model
-    // callbacks. Avoid drawing an extra synchronous proxy frame here.
-    renderer.dispose();renderer=next;
-    if(mode!=='play')next.render(camera,state);
+    const next=stageBeach(createBeach);
+    if(!next)return;
+    await next.board();
+    if(!state||staged!==next)return;
+    next.resize(options.quality,options.night);
+    // Swap only once a real frame has been submitted, including on pause.
+    state.night=options.night;state.reducedMotion=options.motion;camera.quiet=options.motion;
+    next.render(camera,state);
+    renderer.dispose();renderer=next;staged=null;
+    next.canvas.style.visibility='';
     ui.viewport.dataset.renderer='webgl2';
-  }).catch(()=>{gpuDisabled=true;}).finally(()=>{gpuPromise=null;});
+  }).catch(err=>{
+    console.warn('Keeping Canvas renderer:',err.message);abandonStage();gpuDisabled=true;
+  }).finally(()=>{
+    gpuPromise=null;
+    if(state&&mode==='play'&&!renderer?.hardware&&!gpuDisabled)enableGpu();
+  });
 }
 function useCanvas(){
   const current=renderer;renderer=createCanvas(ui.viewport);
   ui.viewport.dataset.renderer='canvas';
-  renderer.resize(options.quality);
+  renderer.resize(options.quality,options.night);
   if(state)renderer.render(camera,state);
   current?.dispose();
 }
@@ -504,7 +545,7 @@ function begin(userGesture,assault=false){
   resetInput();setMode('play');
   if(reuse){
     state.night=options.night;state.reducedMotion=options.motion;camera.quiet=options.motion;
-    renderer.resize(options.quality);
+    renderer.resize(options.quality,options.night);
     renderer.render(camera,state);
   }else useCanvas();
   updateHud();
@@ -526,7 +567,7 @@ function resume(){
 }
 function menu(){
   if(ui.paused.open)ui.paused.close();if(ui.result.open)ui.result.close();
-  resetInput();state?.physics?.dispose();state=null;radio=null;renderer?.dispose();renderer=null;
+  resetInput();state?.physics?.dispose();state=null;radio=null;renderer?.dispose();renderer=null;abandonStage();
   delete ui.app.dataset.cinema;fovKick=sprintFov=0;
   wasAimed=wasBreath=crouched=false;fragPress=barragePress=false;feedRows=[];renderKillFeed();
   delete ui.hud.dataset.scope;delete ui.hud.dataset.breath;
@@ -944,7 +985,7 @@ document.addEventListener('keydown',e=>{
   keys.add(e.code);
 });
 document.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='KeyW')keySprint=false;});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else if(mode==='title')warmTitle();});
 ui.playAssault?.addEventListener('click',e=>launch(e,false,true));
 ui.play.addEventListener('click',e=>launch(e,false,false));
 ui.replay.addEventListener('click',event=>launch(event,true,assaultSession));

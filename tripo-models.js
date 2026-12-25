@@ -51,7 +51,7 @@ function modelBytes(file,priority){
 // first scene only. A failed speculative decode is retried on demand.
 const prepared=new Map();
 export function prepareCast(q){
-  const keys=['ally','guard','craft'];
+  const keys=['craft','ally','guard'];
   if(q!=='fast')keys.push(q==='auto'?'ally-portrait':'ally-detail');
   for(const [key,job] of prepared){
     if(keys.includes(key))continue;
@@ -106,8 +106,13 @@ export function discard(model){
 }
 export function setDressing(scene){
   let closed=false;
-  function place(key,slots,proxy=null,parent=scene,prepare=null){
+  async function place(key,slots,proxy=null,parent=scene,prepare=null){
     if(!slots.length)return;
+    // Keep the large inland props off the title's network and decode queue.
+    if(scene.userData.waitForLanding&&key!=='fighter'){
+      await scene.userData.waitForLanding;
+      if(closed)return;
+    }
     loadModel(key).then(model=>{
       if(closed){discard(model);return;}
       const source=model.getObjectByName('Close'),g=source.geometry;

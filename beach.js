@@ -100,9 +100,17 @@ export function createBeach(container,onLoss){
     console.error(gl.getProgramInfoLog(program),gl.getShaderInfoLog(vertex));
     if(!fallbackPending){fallbackPending=true;queueMicrotask(onLoss);}
   };
-  const canvas=renderer.domElement;container.append(canvas);
+  // A staged canvas cannot cover the interactive fallback, even on a
+  // device whose driver is still linking the first shader variants.
+  const canvas=renderer.domElement;canvas.style.visibility='hidden';container.append(canvas);
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();onLoss();});
   const scene=new T.Scene();
+  let releaseShore,closed=false;
+  scene.userData.waitForLanding=new Promise(resolve=>{releaseShore=resolve;});
+  function startShore(){
+    delete scene.userData.waitForLanding;
+    releaseShore();
+  }
   const surfaces=scene.userData.surfaces=surfaceDetail(scene);
   scene.background=new T.Color(0x98a8ac);scene.fog=new T.FogExp2(0xbac6c8,.0044);
   const ambient=new T.HemisphereLight(0xdceaff,0x7b746a,1.35);scene.add(ambient);
@@ -132,6 +140,12 @@ export function createBeach(container,onLoss){
     container.dataset.coast='strand';renderer.shadowMap.needsUpdate=true;
   });
   const flotilla=createLaunches(scene,()=>{container.dataset.infantry='mesh';renderer.shadowMap.needsUpdate=true;},onLoss);
+  container.dataset.craft='timber';
+  const boarding=flotilla.hullReady.then(fitted=>{
+    if(closed||!fitted)return;
+    container.dataset.craft='mesh';
+    renderer.shadowMap.needsUpdate=true;
+  });
   const harbor=createHarbor(scene);
   scene.add(view);
   const carried=createCarriedProp(view);
@@ -143,19 +157,31 @@ export function createBeach(container,onLoss){
     boat:flotilla.boatSlot,
     aidCrate:{group:cargo,proxy:crate,size:[.72,.58,.70]},
     dispatch:{group:pouch,proxy,size:[.63,.51,.57]},
-  }).then(changed=>{if(changed){warm=false;warmShaders();}}).catch(()=>{});
+  }).then(changed=>{if(changed&&!closed){warm=false;warmShaders();}}).catch(()=>{});
   const visibility=shoreVisibility(scene);
   const pace=pacing(matchMedia('(pointer: coarse)').matches),film=createFilm(renderer),fx=gpuFilm(container,canvas);
   let currentQuality='',baseRatio=1,currentRatio=1,reportAt=0;
-  let lite=null,warm=false;
+  let lite=null,warm=false,warming=Promise.resolve();
+  const yieldTurn=()=>globalThis.scheduler?.yield?.()??new Promise(done=>setTimeout(done,0));
   const c0=new T.Color(),c1=new T.Color();
   // Pre-link only when the driver supports parallel compilation.
-  function warmShaders(){
+  function warmShaders(night=false){
     if(warm)return;
     warm=true;
-    const settle=()=>{renderer.shadowMap.needsUpdate=true;container.dataset.warm='1';};
-    if(renderer.compileAsync&&renderer.extensions.has('KHR_parallel_shader_compile'))renderer.compileAsync(scene,view).then(settle,settle);
-    else settle(); // A synchronous compile would block input and repeat first-render work.
+    const settle=()=>{if(!closed){renderer.shadowMap.needsUpdate=true;container.dataset.warm='1';}};
+    // Yield between context creation, the environment capture and program
+    // compilation. Image load events and touch input can run in between.
+    warming=(async()=>{
+      await yieldTurn();
+      if(closed)return;
+      if(!lite){
+        coast.lightProbe(renderer,night,currentQuality==='ultra'?128:currentQuality==='high'?96:64);
+        await yieldTurn();
+      }
+      if(closed)return;
+      if(renderer.compileAsync&&renderer.extensions.has('KHR_parallel_shader_compile'))
+        await renderer.compileAsync(scene,view);
+    })().then(settle,settle);
   }
   function selectDetail(){
     const reduced=currentQuality==='fast'||(currentQuality==='auto'&&pace.level>=2);
@@ -174,7 +200,7 @@ export function createBeach(container,onLoss){
     currentRatio=baseRatio*pace.scale;
     if(Math.abs(renderer.getPixelRatio()-currentRatio)>.005)renderer.setPixelRatio(currentRatio);
   }
-  function resize(quality){
+  function resize(quality,night=false){
     if(currentQuality!==quality){pace.reset(quality);currentQuality=quality;lite=null;warm=false;}
 
     const w=Math.max(container.clientWidth,1),h=Math.max(container.clientHeight,1);
@@ -191,8 +217,16 @@ export function createBeach(container,onLoss){
       sun.shadow.map?.dispose();sun.shadow.map=null;sun.shadow.mapSize.set(shadowSize,shadowSize);
     }
     renderer.shadowMap.needsUpdate=true;
-    renderer.setSize(w,h,false);view.aspect=w/h;view.updateProjectionMatrix();
-    warmShaders();
+    if(canvas.width!==Math.floor(w*currentRatio)||canvas.height!==Math.floor(h*currentRatio))renderer.setSize(w,h,false);
+    view.aspect=w/h;view.updateProjectionMatrix();
+    warmShaders(night);
+  }
+  async function board(){
+    // Never stall the interactive Canvas on a dropped packet or lost context.
+    let timer;
+    await Promise.race([Promise.all([boarding,warming]),new Promise(r=>{timer=setTimeout(r,480);})]);
+    clearTimeout(timer);
+    if(!closed){startShore();await yieldTurn();}
   }
   function render(camera,state){
     const now=performance.now();
@@ -319,7 +353,8 @@ export function createBeach(container,onLoss){
       m.dispose();
     });
   }
-  return {hardware:true,canvas,resize,render,dispose(){
+  return {hardware:true,canvas,resize,render,board,dispose(){
+    closed=true;startShore();delete container.dataset.craft;delete container.dataset.warm;
     carried.dispose?.();flareHaloTex.dispose();
     surfaces.dispose();fx.dispose();film.dispose();visibility.dispose();flotilla.dispose();harbor.dispose();coast.dispose();delete container.dataset.infantry;delete container.dataset.coast;canvas.remove();sun.shadow.map?.dispose();
     release(scene);renderer.dispose();

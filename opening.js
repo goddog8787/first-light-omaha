@@ -35,11 +35,28 @@ export function take(path,priority='auto'){
 export function modelPath(key){
   return (packed.has(key)&&typeof WebAssembly==='object'?'packed/':'tripo/')+key+'.glb';
 }
+// The same decoded pixels feed the immediately playable Canvas view and
+// the permanent 3D rails, floor and bow. Retry a failed speculative image.
+const images=new Map();
+export function boardingImage(name){
+  let image=images.get(name);
+  if(!image){
+    image=new Image();
+    image.crossOrigin='anonymous';image.fetchPriority='high';image.decoding='async';
+    image.onerror=()=>images.delete(name);
+    image.src=new URL('./assets/'+name,import.meta.url).href;
+    images.set(name,image);
+  }
+  return image;
+}
 export function primeCast(){
+  if(typeof Image!=='undefined'){
+    for(const name of ['hull-plywood.webp','wet-deck.webp','crew-views.webp'])boardingImage(name);
+  }
   if(typeof WebAssembly==='object')getDecoder();
   // Avoid filling every HTTP/1.1 slot with large textures before the
   // basic crew can appear. On HTTP/2 this also protects shared bandwidth.
-  return Promise.all(['ally','craft','guard'].map(key=>prime(modelPath(key),'high')));
+  return Promise.all(['craft','ally','guard'].map(key=>prime(modelPath(key),'high')));
 }
 export function primeOpening(q,playing=false){
   const base=primeCast();

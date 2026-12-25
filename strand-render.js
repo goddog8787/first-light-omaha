@@ -1,7 +1,7 @@
-import {wreckFaces} from './opening.js';
+import {boardingImage,wreckFaces} from './opening.js';
 import {shelter,incomingFire} from './supply.js';
 import {sceneBeats} from './strand-beats.js';
-import {schedule} from './jobs.js';
+import {rolledSteel,hedgehog,concertina} from './shore-steel.js';
 import {createSpray} from './spray.js';
 import {surfaceGLSL} from './swell.js';
 import {terrainWear} from './aftermath.js';
@@ -13,10 +13,9 @@ import {fleet,boatPose,waveHeight,mooredPose} from './crossing.js';
 import {beachSurface} from './mission.js';
 import {bankPoint,flotsam,sunDirection} from './littoral.js';
 import {horizon} from './airspace.js';
-import {GLTFLoader} from './vendor/addons/loaders/GLTFLoader.js';
 
-function imageMap(name,color=false,mirror=false,onLoad=null){
-  const map=new T.TextureLoader().load(new URL('./assets/'+name,import.meta.url).href,onLoad??undefined);
+function imageMap(name,color=false,mirror=false){
+  const map=new T.TextureLoader().load(new URL('./assets/'+name,import.meta.url).href);
   map.wrapS=map.wrapT=mirror?T.MirroredRepeatWrapping:T.RepeatWrapping;
   map.colorSpace=color?T.SRGBColorSpace:T.NoColorSpace;
   map.anisotropy=8;
@@ -113,7 +112,12 @@ export function buildCoast(scene,ready){
   const shared={moonlit:{value:0},cloudReady:{value:0},dawnProgress:{value:0},foamMap:null,cloudMap:null,sunDir:{value:new T.Vector3(...sunDirection).normalize()},
     wader:{value:new T.Vector3()},field:null,clock:{value:0},arriving:{value:passages.map(()=>new T.Vector4())},
     lanterns:{value:passages.map(()=>new T.Vector4())},boatCount:{value:0},hullTilt:{value:[...fleet,...passages].map(()=>new T.Vector4())},launches:{value:fleet.map(()=>new T.Vector4())}};
-  const cloud=imageMap('dawn.webp',true,true,()=>{shared.cloudReady.value=1;}),sand=imageMap('strand.webp',true);
+  const skyImage=boardingImage('dawn.webp');
+  const cloud=new T.Texture(),sand=imageMap('strand.webp',true);
+  cloud.colorSpace=T.SRGBColorSpace;cloud.wrapS=cloud.wrapT=T.MirroredRepeatWrapping;
+  const skyLoaded=()=>{cloud.image=skyImage;cloud.needsUpdate=true;shared.cloudReady.value=1;};
+  if(skyImage.complete&&skyImage.naturalWidth)skyLoaded();
+  else skyImage.addEventListener('load',skyLoaded,{once:true});
   const noise=imageMap('ripple.webp'),cliff=imageMap('bluff.webp',true,true);
   const lace=imageMap('lace.webp',false,true);
   cloud.anisotropy=1;noise.anisotropy=2;lace.anisotropy=2;
@@ -433,15 +437,12 @@ export function buildCoast(scene,ready){
     ship.userData.lights=s.night?1:Math.max(0,.56-1.6*shared.dawnProgress.value);
   }
   let alive=true;
-  schedule(()=>new GLTFLoader().loadAsync(new URL('./assets/strand-props.glb',import.meta.url).href),1).then(gltf=>{
-    for(const model of gltf.scene.children){
-      if(alive){
-        const proxy=instanceProps(scene,model.geometry,model.material,flotsam.filter(p=>p.kind===model.name),2.12);
-        if(model.name==='Block')dressing.place('teeth',obstacleSlots('Block',1.25,1.32,1.28),proxy);
-      }else{model.geometry.dispose();model.material.dispose();}
-    }
-    if(alive)ready();
-  }).catch(()=>{if(alive)ready();});
+  // Do not wait on the retired low-poly prop atlas for the concrete teeth.
+  const blocks=flotsam.filter(p=>p.kind==='Block');
+  const concrete=new T.CylinderGeometry(.29,.87,1.36,4).rotateY(Math.PI/4).translate(0,.63,0);
+  const proxy=instanceProps(scene,concrete,new T.MeshStandardMaterial({color:0x837d6f,roughness:.94}),blocks);
+  dressing.place('teeth',obstacleSlots('Block',1.25,1.32,1.28),proxy);
+  queueMicrotask(()=>{if(alive)ready();});
   const sandLite=sparseGrid(seabed,false),seaLite=sparseGrid(oceanGeo,true);
   const width=seabed.parameters.widthSegments+1;
   const floor=terrainSampler(seabed,width),liteFloor=terrainSampler(sandLite,width);
@@ -455,6 +456,7 @@ export function buildCoast(scene,ready){
   function lightProbe(renderer,night,size=128){
     if(probeFailed||(probeNight===night&&probeSize===size)||!cloud.image||!renderer.extensions.has('EXT_color_buffer_float'))return;
     releaseProbe();
+    shared.moonlit.value=night?1:0;
     const dome=new T.Scene(),generator=new T.PMREMGenerator(renderer);
     const material=new T.ShaderMaterial({uniforms:shared,side:T.BackSide,
       vertexShader:worldVertex,fragmentShader:`varying vec3 wp;${atmosphere}
@@ -547,22 +549,21 @@ function instanceProps(scene,geometry,material,list,factor=1){
   batch.userData.shoreRadius=3;batch.castShadow=batch.receiveShadow=true;scene.add(batch);return batch;
 }
 function makeShoreObjects(scene){
-  const rust=new T.MeshStandardMaterial({color:0x534239,metalness:.57,roughness:.69});
-  const iron=flotsam.filter(p=>p.kind==='iron'),box=new T.BoxGeometry();
-  const beams=new T.InstancedMesh(box,rust,iron.length*9);
-  const root=new T.Object3D(),axis=new T.Object3D(),part=new T.Object3D();
-  let i=0;
-  for(const p of iron){
-    root.position.set(-p.x,beachSurface(p.x,p.z)+.72*p.scale,p.z);root.scale.setScalar(p.scale);root.rotation.y=p.yaw;root.updateMatrix();
-    for(let j=0;j<3;j++){
-      axis.rotation.set(0,j*2.094,.84+(j%2)*.12,'YXZ');axis.updateMatrix();
-      for(const side of [-1,0,1]){
-        part.position.set(side*.073,0,0);part.scale.set(side?.025:.14,2.05,side?.145:.029);part.updateMatrix();
-        const matrix=root.matrix.clone().multiply(axis.matrix).multiply(part.matrix);beams.setMatrixAt(i++,matrix);
-      }
-    }
-  }
-  beams.castShadow=beams.receiveShadow=true;scene.add(beams);
+  const steel=rolledSteel(),sections=hedgehog();
+  const pieces=flotsam.filter(p=>p.kind==='Debris'||p.kind==='Steel');
+  const bars=instanceProps(scene,sections,steel,pieces);
+  bars.name='Riveted beach obstacles';
+  const beams=instanceProps(scene,sections,steel,flotsam.filter(p=>p.kind==='iron'),.92);
+  const coils=pieces.filter(p=>p.kind==='Debris').map(p=>{
+    // Offset to one side in the original cluster's local frame, then sample
+    // the bed again. The steel joint stays on the existing collision centre.
+    const yaw=p.yaw-.58;
+    return {...p,x:p.x+1.04*p.scale*Math.sin(yaw),z:p.z-1.04*p.scale*Math.cos(yaw),yaw};
+  });
+  const wire=instanceProps(scene,concertina(),new T.MeshStandardMaterial({
+    color:0x604a39,metalness:.26,roughness:.79
+  }),coils);
+  wire.name='Coiled beach wire';
   const log=new T.CylinderGeometry(.12,.15,1.72,9);log.translate(0,.65,0);log.rotateZ(.27);
   instanceProps(scene,log,new T.MeshStandardMaterial({color:0x645440,roughness:.93}),flotsam.filter(p=>p.kind==='post'));
   const c=document.createElement('canvas');c.width=c.height=48;

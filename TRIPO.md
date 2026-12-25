@@ -50,7 +50,7 @@ The grounded fighter is visible off the port bow during the approach. The stretc
 
 The medics use synchronized vertex motion and pause near explosions. The tent uses a warm emissive spill and a wind-driven flap. The fighter emits smoke, flame and sparks. The LST follows the shared sea spectrum and carries low-light navigation and signal lights. These effects reuse the existing scenery, materials and particle system. The GLBs and triangle counts are unchanged.
 
-The original coastal FBX also provides details in assets/strand-props.glb. The Canvas compatibility renderer uses directional portraits and lightweight scenery.
+The original coastal FBX is preserved in `assets/strand-props.glb`. As of v74, the two legacy obstacle variants use local steel beam and coiled wire geometry in `shore-steel.js`. The game no longer downloads the old prop bundle. The separate Tripo hedgehog, concrete teeth, gate wire and landing craft still use the original Tripo exports. Canvas and WebGL share the landing craft's deck and hull images.
 
 
 ## Development notes for this revision

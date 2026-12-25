@@ -1,3 +1,4 @@
+import {boardingImage} from './opening.js';
 import {createWeather} from './weather.js';
 import {supplyTeam,incomingFire} from './supply.js';
 import {steps} from './footing.js';
@@ -15,10 +16,29 @@ import {squadAdvance,defenders} from './garrison.js';
 
 const box=new T.BoxGeometry(1,1,1);
 const rotation=new T.Euler(),matrix=new T.Matrix4(),q=new T.Quaternion();
-function painted(name,repeatX=1,repeatY=1){
-  const map=new T.TextureLoader().load(new URL('./assets/'+name,import.meta.url).href);
+// Fill every texel even if the WebP request is late or fails. Keep the
+// same sampler and material when the full-resolution artwork takes over.
+function planks(deck){
+  const tile=document.createElement('canvas');tile.width=tile.height=128;
+  const c=tile.getContext('2d');
+  if(deck){c.translate(128,0);c.rotate(Math.PI/2);}
+  for(let i=0;i<8;i++){
+    c.fillStyle=(deck?['#7c6b57','#887966','#746551']:['#6b807e','#738581','#657a79'])[i%3];
+    c.fillRect(0,16*i,128,16);
+    c.fillStyle='#253237';c.fillRect(0,i*16,128,1);
+    for(const x of [5,121])c.fillRect(x,16*i+7,2,2);
+    c.fillStyle='rgba(203,203,173,.35)';c.fillRect(0,16*i+1,128,1);
+    for(let j=0;j<5;j++)c.fillRect((i*71+j*29)%121,16*i+4+j*2,25,.45);
+  }
+  return tile;
+}
+function painted(name){
+  const img=boardingImage(name),available=img.complete&&img.naturalWidth;
+  const map=new T.Texture(available?img:name==='crew-views.webp'?null:planks(name==='wet-deck.webp'));
   map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping;
-  map.repeat.set(repeatX,repeatY);map.anisotropy=8;return map;
+  map.anisotropy=8;if(map.image)map.needsUpdate=true;
+  if(!available)img.addEventListener('load',()=>{map.image=img;map.needsUpdate=true;},{once:true});
+  return map;
 }
 function hullModel(){
   const wood=painted('hull-plywood.webp'),deck=painted('wet-deck.webp');
@@ -218,7 +238,7 @@ export function createLaunches(scene,ready,onFailure){
   const beacon=new T.Sprite(new T.SpriteMaterial({map:cloud,color:0xffb35a,blending:T.AdditiveBlending,transparent:true,depthWrite:false}));
   beacon.scale.set(1.12,1.12,1);leadBulb.add(beacon);
   let closed=false;
-  loadModel('craft').then(model=>{
+  const hullReady=loadModel('craft').then(model=>{
     if(closed){discard(model);return;}
     const shell=model.getObjectByName('Close'),g=shell.geometry;
     function fit(g){
@@ -246,7 +266,8 @@ export function createLaunches(scene,ready,onFailure){
       b.timber.add(mesh);
       scene.userData.surfaces?.track('craft',mesh,fit);
     });
-  }).catch(err=>console.warn('Landing craft unavailable:',err.message));
+    return true;
+  }).catch(err=>{console.warn('Landing craft unavailable:',err.message);return false;});
   const silhouettes=crowd(atlas,7,posts.length);silhouettes.material.color.set(0x899592);scene.add(silhouettes);
   const o=new T.Object3D();
   const variations=Float32Array.from({length:Math.max(252+posts.length,62+boats.length*passengers.length)},(_,n)=>{
@@ -272,7 +293,7 @@ export function createLaunches(scene,ready,onFailure){
       root.rotation.set(p.pitch,-p.yaw,-p.roll,'YXZ');
       const gate=rampPose(id,time);
       ramp.rotation.x=gate.angle;ramp.scale.y=gate.stretch;
-      crew.visible=!infantry.ready;
+      crew.visible=!!atlas.image&&!infantry.ready;
       const pierCrew=id===3||id===5;
       for(let i=0;i<passengers.length;i++){
         const actor=crewIdentity(id,i),local=passengerPose(id,i,time),seed=i+id*12;
@@ -357,7 +378,7 @@ export function createLaunches(scene,ready,onFailure){
       }
       if(crew.visible){crew.geometry.attributes.portrait.needsUpdate=true;crew.instanceMatrix.needsUpdate=true;}
     });
-    silhouettes.visible=!infantry.ready;silhouettes.count=0;
+    silhouettes.visible=!!atlas.image&&!infantry.ready;silhouettes.count=0;
     defenders(state).forEach((a,i)=>{
       if(!a.visible)return;
       const feet=a.strip||a.settling?steps(a):null;
@@ -394,5 +415,5 @@ export function createLaunches(scene,ready,onFailure){
     infantry.end();wakes.end();
     weather.update(state,camera,pressure);
   }
-  return {update,setQuality:q=>{infantry.setQuality(q);weather.quality(q);},boatSlot:{group:boats[0].root,proxy:boats[0].timber,size:[4.2,1.86,8.3]},dispose(){closed=true;infantry.dispose();atlas.dispose();weather.dispose();cloud.dispose();}};
+  return {hullReady,update,setQuality:q=>{infantry.setQuality(q);weather.quality(q);},boatSlot:{group:boats[0].root,proxy:boats[0].timber,size:[4.2,1.86,8.3]},dispose(){closed=true;infantry.dispose();atlas.dispose();weather.dispose();cloud.dispose();}};
 }

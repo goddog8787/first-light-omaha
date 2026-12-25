@@ -5,9 +5,10 @@ const textures=new Map(),size=128,mask=size-1;
 function texture(file){
   if(textures.has(file))return textures.get(file);
   const result={image:new Image(),pixels:null};textures.set(file,result);
+  result.image.crossOrigin='anonymous';
   result.image.onload=()=>{
     const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
-    const c=canvas.getContext('2d');c.drawImage(result.image,0,0,size,size);
+    const c=canvas.getContext('2d',{willReadFrequently:true});c.drawImage(result.image,0,0,size,size);
     result.pixels=c.getImageData(0,0,size,size).data;
   };
   result.image.src=new URL('./assets/'+file,import.meta.url);return result;
@@ -96,7 +97,13 @@ export function canvasCoast(){
         c.save();c.translate(base.x,base.y);c.scale(size,size);
         c.fillStyle='rgba(34,32,28,.28)';c.beginPath();c.ellipse(.28,.04,1.00,.16,-.1,0,2*Math.PI);c.fill();
         const fog=sat((base.depth-25)/200);c.globalAlpha=1-fog*.62;
-        if(p.kind==='iron'||p.kind==='Steel'){
+        if(p.kind==='iron'||p.kind==='Steel'||p.kind==='Debris'){
+          if(p.kind==='Debris'){
+            c.strokeStyle='#514035';c.lineWidth=.023;
+            for(let k=0;k<7;k++){
+              c.beginPath();c.ellipse(.13+k*.20,-.38,.23,.38,.27,0,2*Math.PI);c.stroke();
+            }
+          }
           for(let j=0;j<3;j++){
             const angle=p.yaw+j*2.094;const dx=Math.cos(angle)*.76,dz=Math.sin(angle)*.16;
             c.strokeStyle=j===1?'#3f3630':'#645246';c.lineWidth=.13;
@@ -106,7 +113,7 @@ export function canvasCoast(){
         }else if(p.kind==='post'){
           c.strokeStyle='#524437';c.lineWidth=.18;c.beginPath();c.moveTo(0,0);c.lineTo(.38,-1.45);c.stroke();
         }else{
-          const half=p.kind==='Debris'?.93:.55;
+          const half=.55;
           c.fillStyle='#766c5b';c.beginPath();c.moveTo(-half,0);c.lineTo(-.13,-1.16);c.lineTo(.22,-1.14);c.lineTo(half,.02);c.fill();
           c.fillStyle='#554f44';c.beginPath();c.moveTo(.22,-1.14);c.lineTo(half,.02);c.lineTo(.17,.03);c.fill();
         }
